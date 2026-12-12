@@ -1,11 +1,13 @@
 <header>
   <img src="chrono.svg" width="34" height="34" alt="">
   <strong>Chrono</strong><span>Workbench</span>
+  <button matButton="outlined" [disabled]="!sheet.layout() || sheet.busy() || !!sheet.pendingColumn()"
+          (click)="formula()"><wb-icon name="formula"/>New formula</button>
   <button matButton="filled" (click)="importCsv()"><wb-icon name="upload"/>Import CSV</button>
 </header>
 
 <main>
-  <aside aria-label="Series library"><wb-library/></aside>
+  <aside aria-label="Series library"><wb-library (edit)="formula($event.id, $event.displayName)"/></aside>
   <section class="sheet" aria-label="Calculation sheet">
     <div class="toolbar">
       <wb-icon name="sheet"/>
@@ -32,6 +34,24 @@
       </div>
     </div>
     @if (sheet.error()) { <p role="alert">{{ sheet.error() }}</p> }
+    @if (sheet.pendingColumn(); as pending) {
+      <div class="notice" role="status">
+        @if (sheet.busy()) {
+          Adding {{ pending.displayName }} · Follow Current · {{ pending.freshness }}
+        } @else {
+          {{ pending.displayName }} was created and remains in the library. The column addition is unconfirmed.
+          <button matButton (click)="sheet.retryColumn()">Retry column addition</button>
+          <button matButton (click)="sheet.pendingColumn.set(null)">Dismiss</button>
+        }
+      </div>
+    }
+    @if (sheet.pollError()) { <p role="alert">Status updates are unavailable. Retrying…</p> }
+    @if (sheet.hasUpdates()) {
+      <div class="notice" role="status">
+        New values are available.
+        <button matButton [disabled]="sheet.busy()" (click)="sheet.refresh()">Refresh to latest</button>
+      </div>
+    }
     @if (sheet.page(); as page) {
       @if (page.columns.length) {
         <div class="viewport" tabindex="0" role="region" aria-label="Sheet data" #viewport>
@@ -51,10 +71,27 @@
                         } @else {
                           <span class="version">Follow Current · Unavailable</span>
                         }
+                        @if (column.kind === 'Derived') {
+                          @let status = sheet.statuses().get(column.seriesId);
+                          @let freshness = status?.freshness ?? column.freshness;
+                          <span class="freshness" [attr.data-state]="freshness">
+                            {{ freshness }}
+                            @if (column.resolvedVersionId &&
+                              (freshness !== 'Current' || (status && status.currentVersionId !== column.resolvedVersionId))) {
+                              · Showing earlier values
+                            }
+                          </span>
+                          @if (status?.detail) { <span class="failure">{{ status?.detail }}</span> }
+                        }
                       </div>
                       <button class="icon" [attr.aria-label]="'Options for ' + column.displayName"
                               [matMenuTriggerFor]="options" [disabled]="sheet.busy()"><wb-icon name="menu"/></button>
                       <mat-menu #options>
+                        @if (column.kind === 'Derived') {
+                          <button mat-menu-item (click)="formula(column.seriesId, column.displayName)">Edit formula</button>
+                          <button mat-menu-item [disabled]="!column.resolvedVersionId"
+                                  (click)="dialog.open(originDialog, {data: column, width: '580px', maxWidth: '96vw'})">View origin</button>
+                        }
                         <button mat-menu-item [disabled]="$first" (click)="sheet.change(i, -1)">Move left</button>
                         <button mat-menu-item [disabled]="$last" (click)="sheet.change(i, 1)">Move right</button>
                         <button mat-menu-item (click)="sheet.change(i, 'remove')">Remove column</button>
@@ -79,7 +116,7 @@
               }
             </tbody>
           </table>
-          @if (!page.rows.length) { <p class="empty-range">No points in this range. Try different dates.</p> }
+          @if (!page.rows.length) { <p class="empty-range">No published points in this range.</p> }
         </div>
         <footer>
           <span class="legend"><span class="gap">—</span> Missing value</span>

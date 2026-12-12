@@ -37,6 +37,8 @@ public sealed class SourceImports(NpgsqlDataSource database)
     {
         await using var connection = await database.OpenConnectionAsync(token);
         await using var transaction = await connection.BeginTransactionAsync(token);
+        // A derived-series create must also honor an in-flight import reservation.
+        await WorkbenchDatabase.LockWorkspaceAsync(connection, transaction, token);
         Guid attemptId = Guid.NewGuid();
         await using var claim = new NpgsqlCommand("""
             INSERT INTO publication_attempt (id, idempotency_key, status) VALUES ($1, $2, 'Running')

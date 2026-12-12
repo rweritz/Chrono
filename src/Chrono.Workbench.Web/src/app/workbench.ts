@@ -1,10 +1,12 @@
-import { Component, inject, viewChild, ElementRef } from '@angular/core';
+import { Component, inject, viewChild, ElementRef, ViewContainerRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
+import { FormulaDialog, FormulaResult } from './formula-dialog';
+import { OriginDialog } from './origin-dialog';
 import { Icon } from './icon';
 import { ImportDialog } from './import-dialog';
 import { Library } from './library';
@@ -17,6 +19,8 @@ import { SheetStore } from './sheet-store';
   templateUrl: './workbench.html'
 })
 export class Workbench {
+  readonly originDialog = OriginDialog;
+  private readonly viewContainerRef = inject(ViewContainerRef);
   readonly dialog = inject(MatDialog);
   private readonly toast = inject(MatSnackBar);
   private readonly library = viewChild.required(Library);
@@ -27,6 +31,20 @@ export class Workbench {
 
   constructor() {
     this.sheet.refresh();
+  }
+
+  formula(seriesId?: string, displayName?: string) {
+    this.dialog.open(FormulaDialog, {
+      viewContainerRef: this.viewContainerRef, width: '960px', maxWidth: '96vw',
+      data: seriesId ? { seriesId, displayName } : null
+    }).afterClosed().subscribe((result?: FormulaResult) => {
+      if (!result) return;
+      const { saved, newName } = result;
+      this.sheet.formulaSaved(saved, newName);
+      if (newName) this.library().search(newName);
+      this.toast.open(saved.outcome === 'NoChange' ? 'No change to the saved formula' : 'Formula saved',
+        'Dismiss', { duration: 3000 });
+    });
   }
 
   importCsv() {

@@ -1,0 +1,102 @@
+<h2 mat-dialog-title>{{ data ? 'Edit desired formula' : 'New formula' }}</h2>
+<mat-dialog-content>
+  <div class="formula-layout">
+    <div>
+      @if (data) {
+        <strong>{{ displayName }}</strong>
+        @if (revision()) {
+          <p class="hint">Desired revision {{ revision() }} · {{ unit }}. Displayed values may use an earlier formula.</p>
+        } @else if (busy()) {
+          <p role="status">Loading desired formula…</p>
+        } @else {
+          <button matButton (click)="loadDefinition()">Retry loading</button>
+        }
+      }
+      <fieldset [disabled]="busy() || retry() || (data && !revision())" (input)="changed()">
+        @if (!data) {
+          <div class="fields">
+            <label>Series name
+              <input [(ngModel)]="displayName" maxlength="200" placeholder="Net demand">
+            </label>
+            <label>Formula name
+              <input [(ngModel)]="formulaName" required maxlength="200" pattern="[a-z][a-z0-9_]*" placeholder="net_demand">
+            </label>
+          </div>
+          <p class="hint">Formula names are permanent. Start with a lowercase letter and use lowercase letters, digits or underscores.</p>
+        }
+        <label>Expression
+          <textarea #editor rows="3" spellcheck="false" [(ngModel)]="expression"
+                    placeholder="demand - solar * 1.2"></textarea>
+        </label>
+        <p class="hint">Intersection uses only timestamps shared by all inputs. Use +, -, * or / and parentheses.</p>
+        @if (!data) {
+          <label>Output unit
+            <input [(ngModel)]="unit" maxlength="64" placeholder="Inferred unless multiplying or dividing two series">
+          </label>
+        }
+        @if (conflict(); as latest) {
+          <div role="alert">
+            The desired formula changed elsewhere. Your draft is still above.
+            <p>Latest formula</p>
+            <pre>{{ latest.body!.expression }}</pre>
+            <button matButton (click)="useDefinition(latest, true)">Keep draft for next save</button>
+            <button matButton (click)="useDefinition(latest, false)">Load latest formula</button>
+          </div>
+        }
+        @for (issue of diagnostics(); track $index) {
+          <p role="alert">
+            {{ issue.message }} @if (issue.at) { {{ issue.at }} }
+            <button class="location" (click)="locate(issue)">
+              Position {{ issue.start + 1 }}
+              <code>{{ expression.slice(issue.start, issue.start + issue.length) }}</code>
+            </button>
+          </p>
+        }
+        <div class="preview-controls">
+          <div class="fields">
+            <label>From (UTC, inclusive)<input type="date" [(ngModel)]="from"></label>
+            <label>To (UTC, exclusive)<input type="date" [(ngModel)]="to"></label>
+          </div>
+          <button matButton="outlined" [disabled]="!from || !to || from >= to || !expression.trim() || previewing()"
+                  (click)="check()">{{ previewing() ? 'Previewing…' : 'Preview' }}</button>
+        </div>
+        <p class="hint">Preview shows up to 500 points. Saving recalculates the entire series with the latest inputs.</p>
+      </fieldset>
+      @if (error()) { <p role="alert">{{ error() }}</p> }
+      @if (preview(); as sample) {
+        @if (!sample.diagnostics.length) {
+          <p role="status">{{ sample.points.length }} preview points · {{ sample.unit }} · {{ periods.get(sample.period) }}</p>
+          @if (sample.points.length) {
+            <div class="sample" tabindex="0">
+              <table aria-label="Formula preview">
+                <thead><tr><th scope="col">Timestamp (UTC)</th><th scope="col">Value</th></tr></thead>
+                <tbody>
+                  @for (point of sample.points; track point.at) {
+                    <tr><th scope="row">{{ point.at }}</th><td>{{ point.value }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+        @if (sample.inputs.length) {
+          <details>
+            <summary>Preview input versions ({{ sample.inputs.length }})</summary>
+            @for (input of sample.inputs; track input.seriesId) {
+              <p><code>{{ input.formulaName }}</code> · {{ input.versionId }}</p>
+            }
+          </details>
+        }
+      }
+    </div>
+    <wb-library [picker]="true" [attr.inert]="busy() || retry() || (data && !revision()) ? '' : null"
+                (insert)="insert($event)"/>
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button matButton mat-dialog-close [disabled]="busy()">Cancel</button>
+  <button matButton="filled" [disabled]="busy() || !!conflict() || !expression.trim() ||
+      (data ? !revision() : !displayName.trim() || !formulaName)" (click)="save()">
+    {{ retry() ? 'Retry save' : 'Save formula' }}
+  </button>
+</mat-dialog-actions>

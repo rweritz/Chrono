@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-using System.Security.Cryptography;
 using Npgsql;
 
 namespace Chrono.Workbench.Persistence;
@@ -19,7 +17,7 @@ public sealed class SourcePublication(NpgsqlDataSource database)
 
     public async Task PublishAsync(Guid attemptId, CancellationToken token)
     {
-        var summary = await SummarizeAsync(attemptId, token);
+        var summary = await PointPayload.SummarizeAsync(database, attemptId, token);
         await using var connection = await database.OpenConnectionAsync(token);
         await using var transaction = await connection.BeginTransactionAsync(token);
         Guid seriesId = Guid.NewGuid();
@@ -57,34 +55,5 @@ public sealed class SourcePublication(NpgsqlDataSource database)
         if (await publish.ExecuteNonQueryAsync(token) != 3)
             throw new InvalidDataException("The private import is no longer available.");
         await transaction.CommitAsync(token);
-    }
-
-    private sealed record Summary(long Count, DateTime First, DateTime Last, byte[] Hash);
-
-    // Hash the staged values in chronological order independently of CSV order,
-    // offsets and number formatting. Each record is two big-endian 64-bit words.
-    private async Task<Summary> SummarizeAsync(Guid attemptId, CancellationToken token)
-    {
-        await using var command = database.CreateCommand("""
-            SELECT observed_at, value FROM time_series_point
-            WHERE point_payload_id = (SELECT id FROM point_payload WHERE attempt_id = $1)
-            ORDER BY observed_at
-            """);
-        command.Parameters.AddWithValue(attemptId);
-        await using var reader = await command.ExecuteReaderAsync(token);
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        byte[] record = new byte[16];
-        long count = 0;
-        DateTime first = default, last = default;
-        while (await reader.ReadAsync(token))
-        {
-            last = reader.GetDateTime(0);
-            if (count++ == 0)
-                first = last;
-            BinaryPrimitives.WriteInt64BigEndian(record, last.Ticks);
-            BinaryPrimitives.WriteDoubleBigEndian(record.AsSpan(8), reader.GetDouble(1));
-            hash.AppendData(record);
-        }
-        return new Summary(count, first, last, hash.GetHashAndReset());
     }
 }

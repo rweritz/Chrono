@@ -17,6 +17,8 @@ var group = app.MapGroup("/api/v1");
 group.MapHealthChecks("/health");
 group.MapImports();
 group.MapSheets();
+group.MapFormulas();
+group.MapStatuses();
 app.Run();
 
 public partial class Program;

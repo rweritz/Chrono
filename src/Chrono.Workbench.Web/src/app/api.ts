@@ -2,12 +2,65 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 export const API = '/api/v1';
 
-export interface Series {
-  id: string;
+interface SeriesMetadata {
+  kind: 'Source' | 'Derived';
+  freshness: 'Current' | 'Recalculating' | 'Failed' | 'Stale' | null;
+  currentVersionId: string | null;
   displayName: string;
   unit: string;
   period: string;
+}
+
+export interface Series extends SeriesMetadata {
+  id: string;
+  formulaName: string;
+}
+
+export interface SeriesStatus {
+  seriesId: string;
+  freshness: SeriesMetadata['freshness'];
   currentVersionId: string | null;
+  desiredFormulaRevisionId: string;
+  detail?: string;
+}
+
+export interface FormulaDiagnostic {
+  start: number;
+  length: number;
+  message: string;
+  at?: string;
+}
+
+interface FormulaInput {
+  seriesId: string;
+  formulaName: string;
+  versionId: string;
+}
+
+export interface FormulaPreview {
+  diagnostics: FormulaDiagnostic[];
+  points: { at: string; value: number }[];
+  inputs: FormulaInput[];
+  unit: string;
+  period: string;
+}
+
+export interface Definition {
+  desiredFormulaRevisionId: string;
+  expression: string;
+  unit: string;
+}
+
+export interface FormulaSave extends SeriesStatus {
+  outcome: 'Accepted' | 'NoChange';
+}
+
+export interface Origin {
+  versionId: string;
+  formulaRevisionId: string;
+  evaluatorVersion: number;
+  expression: string;
+  inputs: FormulaInput[];
 }
 
 export interface LibraryPage {
@@ -28,7 +81,7 @@ export interface Sheet {
 }
 
 export interface SheetWindow {
-  columns: (Column & Omit<Series, 'id'> & { resolvedVersionId: string | null })[];
+  columns: (Column & SeriesMetadata & { resolvedVersionId: string | null })[];
   rows: { at: string; values: Partial<Record<string, number>> }[];
   nextCursor: string | null;
 }

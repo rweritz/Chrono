@@ -156,7 +156,7 @@ dotnet run --project src/Chrono.Workbench.Migrations
 dotnet run --project src/Chrono.Workbench.Api --no-launch-profile -- --urls http://127.0.0.1:5187
 ```
 
-In a second terminal, start Playwright. It launches the Angular server and exercises the same-origin proxy.
+Start the worker in a second terminal with the same database setting using `dotnet run --project src/Chrono.Workbench.Worker`. In a third terminal, start Playwright. It launches the Angular server and exercises the same-origin proxy.
 
 ```sh
 cd src/Chrono.Workbench.Web
