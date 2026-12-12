@@ -12,7 +12,6 @@ internal static class FormulaEndpoints
         group.MapPost("/series/derived", CreateAsync);
         group.MapGet("/series/{id:guid}/definition", GetAsync);
         group.MapPut("/series/{id:guid}/definition", UpdateAsync);
-        group.MapGet("/series/{id:guid}/versions/{versionId:guid}", GetOriginAsync);
     }
 
     private sealed record DraftRequest(string? Expression, string? Unit, string? MissingValuePolicy,
@@ -37,21 +36,12 @@ internal static class FormulaEndpoints
     private static async Task<IResult> GetAsync(Guid id, HttpResponse response,
         NpgsqlDataSource database, CancellationToken token)
     {
-        var definition = await FormulaHistory.GetDefinitionAsync(database, id, token);
+        var definition = await SeriesHistory.GetDefinitionAsync(database, id, token);
         if (definition is null)
             return MissingDefinition();
 
         response.Headers.ETag = ETag(definition.DesiredFormulaRevisionId);
         return Results.Ok(definition);
-    }
-
-    private static async Task<IResult> GetOriginAsync(Guid id, Guid versionId,
-        NpgsqlDataSource database, CancellationToken token)
-    {
-        var origin = await FormulaHistory.GetOriginAsync(database, id, versionId, token);
-        return origin is null
-            ? Problem(404, "version_not_found", "This series has no such published version.")
-            : Results.Ok(origin);
     }
 
     private static async Task<IResult> CreateAsync(DraftRequest request, HttpContext context,

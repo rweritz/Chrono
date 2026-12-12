@@ -10,9 +10,9 @@ public sealed record SourceDescription(string DisplayName, string Unit, Period P
 }
 
 public sealed record ImportAttempt(Guid AttemptId, string Status, Guid? SeriesId, Guid? VersionId, string? Detail);
-public sealed record ImportReservation(Guid AttemptId, Guid? NewPayloadId);
+public sealed record ImportReservation(Guid AttemptId, Guid? NewPayloadId, Period Period, DateTime? AppendAfter = null);
 
-public sealed class SourceImports(NpgsqlDataSource database)
+public sealed partial class SourceImports(NpgsqlDataSource database)
 {
     public async Task<ImportAttempt?> GetAsync(Guid attemptId, CancellationToken token)
     {
@@ -47,12 +47,7 @@ public sealed class SourceImports(NpgsqlDataSource database)
         claim.Parameters.AddWithValue(attemptId);
         claim.Parameters.AddWithValue(key);
         if (await claim.ExecuteNonQueryAsync(token) == 0)
-        {
-            await using var replay = new NpgsqlCommand(
-                "SELECT id FROM publication_attempt WHERE idempotency_key = $1", connection, transaction);
-            replay.Parameters.AddWithValue(key);
-            return new ImportReservation((Guid)(await replay.ExecuteScalarAsync(token))!, null);
-        }
+            return await ReplayAsync(connection, transaction, key, null, token);
 
         await using var reserve = new NpgsqlCommand("""
             INSERT INTO source_import (attempt_id, display_name, unit, period, alignment)
@@ -80,7 +75,7 @@ public sealed class SourceImports(NpgsqlDataSource database)
             return null;
 
         await transaction.CommitAsync(token);
-        return new ImportReservation(attemptId, payloadId);
+        return new ImportReservation(attemptId, payloadId, source.Period);
     }
 
     public async Task FinishUploadAsync(Guid attemptId, long count, CancellationToken token)

@@ -8,6 +8,31 @@ export interface Range {
   to?: string;
 }
 
+type LayoutEdit =
+  | { kind: 'add'; column: Column }
+  | { kind: 'move'; column: Column; offset: -1 | 1 }
+  | { kind: 'remove'; column: Column }
+  | { kind: 'select'; column: Column };
+
+// Replay only the user's operation, preserving unrelated changes and repeated series.
+function applyEdit(saved: Column[], edit: LayoutEdit): Column[] | null {
+  const { column } = edit;
+  const columns = [...saved];
+  const index = columns.findIndex(c => c.id === column.id);
+  if (edit.kind === 'add') return index < 0 ? [...columns, column] : null;
+  if (index < 0 || columns[index].seriesId !== column.seriesId) return null;
+  if (edit.kind === 'select') {
+    columns[index] = column;
+  } else if (edit.kind === 'remove') {
+    columns.splice(index, 1);
+  } else {
+    const target = index + edit.offset;
+    if (target < 0 || target >= columns.length) return null;
+    [columns[index], columns[target]] = [columns[target], columns[index]];
+  }
+  return columns;
+}
+
 // One request chain at a time. Only display acknowledged layouts, never speculative edits.
 @Injectable()
 export class SheetStore {
@@ -19,25 +44,32 @@ export class SheetStore {
   readonly layout = signal<Sheet | null>(null);
   readonly page = signal<SheetWindow | null>(null);
   readonly busy = signal(false);
+  readonly pendingColumn = signal<(SeriesStatus & { displayName: string }) | null>(null);
+  readonly conflict = signal<LayoutEdit | null>(null);
+  readonly editingBlocked = computed(() => this.busy() || !!this.conflict() || !!this.pendingColumn());
+  readonly canReapply = computed(() => {
+    const edit = this.conflict();
+    const layout = this.layout();
+    return !!(layout && this.page() && edit && applyEdit(layout.columns, edit));
+  });
   readonly error = signal('');
   readonly range = signal<Range>({});
   readonly pageIndex = signal(0);
 
-  readonly pendingColumn = signal<(SeriesStatus & { displayName: string }) | null>(null);
   readonly libraryIds = signal<string[]>([]);
   readonly statuses = signal(new Map<string, SeriesStatus>());
   readonly pollError = signal(false);
   readonly hasUpdates = computed(() => this.page()?.columns.some(column => {
     const current = this.statuses().get(column.seriesId)?.currentVersionId ?? column.currentVersionId;
-    return current && column.resolvedVersionId !== current;
+    return column.selection === 'FollowCurrent' && current && column.resolvedVersionId !== current;
   }));
   private readonly saves = signal(0);
 
   constructor() {
-    // Each new window, library page or formula save supersedes the previous poll.
+    // Each new window, library page or publication request supersedes the previous poll.
     // Only the status map changes during polling, never the displayed snapshot.
     effect(onCleanup => {
-      const columns = this.page()?.columns.filter(c => c.kind === 'Derived') ?? [];
+      const columns = this.page()?.columns ?? [];
       const ids = [...new Set([...this.libraryIds(), ...columns.map(c => c.seriesId)])];
       this.saves();
       this.pollError.set(false);
@@ -64,9 +96,13 @@ export class SheetStore {
     });
   }
 
+  pollNow() {
+    this.saves.update(count => count + 1);
+  }
+
   async formulaSaved(saved: SeriesStatus, newName?: string) {
     this.statuses.update(current => new Map(current).set(saved.seriesId, saved));
-    this.saves.update(count => count + 1);
+    this.pollNow();
     if (!newName) return;
     this.pendingColumn.set({ ...saved, displayName: newName });
     await this.add(saved.seriesId);
@@ -112,32 +148,46 @@ export class SheetStore {
 
   add(seriesId: string) {
     const column: Column = { id: crypto.randomUUID(), seriesId, selection: 'FollowCurrent' };
-    return this.save([...this.layout()!.columns, column]);
+    return this.save({ kind: 'add', column });
   }
 
   change(index: number, moveBy: -1 | 1 | 'remove') {
-    const columns = [...this.layout()!.columns];
-    const [column] = columns.splice(index, 1);
-    if (moveBy !== 'remove') columns.splice(index + moveBy, 0, column);
-    return this.save(columns);
+    const column = this.layout()!.columns[index];
+    return this.save(moveBy === 'remove' ? { kind: 'remove', column } : { kind: 'move', offset: moveBy, column });
   }
 
-  private async save(columns: Column[]) {
+  select(id: string, version: string | null) {
+    const column = this.layout()!.columns.find(c => c.id === id)!;
+    return this.save({
+      kind: 'select',
+      column: { ...column, selection: version ? 'Pinned' : 'FollowCurrent', pinnedVersionId: version }
+    });
+  }
+
+  async save(edit: LayoutEdit) {
     if (this.busy()) return;
+    const sheet = this.layout()!;
+    const columns = applyEdit(sheet.columns, edit);
+    if (!columns) {
+      this.error.set('This change no longer applies to the saved layout.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
-    const sheet = this.layout()!;
     try {
       const response = await firstValueFrom(this.http.put<Sheet>(
         API + '/sheets/' + sheet.id, { ...sheet, columns },
         { observe: 'response', headers: { 'If-Match': this.etag } }
       ));
+      this.conflict.set(null);
       await this.accept(response);
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 412) {
+        // A newly created formula has its own recovery action that checks for a lost acknowledgment.
+        if (!this.pendingColumn()) this.conflict.set(edit);
+        this.page.set(null);
         try {
           await this.load(sheet.id);
-          this.error.set('The sheet changed elsewhere. The saved layout is open. Please reapply your change.');
         } catch (reloadError) {
           this.error.set(diagnostic(reloadError));
         }
@@ -180,11 +230,22 @@ export class SheetStore {
     if (index === 0) {
       const expected = this.layout()!.columns;
       if (expected.length !== page.columns.length ||
-          expected.some((column, i) => column.id !== page.columns[i].id || column.seriesId !== page.columns[i].seriesId)) {
+          expected.some((column, i) => {
+            const actual = page.columns[i];
+            return column.id !== actual.id || column.seriesId !== actual.seriesId ||
+              column.selection !== actual.selection ||
+              (column.pinnedVersionId ?? null) !== (actual.pinnedVersionId ?? null);
+          })) {
         this.error.set('The sheet changed elsewhere. Refresh to see the saved layout.');
         return;
       }
       this.firstPage = page;
+      // Discard older poll results before presenting the new snapshot.
+      this.statuses.update(current => {
+        const next = new Map(current);
+        for (const column of page.columns) next.delete(column.seriesId);
+        return next;
+      });
     }
     this.cursors.length = index;
     if (page.nextCursor) this.cursors.push(page.nextCursor);

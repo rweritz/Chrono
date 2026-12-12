@@ -3,7 +3,7 @@ using Npgsql;
 namespace Chrono.Workbench.Persistence;
 
 public sealed record SheetSummary(Guid Id, string Title);
-public sealed record SheetColumn(Guid Id, Guid SeriesId, string Selection);
+public sealed record SheetColumn(Guid Id, Guid SeriesId, string Selection, Guid? PinnedVersionId = null);
 public sealed record SheetDefinition(Guid Id, string Title, SheetColumn[] Columns);
 public sealed record SavedSheet(SheetDefinition Definition, long Revision);
 
@@ -25,7 +25,7 @@ public static class SheetStore
     public static async Task<SavedSheet?> GetAsync(NpgsqlDataSource database, Guid id, CancellationToken token)
     {
         await using var query = database.CreateCommand("""
-            SELECT s.title, s.revision, c.id, c.series_id, c.selection
+            SELECT s.title, s.revision, c.id, c.series_id, c.selection, c.pinned_version_id
             FROM calculation_sheet s
             LEFT JOIN sheet_column c ON c.sheet_id = s.id
             WHERE s.id = @id
@@ -45,7 +45,8 @@ public static class SheetStore
         {
             if (!reader.IsDBNull(2))
             {
-                columns.Add(new SheetColumn(reader.GetGuid(2), reader.GetGuid(3), reader.GetString(4)));
+                columns.Add(new SheetColumn(reader.GetGuid(2), reader.GetGuid(3), reader.GetString(4),
+                    reader.IsDBNull(5) ? null : reader.GetGuid(5)));
             }
         }
         while (await reader.ReadAsync(token));
@@ -72,14 +73,16 @@ public static class SheetStore
 
         await using var replace = new NpgsqlCommand("""
             DELETE FROM sheet_column WHERE sheet_id = @sheet;
-            INSERT INTO sheet_column (id, sheet_id, position, series_id, selection)
-            SELECT id, @sheet, position - 1, series_id, selection
-            FROM unnest(@ids, @series, @selections) WITH ORDINALITY AS c(id, series_id, selection, position)
+            INSERT INTO sheet_column (id, sheet_id, position, series_id, selection, pinned_version_id)
+            SELECT id, @sheet, position - 1, series_id, selection, pinned_version_id
+            FROM unnest(@ids, @series, @selections, @pins) WITH ORDINALITY
+                AS c(id, series_id, selection, pinned_version_id, position)
             """, connection, transaction);
         replace.Parameters.AddWithValue("sheet", sheet.Id);
         replace.Parameters.AddWithValue("ids", sheet.Columns.Select(c => c.Id).ToArray());
         replace.Parameters.AddWithValue("series", sheet.Columns.Select(c => c.SeriesId).ToArray());
         replace.Parameters.AddWithValue("selections", sheet.Columns.Select(c => c.Selection).ToArray());
+        replace.Parameters.AddWithValue("pins", sheet.Columns.Select(c => c.PinnedVersionId).ToArray());
         await replace.ExecuteNonQueryAsync(token);
         await transaction.CommitAsync(token);
         return true;

@@ -20,7 +20,7 @@ export interface SeriesStatus {
   seriesId: string;
   freshness: SeriesMetadata['freshness'];
   currentVersionId: string | null;
-  desiredFormulaRevisionId: string;
+  desiredFormulaRevisionId: string | null;
   detail?: string;
 }
 
@@ -55,11 +55,24 @@ export interface FormulaSave extends SeriesStatus {
   outcome: 'Accepted' | 'NoChange';
 }
 
-export interface Origin {
+export interface Version {
   versionId: string;
-  formulaRevisionId: string;
-  evaluatorVersion: number;
-  expression: string;
+  revisionNumber: number;
+  operation: string;
+  pointCount: number;
+  minAt: string;
+  maxAt: string;
+}
+
+export interface Origin extends Version {
+  seriesId: string;
+  displayName: string;
+  predecessorId: string | null;
+  restoredFromVersionId: string | null;
+  formulaRevisionId: string | null;
+  evaluatorVersion: number | null;
+  expression: string | null;
+  missingValuePolicy: string | null;
   inputs: FormulaInput[];
 }
 
@@ -71,7 +84,8 @@ export interface LibraryPage {
 export interface Column {
   id: string;
   seriesId: string;
-  selection: 'FollowCurrent';
+  selection: 'FollowCurrent' | 'Pinned';
+  pinnedVersionId?: string | null;
 }
 
 export interface Sheet {
@@ -80,15 +94,19 @@ export interface Sheet {
   columns: Column[];
 }
 
+export interface WindowColumn extends Column, SeriesMetadata {
+  resolvedVersionId: string | null;
+}
+
 export interface SheetWindow {
-  columns: (Column & SeriesMetadata & { resolvedVersionId: string | null })[];
+  columns: WindowColumn[];
   rows: { at: string; values: Partial<Record<string, number>> }[];
   nextCursor: string | null;
 }
 
 export interface Attempt {
   attemptId: string;
-  status: 'Running' | 'Succeeded' | 'Failed';
+  status: 'Running' | 'Succeeded' | 'Failed' | 'NoChange' | 'Superseded';
   detail?: string;
 }
 

@@ -8,7 +8,6 @@ namespace Chrono.Workbench.Api;
 internal static class SheetEndpoints
 {
     private const int MaxColumns = 100;
-    private const int MaxPageSize = 500;
 
     public static void MapSheets(this RouteGroupBuilder group)
     {
@@ -16,14 +15,14 @@ internal static class SheetEndpoints
         group.MapGet("/sheets", (NpgsqlDataSource database, CancellationToken token) => SheetStore.ListAsync(database, token));
         group.MapGet("/sheets/{id:guid}", GetAsync);
         group.MapPut("/sheets/{id:guid}", ReplaceAsync);
-        group.MapGet("/sheets/{id:guid}/window", WindowAsync);
+        group.MapGet("/sheets/{id:guid}/window", WindowEndpoints.SheetAsync);
     }
 
     private static async Task<IResult> SearchAsync(
         string? search, string? includeArchived, string? limit, string? cursor,
         NpgsqlDataSource database, IDataProtectionProvider protection, CancellationToken token)
     {
-        if (!TryPageSize(limit, 50, out int size))
+        if (!PageCursor.TryPageSize(limit, 50, out int size))
         {
             return InvalidLimit();
         }
@@ -74,11 +73,13 @@ internal static class SheetEndpoints
         }
 
         if (sheet.Columns is null || sheet.Columns.Length > MaxColumns
-            || sheet.Columns.Any(c => c is null || c.Id == Guid.Empty || c.SeriesId == Guid.Empty || c.Selection != "FollowCurrent")
+            || sheet.Columns.Any(c => c is null || c.Id == Guid.Empty || c.SeriesId == Guid.Empty
+                || !(c is { Selection: "FollowCurrent", PinnedVersionId: null }
+                    or { Selection: "Pinned", PinnedVersionId: not null }))
             || sheet.Columns.DistinctBy(c => c.Id).Count() != sheet.Columns.Length)
         {
             return Problem(422, "invalid_columns",
-                $"Use at most {MaxColumns} FollowCurrent columns, each with a unique column ID and a series ID.");
+                $"Use at most {MaxColumns} unique column IDs. Supply a series and either FollowCurrent or Pinned with a version ID.");
         }
 
         if (context.Request.Headers.IfMatch.Count == 0)
@@ -102,80 +103,12 @@ internal static class SheetEndpoints
         }
         catch (PostgresException error) when (error.SqlState is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.UniqueViolation)
         {
-            return Problem(422, "invalid_columns", "Check that series exist and column IDs belong to this sheet.");
+            return Problem(422, "invalid_columns", "Check the series IDs, ownership of pinned versions and uniqueness of column IDs.");
         }
 
         context.Response.Headers.ETag = ETag(id, current.Revision + 1);
         return Results.Ok(sheet);
     }
 
-    private static async Task<IResult> WindowAsync(
-        Guid id, string? from, string? to, string? limit, string? cursor,
-        NpgsqlDataSource database, IDataProtectionProvider protection, CancellationToken token)
-    {
-        if (!TryPageSize(limit, 200, out int size))
-        {
-            return InvalidLimit();
-        }
-
-        if (!TryBound(from, out DateTimeOffset? start) || !TryBound(to, out DateTimeOffset? stop) || start >= stop)
-        {
-            return Problem(400, "invalid_window",
-                "Use ISO 8601 instants with explicit offsets and microsecond precision. The start must precede the end.");
-        }
-
-        var pages = new PageCursor(protection.CreateProtector("window.v1", $"{id:D}/{start:O}/{stop:O}"));
-        IResult? error = pages.Decode(cursor, out WindowPosition? position);
-        if (error is not null)
-        {
-            return error;
-        }
-
-        SheetWindow? window = await SheetWindow.ReadAsync(database, id, start, stop, position, size + 1, token);
-        if (window is null)
-        {
-            return MissingSheet();
-        }
-
-        string? nextCursor = null;
-        if (window.Rows.Count > size)
-        {
-            window.Rows.RemoveAt(size);
-            ColumnVersion[] selected = window.Columns.Select(c => new ColumnVersion(c.Id, c.SeriesId, c.ResolvedVersionId)).ToArray();
-            nextCursor = pages.Encode(new WindowPosition(window.Rows[^1].At, selected));
-        }
-
-        return Results.Ok(new { window.Columns, window.Rows, nextCursor });
-    }
-
-    private static bool TryPageSize(string? limit, int defaultSize, out int size)
-    {
-        size = defaultSize;
-        if (limit is not null && (!int.TryParse(limit, out size) || size <= 0))
-        {
-            return false;
-        }
-
-        size = Math.Min(size, MaxPageSize);
-        return true;
-    }
-
-    private static bool TryBound(string? text, out DateTimeOffset? bound)
-    {
-        bound = null;
-        if (text is null)
-        {
-            return true;
-        }
-
-        bool valid = WorkbenchTimestamp.TryParse(text, out DateTimeOffset instant);
-        bound = instant;
-        return valid;
-    }
-
     private static string ETag(Guid id, long revision) => $"\"{id:N}.{revision}\"";
-
-    private static IResult InvalidLimit() => Problem(400, "invalid_limit", "Use a positive integer for limit.");
-
-    private static IResult MissingSheet() => Problem(404, "sheet_not_found", "This sheet does not exist.");
 }

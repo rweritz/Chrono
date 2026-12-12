@@ -4,13 +4,14 @@ using NpgsqlTypes;
 
 namespace Chrono.Workbench.Persistence;
 
-public sealed record ColumnVersion(Guid Id, Guid SeriesId, Guid? VersionId);
+public sealed record WindowTarget(Guid Id, bool IsSeries = false, Guid? PinnedVersionId = null);
+public sealed record ColumnVersion(Guid Id, Guid SeriesId, Guid? VersionId, bool Pinned);
 public sealed record WindowPosition(DateTime After, ColumnVersion[] Columns);
 public sealed record WindowColumn(
     Guid Id, Guid SeriesId, string DisplayName, string Unit, string Period, string Alignment,
-    Guid? ResolvedVersionId, Guid? CurrentVersionId, string Kind, string? Freshness)
+    Guid? ResolvedVersionId, Guid? CurrentVersionId, string Kind, string? Freshness, Guid? PinnedVersionId)
 {
-    public string Selection => "FollowCurrent";
+    public string Selection => PinnedVersionId.HasValue ? "Pinned" : "FollowCurrent";
     public string Availability => ResolvedVersionId.HasValue ? "Available" : "Unavailable";
     public bool UsingOlderVersion => ResolvedVersionId.HasValue && ResolvedVersionId != CurrentVersionId;
 }
@@ -19,7 +20,7 @@ public sealed record WindowRow(DateTime At, Dictionary<Guid, double> Values);
 public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Rows)
 {
     public static async Task<SheetWindow?> ReadAsync(
-        NpgsqlDataSource database, Guid sheetId, DateTimeOffset? from, DateTimeOffset? to,
+        NpgsqlDataSource database, WindowTarget target, DateTimeOffset? from, DateTimeOffset? to,
         WindowPosition? position, int take, CancellationToken token)
     {
         await using var connection = await database.OpenConnectionAsync(token);
@@ -28,29 +29,36 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
         // A continuation carries the original column order and version selection,
         // even when a column has since been removed or its series has advanced.
         await using var query = new NpgsqlCommand("""
-            WITH selected AS (
-                SELECT id, series_id, NULL::uuid AS version_id, position
-                FROM sheet_column WHERE sheet_id = @sheet AND @first
+            WITH resource AS (
+                SELECT id FROM calculation_sheet WHERE NOT @single AND id = @id
                 UNION ALL
-                SELECT * FROM unnest(@ids, @series, @versions) WITH ORDINALITY WHERE NOT @first
+                SELECT id FROM time_series WHERE @single AND id = @id
+            ), selected AS (
+                SELECT id, series_id, pinned_version_id AS version_id, selection = 'Pinned' AS pinned, position
+                FROM sheet_column WHERE sheet_id = @id AND @first AND NOT @single
+                UNION ALL
+                SELECT * FROM unnest(@ids, @series, @versions, @pinned) WITH ORDINALITY
             )
             SELECT c.id, s.id, s.display_name, s.unit, s.period, s.alignment,
-                   v.id, s.current_version_id, v.point_payload_id, s.kind, state.freshness
-            FROM calculation_sheet sheet
+                   v.id, s.current_version_id, v.point_payload_id, s.kind, state.freshness, c.pinned
+            FROM resource
             LEFT JOIN selected c ON true
             LEFT JOIN time_series s ON s.id = c.series_id
             LEFT JOIN calculation_state state ON state.series_id = s.id
             LEFT JOIN time_series_version v ON v.series_id = s.id
-                AND v.id = CASE WHEN @first THEN s.current_version_id ELSE c.version_id END
-            WHERE sheet.id = @sheet
+                AND v.id = CASE WHEN @first AND NOT c.pinned THEN s.current_version_id ELSE c.version_id END
             ORDER BY c.position
             """, connection, transaction);
-        ColumnVersion[] selected = position?.Columns ?? [];
-        query.Parameters.AddWithValue("sheet", sheetId);
+        ColumnVersion[] selected = position?.Columns ?? (target.IsSeries
+            ? [new ColumnVersion(target.Id, target.Id, target.PinnedVersionId, target.PinnedVersionId.HasValue)]
+            : []);
+        query.Parameters.AddWithValue("id", target.Id);
+        query.Parameters.AddWithValue("single", target.IsSeries);
         query.Parameters.AddWithValue("first", position is null);
         query.Parameters.AddWithValue("ids", selected.Select(c => c.Id).ToArray());
         query.Parameters.AddWithValue("series", selected.Select(c => c.SeriesId).ToArray());
         query.Parameters.AddWithValue("versions", selected.Select(c => c.VersionId).ToArray());
+        query.Parameters.AddWithValue("pinned", selected.Select(c => c.Pinned).ToArray());
 
         var columns = new List<WindowColumn>();
         var payloads = new Dictionary<Guid, Guid>();
@@ -68,12 +76,18 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
                     break; // An existing sheet with no columns.
                 }
 
+                bool pinned = reader.GetBoolean(11);
+                if (pinned && reader.IsDBNull(6))
+                {
+                    return null; // A single-series pin must belong to this identity.
+                }
+
                 Guid id = reader.GetGuid(0);
                 columns.Add(new WindowColumn(
                     id, reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
                     reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetGuid(6),
                     reader.IsDBNull(7) ? null : reader.GetGuid(7), reader.GetString(9),
-                    reader.IsDBNull(10) ? null : reader.GetString(10)));
+                    reader.IsDBNull(10) ? null : reader.GetString(10), pinned ? reader.GetGuid(6) : null));
                 if (!reader.IsDBNull(8))
                 {
                     payloads.Add(id, reader.GetGuid(8));

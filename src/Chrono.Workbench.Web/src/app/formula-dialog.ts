@@ -36,6 +36,7 @@ export class FormulaDialog {
   readonly preview = signal<FormulaPreview | null>(null);
   readonly diagnostics = signal<FormulaDiagnostic[]>([]);
   readonly conflict = signal<HttpResponse<Definition> | null>(null);
+  readonly reloadRequired = signal(false);
   readonly retry = signal(false);
   readonly revision = signal('');
   displayName = this.data?.displayName ?? '';
@@ -59,9 +60,12 @@ export class FormulaDialog {
     this.error.set('');
     try {
       const current = await firstValueFrom(this.http.get<Definition>(this.definitionUrl, { observe: 'response' }));
+      this.reloadRequired.set(false);
       if (this.etag) this.conflict.set(current);
       else this.useDefinition(current, false);
     } catch (error) {
+      // The write failed its precondition. Do not retry with the old ETag if comparison also fails.
+      this.reloadRequired.set(!!this.etag);
       this.error.set(diagnostic(error));
     } finally {
       this.busy.set(false);
@@ -124,7 +128,7 @@ export class FormulaDialog {
   }
 
   async save() {
-    if (this.busy()) return;
+    if (this.busy() || this.reloadRequired() || this.conflict()) return;
     this.changed();
     this.busy.set(true);
     this.dialog.disableClose = true;

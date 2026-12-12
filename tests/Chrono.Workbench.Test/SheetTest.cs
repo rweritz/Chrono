@@ -15,6 +15,7 @@ public sealed class SheetTest(WorkbenchFixture fixture)
 
     private sealed record Page(WindowColumn[] Columns, WindowRow[] Rows, string? NextCursor);
     private sealed record LibraryPage(SeriesSummary[] Items, string? NextCursor);
+    private sealed record Versions(VersionSummary[] Items, string? NextCursor);
 
     [Fact]
     public async Task LibraryPagesSearchCurrentPublishedIdentitiesAndRespectArchiveFilter()
@@ -73,6 +74,94 @@ public sealed class SheetTest(WorkbenchFixture fixture)
     }
 
     [Fact]
+    public async Task VersionPagesAndSingleSeriesWindowsKeepTheirPlaceAcrossRestore()
+    {
+        var (id, initial) = await ImportCsv.PublishAsync(Client, _name,
+            "2024-01-01T00:00:00Z,1\n2024-01-01T01:00:00Z,2");
+        Guid correction = await SourceVersion.PublishAsync(Client, id, initial, "Correction",
+            "2024-01-01T01:00:00Z,0");
+
+        string series = $"/api/v1/series/{id}";
+        string history = $"{series}/versions";
+        Versions first = (await Client.GetFromJsonAsync<Versions>($"{history}?limit=1"))!;
+        var start = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        first.Items.Should().Equal(new VersionSummary(correction, 2, "Correction", 2, start, start.AddHours(1)));
+        first.NextCursor.Should().NotBeNullOrEmpty();
+
+        string window = $"{series}/window";
+        Page current = (await Client.GetFromJsonAsync<Page>($"{window}?version=current&limit=1"))!;
+        current.Columns.Single().Selection.Should().Be("FollowCurrent");
+        current.Rows.Single().Values[id].Should().Be(1);
+        current.NextCursor.Should().NotBeNullOrEmpty();
+
+        Guid restored = await SourceVersion.PublishAsync(Client, id, correction, "Restore", restoredFromVersionId: initial);
+        Versions last = (await Client.GetFromJsonAsync<Versions>($"{history}?cursor={first.NextCursor}"))!;
+        last.Items.Should().Equal(new VersionSummary(initial, 1, "Initial", 2, start, start.AddHours(1)));
+        last.NextCursor.Should().BeNull();
+        Versions refreshed = (await Client.GetFromJsonAsync<Versions>(history))!;
+        refreshed.Items.Select(i => i.VersionId).Should().Equal(restored, correction, initial);
+        var origin = (await Client.GetFromJsonAsync<VersionOrigin>($"{history}/{restored}"))!;
+        origin.Operation.Should().Be("Restore");
+        origin.PredecessorId.Should().Be(correction);
+        origin.RestoredFromVersionId.Should().Be(initial);
+        origin.DisplayName.Should().Be(_name);
+        var identity = (await Client.GetFromJsonAsync<SeriesSummary>(series))!;
+        identity.CurrentVersionId.Should().Be(restored);
+        identity.FormulaName.Should().Be(origin.FormulaName);
+
+        Page more = (await Client.GetFromJsonAsync<Page>($"{window}?cursor={current.NextCursor}"))!;
+        more.Columns.Single().ResolvedVersionId.Should().Be(correction);
+        more.Columns.Single().CurrentVersionId.Should().Be(restored);
+        more.Rows.Single().Values[id].Should().Be(0);
+        Page latest = (await Client.GetFromJsonAsync<Page>(window))!;
+        latest.Rows.Last().Values[id].Should().Be(2);
+
+        Page pinned = (await Client.GetFromJsonAsync<Page>(
+            $"{window}?version={correction}&from=2024-01-01T01:00:00Z&to=2024-01-01T02:00:00Z"))!;
+        pinned.Columns.Single().Selection.Should().Be("Pinned");
+        pinned.Columns.Single().PinnedVersionId.Should().Be(correction);
+        pinned.Rows.Single().Values[id].Should().Be(0);
+
+        await AssertProblemAsync($"{window}?version={correction}&cursor={current.NextCursor}", "invalid_cursor");
+        await AssertProblemAsync($"{window}?version=bad", "invalid_version");
+        await AssertProblemAsync($"{history}?limit=0", "invalid_limit");
+        await AssertProblemAsync($"/api/v1/series/{Guid.NewGuid()}/versions?cursor={first.NextCursor}", "invalid_cursor");
+    }
+
+    [Fact]
+    public async Task ForeignAndInconsistentPinsAreRejectedWithoutChangingTheSavedLayout()
+    {
+        const string point = "2024-01-01T00:00:00Z,1";
+        var a = await ImportCsv.PublishAsync(Client, _name + " A", point);
+        var b = await ImportCsv.PublishAsync(Client, _name + " B", point);
+        var pin = new SheetColumn(Guid.NewGuid(), a.SeriesId, "Pinned", a.VersionId);
+        await SaveAsync(pin);
+        var (sheet, tag) = await OpenAsync();
+        foreach (var invalid in new[]
+        {
+            pin with { PinnedVersionId = b.VersionId },
+            pin with { PinnedVersionId = null },
+            pin with { Selection = "FollowCurrent" },
+            pin with { Selection = "Invalid" }
+        })
+        {
+            using var rejected = await PutAsync(sheet with { Columns = [invalid] }, tag);
+            rejected.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        }
+
+        var (saved, sameTag) = await OpenAsync();
+        sameTag.Should().Be(tag);
+        saved.Columns.Should().Equal(pin);
+        foreach (string path in new[] { $"window?version={b.VersionId}", $"versions/{b.VersionId}" })
+        {
+            using var wrong = await Client.GetAsync($"/api/v1/series/{a.SeriesId}/{path}");
+            wrong.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        using var missing = await Client.GetAsync($"/api/v1/series/{Guid.NewGuid()}/versions");
+        missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task SparseWindowKeepsOriginalColumnsAndVersionsAcrossPublicationAndLayoutChange()
     {
         var a = await ImportCsv.PublishAsync(Client, _name + " A", """
@@ -98,7 +187,8 @@ public sealed class SheetTest(WorkbenchFixture fixture)
         first.Rows[0].Values.Should().Equal(new Dictionary<Guid, double> { [left.Id] = 0 });
         first.Rows[1].Values.Should().Equal(new Dictionary<Guid, double> { [right.Id] = 2 });
 
-        Guid replacement = await AdvanceVersionAsync(a.SeriesId);
+        Guid replacement = await SourceVersion.PublishAsync(Client, a.SeriesId, a.VersionId, "Replacement",
+            "2024-01-01T01:00:00Z,42");
         await SaveAsync(left);
         Page next = (await Client.GetFromJsonAsync<Page>($"{url}{bounds}&cursor={first.NextCursor}"))!;
         next.NextCursor.Should().BeNull();
@@ -137,7 +227,7 @@ public sealed class SheetTest(WorkbenchFixture fixture)
         Page first = (await Client.GetFromJsonAsync<Page>(url + "?limit=1"))!;
         first.Columns[0].ResolvedVersionId.Should().BeNull();
         first.Columns[0].Availability.Should().Be("Unavailable");
-        Guid version = await AdvanceVersionAsync(pending.SeriesId, 1);
+        Guid version = await PublishPendingAsync(pending.SeriesId);
         Page last = (await Client.GetFromJsonAsync<Page>($"{url}?cursor={first.NextCursor}"))!;
         last.Columns[0].ResolvedVersionId.Should().BeNull();
         last.Columns[0].CurrentVersionId.Should().Be(version);
@@ -168,12 +258,14 @@ public sealed class SheetTest(WorkbenchFixture fixture)
     public async Task CursorFitsRequestLineWithOneHundredColumns()
     {
         var series = await ImportCsv.PublishAsync(Client, _name, "2024-01-01T00:00:00Z,1\n2024-01-01T01:00:00Z,2");
-        string url = await SaveAsync(Enumerable.Range(0, 100).Select(_ => Column(series.SeriesId)).ToArray());
+        string url = await SaveAsync(Enumerable.Range(0, 100)
+            .Select(_ => new SheetColumn(Guid.NewGuid(), series.SeriesId, "Pinned", series.VersionId)).ToArray());
         Page first = (await Client.GetFromJsonAsync<Page>(url + "?limit=1"))!;
         string nextUrl = $"{url}?cursor={first.NextCursor}";
         nextUrl.Length.Should().BeLessThan(8000);
         Page last = (await Client.GetFromJsonAsync<Page>(nextUrl))!;
         last.Rows.Should().ContainSingle().Which.Values.Should().HaveCount(100);
+        last.Columns.Should().OnlyContain(c => c.Selection == "Pinned" && c.PinnedVersionId == series.VersionId);
         last.NextCursor.Should().BeNull();
     }
 
@@ -234,8 +326,8 @@ public sealed class SheetTest(WorkbenchFixture fixture)
         problem.GetProperty("code").GetString().Should().Be(code);
     }
 
-    // Model a new publication between requests, without mutating the old payload.
-    private async Task<Guid> AdvanceVersionAsync(Guid series, int revision = 2)
+    // Simulate first publication for a previously unavailable identity.
+    private async Task<Guid> PublishPendingAsync(Guid series)
     {
         Guid version = Guid.NewGuid();
         await using var publish = fixture.Database.CreateCommand("""
@@ -244,12 +336,11 @@ public sealed class SheetTest(WorkbenchFixture fixture)
             INSERT INTO point_payload VALUES (@payload, @attempt);
             INSERT INTO time_series_point VALUES (@payload, '2024-01-01T01:00Z', 42);
             INSERT INTO time_series_version
-                (id, series_id, revision_number, attempt_id, point_payload_id, point_count, min_at, max_at, payload_hash)
-                VALUES (@version, @series, @revision, @attempt, @payload, 1, '2024-01-01T01:00Z', '2024-01-01T01:00Z', 'hash');
+                (id, series_id, attempt_id, point_payload_id, point_count, min_at, max_at, payload_hash)
+                VALUES (@version, @series, @attempt, @payload, 1, '2024-01-01T01:00Z', '2024-01-01T01:00Z', 'hash');
             UPDATE time_series SET current_version_id = @version WHERE id = @series
             """);
         publish.Parameters.AddWithValue("series", series);
-        publish.Parameters.AddWithValue("revision", revision);
         publish.Parameters.AddWithValue("version", version);
         publish.Parameters.AddWithValue("payload", Guid.NewGuid());
         publish.Parameters.AddWithValue("attempt", Guid.NewGuid());

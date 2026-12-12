@@ -4,7 +4,12 @@ using Microsoft.Extensions.Logging;
 
 internal sealed class CalculationWorker(CalculationRunner runner, ILogger<CalculationWorker> logger) : BackgroundService
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    // Keep independently polling slots so a slow branch cannot hold up the
+    // next ready target. Workers serialize claims and stage results concurrently.
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(RunLoopAsync(stoppingToken), RunLoopAsync(stoppingToken));
+
+    private async Task RunLoopAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {

@@ -8,7 +8,7 @@ namespace Chrono.Workbench.Persistence;
 public sealed class CalculationRunner(NpgsqlDataSource database)
 {
     private sealed record Claim(Guid AttemptId, Guid PayloadId, Guid SeriesId, string CanonicalJson,
-        string Policy, Period Period, Dictionary<Guid, Guid> Inputs);
+        string Policy, Period Period, Dictionary<Guid, Guid> Inputs, string TargetHash);
 
     // One iteration consumes at most one eligible target, including an attempt
     // which subsequently fails or is superseded. No transaction spans evaluation.
@@ -23,7 +23,7 @@ public sealed class CalculationRunner(NpgsqlDataSource database)
         budget.CancelAfter(TimeSpan.FromMinutes(10));
         try
         {
-            var summary = await StageAsync(claim, budget.Token);
+            var summary = await StageWhileCurrentAsync(claim, budget.Token);
             await FinishAsync(claim, summary, null, budget.Token);
         }
         catch (FormulaException ex)
@@ -64,8 +64,8 @@ public sealed class CalculationRunner(NpgsqlDataSource database)
                 ORDER BY c.series_id LIMIT 1
             ), attempt AS (
                 INSERT INTO publication_attempt
-                    (id, series_id, formula_revision_id, evaluator_version, target_hash, status)
-                SELECT $1, series_id, formula_revision_id, evaluator_version, target_hash, 'Running'
+                    (id, series_id, formula_revision_id, evaluator_version, target_hash, status, operation)
+                SELECT $1, series_id, formula_revision_id, evaluator_version, target_hash, 'Running', 'Calculation'
                 FROM target RETURNING id
             ), inputs AS (
                 INSERT INTO attempt_dependency (attempt_id, input_series_id, input_version_id)
@@ -74,7 +74,7 @@ public sealed class CalculationRunner(NpgsqlDataSource database)
             ), payload AS (
                 INSERT INTO point_payload (id, attempt_id) SELECT $2, id FROM attempt
             )
-            SELECT t.series_id, r.canonical_json, r.missing_value_policy, s.period, t.inputs::text
+            SELECT t.series_id, r.canonical_json, r.missing_value_policy, s.period, t.inputs::text, t.target_hash
             FROM target t
             JOIN time_series s ON s.id = t.series_id
             JOIN formula_revision r ON r.id = t.formula_revision_id
@@ -88,10 +88,61 @@ public sealed class CalculationRunner(NpgsqlDataSource database)
             if (!await reader.ReadAsync(token))
                 return null;
             claim = new Claim(attemptId, payloadId, reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
-                Enum.Parse<Period>(reader.GetString(3)), JsonSerializer.Deserialize<Dictionary<Guid, Guid>>(reader.GetString(4))!);
+                Enum.Parse<Period>(reader.GetString(3)), JsonSerializer.Deserialize<Dictionary<Guid, Guid>>(reader.GetString(4))!,
+                reader.GetString(5));
         }
         await transaction.CommitAsync(token);
         return claim;
+    }
+
+    private async Task<PointPayload.Summary?> StageWhileCurrentAsync(Claim claim, CancellationToken token)
+    {
+        using var stage = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var monitor = new CancellationTokenSource();
+        var watch = WatchTargetAsync(claim, stage, monitor.Token);
+        try
+        {
+            return await StageAsync(claim, stage.Token);
+        }
+        catch (OperationCanceledException) when (stage.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            return null; // Only the target changed. Finish as Superseded without a failure diagnostic.
+        }
+        finally
+        {
+            await monitor.CancelAsync();
+            await watch;
+        }
+    }
+
+    // A changed upstream definition may leave all direct version IDs intact
+    // until its calculation finishes. Check readiness as well as the target.
+    private async Task WatchTargetAsync(Claim claim, CancellationTokenSource stage, CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                await using var command = database.CreateCommand("""
+                    SELECT ready AND attempt_id = $1 AND target_hash = $2
+                    FROM calculation_state WHERE series_id = $3
+                    """);
+                command.Parameters.AddWithValue(claim.AttemptId);
+                command.Parameters.AddWithValue(claim.TargetHash);
+                command.Parameters.AddWithValue(claim.SeriesId);
+                if (await command.ExecuteScalarAsync(token) is not true)
+                {
+                    await stage.CancelAsync();
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (NpgsqlException)
+        {
+            // Cancellation is best effort. The locked publication check is authoritative.
+        }
     }
 
     private async Task<PointPayload.Summary> StageAsync(Claim claim, CancellationToken token)
@@ -137,13 +188,20 @@ public sealed class CalculationRunner(NpgsqlDataSource database)
         await WorkbenchDatabase.LockWorkspaceAsync(connection, transaction, token);
 
         await using var guard = new NpgsqlCommand("""
-            SELECT c.ready AND c.target_hash = a.target_hash AND c.freshness = 'Recalculating'
+            SELECT c.ready AND c.freshness = 'Recalculating' AND c.attempt_id = a.id
+                AND c.target_hash = $3 AND a.target_hash = $3
+                AND c.formula_revision_id = a.formula_revision_id
+                AND c.evaluator_version = a.evaluator_version
+                AND c.inputs = (SELECT jsonb_object_agg(input_series_id, input_version_id)
+                                FROM attempt_dependency WHERE attempt_id = a.id)
             FROM publication_attempt a
             LEFT JOIN calculation_state c ON c.series_id = a.series_id
-            WHERE a.id = $1 AND a.status = 'Running'
+            WHERE a.id = $1 AND a.series_id = $2 AND a.status = 'Running'
             FOR UPDATE OF a
             """, connection, transaction);
         guard.Parameters.AddWithValue(claim.AttemptId);
+        guard.Parameters.AddWithValue(claim.SeriesId);
+        guard.Parameters.AddWithValue(claim.TargetHash);
         var eligible = await guard.ExecuteScalarAsync(token);
         if (eligible is null)
             return; // Already finalized, including a commit whose response was lost.

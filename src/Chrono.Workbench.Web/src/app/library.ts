@@ -19,7 +19,7 @@ import { SheetStore } from './sheet-store';
     <div class="results">
       @for (series of page()?.items; track series.id) {
         <div class="library-item">
-          <button type="button" class="series" [disabled]="!picker() && (sheet.busy() || !sheet.layout())"
+          <button type="button" class="series" [disabled]="!picker() && (sheet.editingBlocked() || !sheet.layout())"
                   [attr.aria-label]="picker() ? 'Insert ' + series.displayName : 'Add ' + series.displayName + ' to sheet'"
                   (click)="picker() ? insert.emit(series.formulaName) : sheet.add(series.id)">
             <wb-icon [name]="series.kind === 'Derived' ? 'formula' : 'chart'"/>
@@ -34,8 +34,9 @@ import { SheetStore } from './sheet-store';
             </span>
             <wb-icon name="add"/>
           </button>
-          @if (!picker() && series.kind === 'Derived') {
-            <button type="button" class="icon" [attr.aria-label]="'Edit formula for ' + series.displayName"
+          @if (!picker()) {
+            <button type="button" class="icon"
+                    [attr.aria-label]="(series.kind === 'Derived' ? 'Edit formula for ' : 'Update source for ') + series.displayName"
                     (click)="edit.emit(series)"><wb-icon name="edit"/></button>
           }
         </div>
@@ -85,7 +86,7 @@ export class Library {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.debounce));
     effect(() => {
       if (!this.picker()) {
-        this.sheet.libraryIds.set(this.page()?.items.filter(s => s.kind === 'Derived').map(s => s.id) ?? []);
+        this.sheet.libraryIds.set(this.page()?.items.map(s => s.id) ?? []);
       }
     });
     this.search('');

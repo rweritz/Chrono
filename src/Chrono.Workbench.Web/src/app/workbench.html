@@ -1,18 +1,20 @@
 <header>
   <img src="chrono.svg" width="34" height="34" alt="">
   <strong>Chrono</strong><span>Workbench</span>
-  <button matButton="outlined" [disabled]="!sheet.layout() || sheet.busy() || !!sheet.pendingColumn()"
+  <button matButton="outlined" [disabled]="!sheet.layout() || sheet.editingBlocked()"
           (click)="formula()"><wb-icon name="formula"/>New formula</button>
   <button matButton="filled" (click)="importCsv()"><wb-icon name="upload"/>Import CSV</button>
 </header>
 
 <main>
-  <aside aria-label="Series library"><wb-library (edit)="formula($event.id, $event.displayName)"/></aside>
+  <aside aria-label="Series library">
+    <wb-library (edit)="$event.kind === 'Source' ? importCsv($event.id) : formula($event.id, $event.displayName)"/>
+  </aside>
   <section class="sheet" aria-label="Calculation sheet">
     <div class="toolbar">
       <wb-icon name="sheet"/>
       <h1>{{ sheet.layout()?.title ?? 'Calculation sheet' }}</h1>
-      @if (sheet.layout() && !sheet.error()) {
+      @if (sheet.layout() && !sheet.error() && !sheet.conflict()) {
         <span class="saved" role="status">
           @if (sheet.busy()) { Updating… } @else { <wb-icon name="check"/>Saved }
         </span>
@@ -34,6 +36,14 @@
       </div>
     </div>
     @if (sheet.error()) { <p role="alert">{{ sheet.error() }}</p> }
+    @if (sheet.conflict(); as edit) {
+      <div role="alert">
+        The sheet changed elsewhere. Your change was not saved.
+        @if (sheet.page() && !sheet.canReapply()) { This change no longer applies to the saved layout. }
+        <button matButton [disabled]="sheet.busy() || !sheet.canReapply()" (click)="sheet.save(edit)">Reapply change</button>
+        <button matButton [disabled]="sheet.busy()" (click)="sheet.conflict.set(null)">Discard change</button>
+      </div>
+    }
     @if (sheet.pendingColumn(); as pending) {
       <div class="notice" role="status">
         @if (sheet.busy()) {
@@ -66,7 +76,7 @@
                         {{ column.displayName }} <small>{{ column.unit }}</small>
                         @if (column.resolvedVersionId; as version) {
                           <span class="version" [matTooltip]="'Version ' + version">
-                            Follow Current · {{ version.slice(0, 8) }}
+                            {{ column.selection === 'Pinned' ? 'Pinned' : 'Follow Current' }} · {{ version.slice(0, 8) }}
                           </span>
                         } @else {
                           <span class="version">Follow Current · Unavailable</span>
@@ -85,12 +95,15 @@
                         }
                       </div>
                       <button class="icon" [attr.aria-label]="'Options for ' + column.displayName"
-                              [matMenuTriggerFor]="options" [disabled]="sheet.busy()"><wb-icon name="menu"/></button>
+                              [matMenuTriggerFor]="options" [disabled]="sheet.editingBlocked()"><wb-icon name="menu"/></button>
                       <mat-menu #options>
+                        <button mat-menu-item (click)="chooseVersion(column)">Choose version</button>
+                        <button mat-menu-item [disabled]="!column.resolvedVersionId"
+                                (click)="dialog.open(originDialog, {data: column, width: '580px', maxWidth: '96vw'})">View origin</button>
                         @if (column.kind === 'Derived') {
                           <button mat-menu-item (click)="formula(column.seriesId, column.displayName)">Edit formula</button>
-                          <button mat-menu-item [disabled]="!column.resolvedVersionId"
-                                  (click)="dialog.open(originDialog, {data: column, width: '580px', maxWidth: '96vw'})">View origin</button>
+                        } @else {
+                          <button mat-menu-item (click)="importCsv(column.seriesId)">Update source</button>
                         }
                         <button mat-menu-item [disabled]="$first" (click)="sheet.change(i, -1)">Move left</button>
                         <button mat-menu-item [disabled]="$last" (click)="sheet.change(i, 1)">Move right</button>
