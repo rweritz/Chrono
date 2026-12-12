@@ -4,4 +4,12 @@
   <Project Path="tests/Chrono.TimeSeries.Test/Chrono.TimeSeries.Test.csproj" />
   <Project Path="src/Chrono.Testing/Chrono.Testing.csproj" />
   <Project Path="src/Chrono.TimeSeries/Chrono.TimeSeries.csproj" />
+  <Project Path="src/Chrono.Workbench.Api/Chrono.Workbench.Api.csproj" />
+  <Project Path="src/Chrono.Workbench.AppHost/Chrono.Workbench.AppHost.csproj" />
+  <Project Path="src/Chrono.Workbench.Migrations/Chrono.Workbench.Migrations.csproj" />
+  <Project Path="src/Chrono.Workbench.Persistence/Chrono.Workbench.Persistence.csproj" />
+  <Project Path="src/Chrono.Workbench.ServiceDefaults/Chrono.Workbench.ServiceDefaults.csproj" />
+  <Project Path="src/Chrono.Workbench.Worker/Chrono.Workbench.Worker.csproj" />
+  <Project Path="tests/Chrono.Workbench.StartupTest/Chrono.Workbench.StartupTest.csproj" />
+  <Project Path="tests/Chrono.Workbench.Test/Chrono.Workbench.Test.csproj" />
 </Solution>

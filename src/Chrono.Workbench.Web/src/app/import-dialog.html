@@ -1,0 +1,68 @@
+<h2 mat-dialog-title>Import CSV</h2>
+<form #form="ngForm" (ngSubmit)="publish()">
+  <mat-dialog-content>
+    <fieldset [disabled]="!!status() || retry">
+      <label class="file">
+        <input type="file" accept=".csv,text/csv" aria-label="CSV file"
+               #picker (change)="choose(picker.files?.[0]); picker.value = ''">
+        <wb-icon [name]="file() ? 'file' : 'upload'"/>
+        <strong>{{ file()?.name ?? 'Choose a CSV file' }}</strong>
+        <span>{{ file() ? 'Choose another file' : 'UTF-8 with a header row' }}</span>
+      </label>
+      @if (headers().length) {
+        <div class="fields">
+          <label>Timestamp column
+            <select name="timestamp" [(ngModel)]="timestampColumn" required>
+              @for (column of headers(); track column) { <option [value]="column">{{ column }}</option> }
+            </select>
+          </label>
+          <label>Value column
+            <select name="value" [(ngModel)]="valueColumn" required>
+              @for (column of headers(); track column) { <option [value]="column">{{ column }}</option> }
+            </select>
+          </label>
+        </div>
+        @if (timestampColumn === valueColumn) {
+          <p role="alert">Select two different columns.</p>
+        }
+      }
+      <p class="hint">Use unique ISO timestamps with a time zone (e.g. 2026-01-01T00:00:00Z) and numeric values.</p>
+      <div class="fields">
+        <label>Series name
+          <input name="name" [(ngModel)]="displayName" required maxlength="200" placeholder="e.g. Inlet pressure">
+        </label>
+        <label>Unit
+          <input name="unit" [(ngModel)]="unit" required maxlength="64" placeholder="e.g. kPa">
+        </label>
+        <label>Period
+          <select name="period" [ngModel]="period" (ngModelChange)="selectPeriod($event)">
+            @for (entry of periods; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
+          </select>
+        </label>
+        <label>Alignment
+          <select name="alignment" [(ngModel)]="alignment">
+            <option>Unrestricted</option>
+            <option>UTC</option>
+          </select>
+        </label>
+      </div>
+      @if (alignment !== requiredAlignment) {
+        <p role="alert">Select {{ requiredAlignment }} alignment for {{ periods.get(period) }} or change the period.</p>
+      } @else {
+        <p class="hint">Irregular series accept any timestamp. Standard periods use UTC boundaries.</p>
+      }
+    </fieldset>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (status()) {
+      <p role="status">{{ status() }}</p>
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="status()"/>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button matButton type="button" mat-dialog-close [disabled]="!!status()">Cancel</button>
+    <button matButton="filled" type="submit"
+            [disabled]="form.invalid || alignment !== requiredAlignment || !unit.trim() || !displayName.trim() || !headers().length || timestampColumn === valueColumn || !!status()">
+      {{ retry ? 'Retry import' : 'Import series' }}
+    </button>
+  </mat-dialog-actions>
+</form>

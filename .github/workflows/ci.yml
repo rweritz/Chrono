@@ -12,6 +12,18 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test
+          POSTGRES_DB: browser_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
 
     steps:
       - uses: actions/checkout@v4
@@ -21,14 +33,48 @@ jobs:
         with:
           global-json-file: global.json
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Chrono.Workbench.Web/package-lock.json
+
       - name: Restore
         run: dotnet restore Chrono.slnx
 
       - name: Build
         run: dotnet build Chrono.slnx --no-restore -c Release
 
-      - name: Test
-        run: dotnet test tests/Chrono.TimeSeries.Test/Chrono.TimeSeries.Test.csproj --no-build -c Release --logger "trx" --results-directory TestResults
+      - name: Build Angular
+        working-directory: src/Chrono.Workbench.Web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Test libraries and PostgreSQL API
+        env:
+          WORKBENCH_TEST_POSTGRES: Host=127.0.0.1;Database=postgres;Username=postgres;Password=local-test
+        run: |
+          for project in Chrono.TimeSeries.Test Chrono.Testing.Test Chrono.Workbench.Test; do
+            dotnet test tests/"$project" --no-build -c Release --logger trx --results-directory TestResults
+          done
+
+      - name: Test Aspire startup, migration gating and restart
+        run: dotnet test tests/Chrono.Workbench.StartupTest --no-build -c Release --logger trx --results-directory TestResults
+
+      - name: Test imports and saved sheets in Chromium
+        env:
+          ConnectionStrings__workbench: Host=127.0.0.1;Database=browser_test;Username=postgres;Password=local-test
+          API_URL: http://127.0.0.1:5187
+        run: |
+          dotnet run --project src/Chrono.Workbench.Migrations --no-build -c Release
+          dotnet run --project src/Chrono.Workbench.Api --no-build -c Release --no-launch-profile -- --urls "$API_URL" &
+          api_pid=$!
+          trap 'kill "$api_pid" || true' EXIT
+          curl --retry 15 --retry-delay 1 --retry-connrefused --fail "$API_URL/api/v1/health"
+          cd src/Chrono.Workbench.Web
+          npx playwright install --with-deps chromium
+          npm run e2e
 
       - name: Upload test results
         if: always()

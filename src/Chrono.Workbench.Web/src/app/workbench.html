@@ -1,0 +1,120 @@
+<header>
+  <img src="chrono.svg" width="34" height="34" alt="">
+  <strong>Chrono</strong><span>Workbench</span>
+  <button matButton="filled" (click)="importCsv()"><wb-icon name="upload"/>Import CSV</button>
+</header>
+
+<main>
+  <aside aria-label="Series library"><wb-library/></aside>
+  <section class="sheet" aria-label="Calculation sheet">
+    <div class="toolbar">
+      <wb-icon name="sheet"/>
+      <h1>{{ sheet.layout()?.title ?? 'Calculation sheet' }}</h1>
+      @if (sheet.layout() && !sheet.error()) {
+        <span class="saved" role="status">
+          @if (sheet.busy()) { Updating… } @else { <wb-icon name="check"/>Saved }
+        </span>
+      }
+      <div class="actions">
+        @if (sheet.layout()?.columns?.length || sheet.range().from || sheet.range().to) {
+          <button class="range" [disabled]="sheet.busy()" (click)="
+            from = sheet.range().from?.slice(0,10) ?? '';
+            to = sheet.range().to?.slice(0,10) ?? '';
+            dialog.open(dateRange)">
+            <wb-icon name="calendar"/>
+            @if (sheet.range().from || sheet.range().to) {
+              {{ sheet.range().from?.slice(0,10) ?? 'Start' }} – {{ sheet.range().to?.slice(0,10) ?? 'End' }}
+            } @else { All dates }
+          </button>
+        }
+        <button class="icon" aria-label="Refresh sheet" matTooltip="Refresh sheet" [disabled]="sheet.busy()"
+                (click)="sheet.refresh()"><wb-icon name="refresh"/></button>
+      </div>
+    </div>
+    @if (sheet.error()) { <p role="alert">{{ sheet.error() }}</p> }
+    @if (sheet.page(); as page) {
+      @if (page.columns.length) {
+        <div class="viewport" tabindex="0" role="region" aria-label="Sheet data" #viewport>
+          <table [attr.aria-label]="sheet.layout()?.title">
+            <thead>
+              <tr>
+                <th scope="col"><wb-icon name="clock"/>Timestamp <small>UTC</small></th>
+                @for (column of page.columns; track column.id; let i = $index) {
+                  <th scope="col" [attr.data-version]="column.resolvedVersionId">
+                    <div class="column">
+                      <div>
+                        {{ column.displayName }} <small>{{ column.unit }}</small>
+                        @if (column.resolvedVersionId; as version) {
+                          <span class="version" [matTooltip]="'Version ' + version">
+                            Follow Current · {{ version.slice(0, 8) }}
+                          </span>
+                        } @else {
+                          <span class="version">Follow Current · Unavailable</span>
+                        }
+                      </div>
+                      <button class="icon" [attr.aria-label]="'Options for ' + column.displayName"
+                              [matMenuTriggerFor]="options" [disabled]="sheet.busy()"><wb-icon name="menu"/></button>
+                      <mat-menu #options>
+                        <button mat-menu-item [disabled]="$first" (click)="sheet.change(i, -1)">Move left</button>
+                        <button mat-menu-item [disabled]="$last" (click)="sheet.change(i, 1)">Move right</button>
+                        <button mat-menu-item (click)="sheet.change(i, 'remove')">Remove column</button>
+                      </mat-menu>
+                    </div>
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of page.rows; track row.at) {
+                <tr>
+                  <th scope="row"><time [attr.datetime]="row.at">{{ row.at.replace('T', ' ').replace('Z', '') }}</time></th>
+                  @for (column of page.columns; track column.id) {
+                    <td>
+                      @if (row.values[column.id] != null) {
+                        {{ row.values[column.id] }}
+                      } @else { <span aria-label="Missing" class="gap">—</span> }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (!page.rows.length) { <p class="empty-range">No points in this range. Try different dates.</p> }
+        </div>
+        <footer>
+          <span class="legend"><span class="gap">—</span> Missing value</span>
+          <nav aria-label="Sheet pages">
+            <span aria-live="polite">{{ page.rows.length }} rows · Page {{ sheet.pageIndex() + 1 }}</span>
+            <button class="icon" aria-label="Previous page" [disabled]="sheet.busy() || !sheet.pageIndex()"
+                    (click)="turn(-1)"><wb-icon name="back"/></button>
+            <button class="icon" aria-label="Next page" [disabled]="sheet.busy() || !page.nextCursor"
+                    (click)="turn(1)"><wb-icon name="next"/></button>
+          </nav>
+        </footer>
+      } @else {
+        <div class="empty">
+          <img src="sheet.svg" alt="" width="216" height="145">
+          <h2>Start your calculation sheet</h2>
+          <p>Import a CSV, then select a series from the library to see its values here.</p>
+          <button matButton="outlined" (click)="importCsv()"><wb-icon name="upload"/>Import CSV</button>
+        </div>
+      }
+    } @else if (sheet.busy()) { <p class="empty-range" role="status">Loading sheet…</p> }
+  </section>
+</main>
+
+<ng-template #dateRange>
+  <h2 mat-dialog-title>Date range (UTC)</h2>
+  <mat-dialog-content>
+    <div class="fields">
+      <label>From (inclusive)<input type="date" [(ngModel)]="from"></label>
+      <label>To (exclusive)<input type="date" [(ngModel)]="to"></label>
+    </div>
+    <p class="hint">Leave either date blank for an open range.</p>
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button matButton (click)="from = to = ''; dates()" mat-dialog-close>All dates</button>
+    <button matButton mat-dialog-close>Cancel</button>
+    <button matButton="filled" mat-dialog-close [disabled]="!!from && !!to && from >= to" (click)="dates()">Apply</button>
+  </mat-dialog-actions>
+</ng-template>
