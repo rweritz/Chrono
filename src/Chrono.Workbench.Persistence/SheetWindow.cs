@@ -8,11 +8,10 @@ public sealed record ColumnVersion(Guid Id, Guid SeriesId, Guid? VersionId);
 public sealed record WindowPosition(DateTime After, ColumnVersion[] Columns);
 public sealed record WindowColumn(
     Guid Id, Guid SeriesId, string DisplayName, string Unit, string Period, string Alignment,
-    Guid? ResolvedVersionId, Guid? CurrentVersionId)
+    Guid? ResolvedVersionId, Guid? CurrentVersionId, string Kind, string? Freshness)
 {
     public string Selection => "FollowCurrent";
     public string Availability => ResolvedVersionId.HasValue ? "Available" : "Unavailable";
-    public string? Freshness => null;
     public bool UsingOlderVersion => ResolvedVersionId.HasValue && ResolvedVersionId != CurrentVersionId;
 }
 
@@ -36,10 +35,11 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
                 SELECT * FROM unnest(@ids, @series, @versions) WITH ORDINALITY WHERE NOT @first
             )
             SELECT c.id, s.id, s.display_name, s.unit, s.period, s.alignment,
-                   v.id, s.current_version_id, v.point_payload_id
+                   v.id, s.current_version_id, v.point_payload_id, s.kind, state.freshness
             FROM calculation_sheet sheet
             LEFT JOIN selected c ON true
             LEFT JOIN time_series s ON s.id = c.series_id
+            LEFT JOIN calculation_state state ON state.series_id = s.id
             LEFT JOIN time_series_version v ON v.series_id = s.id
                 AND v.id = CASE WHEN @first THEN s.current_version_id ELSE c.version_id END
             WHERE sheet.id = @sheet
@@ -72,7 +72,8 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
                 columns.Add(new WindowColumn(
                     id, reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
                     reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetGuid(6),
-                    reader.IsDBNull(7) ? null : reader.GetGuid(7)));
+                    reader.IsDBNull(7) ? null : reader.GetGuid(7), reader.GetString(9),
+                    reader.IsDBNull(10) ? null : reader.GetString(10)));
                 if (!reader.IsDBNull(8))
                 {
                     payloads.Add(id, reader.GetGuid(8));

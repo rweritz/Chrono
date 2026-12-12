@@ -5,6 +5,8 @@ const paths = {
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
   chart: 'M3 16l5-6 5 3 8-8M3 20h18',
   file: 'M6 2h8l5 5v15H5V2h1m8 0v6h5M9 12h6m-6 5h6',
+  formula: 'M15 4q-5-3-6 4l-1 8q-1 7-6 4m3-10h8m1 4 7 7m0-7-7 7',
+  edit: 'M4 16L16 4q2-2 4 0t0 4L8 20l-5 1ZM14 6l4 4',
   add: 'M5 12h14M12 5v14',
   close: 'M5 5l14 14m0-14L5 19',
   back: 'M15 5l-7 7 7 7',

@@ -5,11 +5,8 @@ namespace Chrono.Workbench.Persistence;
 
 public sealed record SeriesSummary(
     Guid Id, string DisplayName, string FormulaName, string Kind, string Unit,
-    string Period, string Alignment, bool Archived, Guid? CurrentVersionId)
-{
-    public Guid? DesiredFormulaRevisionId => null;
-    public string? Freshness => null;
-}
+    string Period, string Alignment, bool Archived, Guid? CurrentVersionId,
+    Guid? DesiredFormulaRevisionId, string? Freshness);
 
 public sealed record SeriesPosition(string DisplayName, Guid Id);
 
@@ -20,8 +17,9 @@ public static class SeriesLibrary
         SeriesPosition? after, int take, CancellationToken token)
     {
         await using var query = database.CreateCommand("""
-            SELECT id, display_name, formula_name, kind, unit, period, alignment, archived, current_version_id
-            FROM time_series
+            SELECT id, display_name, formula_name, kind, unit, period, alignment, archived, current_version_id,
+                   desired_formula_revision_id, c.freshness
+            FROM time_series s LEFT JOIN calculation_state c ON c.series_id = s.id
             WHERE (@includeArchived OR NOT archived)
               AND (strpos(lower(display_name), lower(@search)) > 0 OR strpos(lower(formula_name), lower(@search)) > 0)
               AND (@name IS NULL OR (lower(display_name), id) > (lower(@name), @id))
@@ -40,7 +38,8 @@ public static class SeriesLibrary
             results.Add(new SeriesSummary(
                 reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
                 reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetBoolean(7),
-                reader.IsDBNull(8) ? null : reader.GetGuid(8)));
+                reader.IsDBNull(8) ? null : reader.GetGuid(8),
+                reader.IsDBNull(9) ? null : reader.GetGuid(9), reader.IsDBNull(10) ? null : reader.GetString(10)));
         }
 
         return results;

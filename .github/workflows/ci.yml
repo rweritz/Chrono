@@ -62,7 +62,7 @@ jobs:
       - name: Test Aspire startup, migration gating and restart
         run: dotnet test tests/Chrono.Workbench.StartupTest --no-build -c Release --logger trx --results-directory TestResults
 
-      - name: Test imports and saved sheets in Chromium
+      - name: Test Workbench in Chromium
         env:
           ConnectionStrings__workbench: Host=127.0.0.1;Database=browser_test;Username=postgres;Password=local-test
           API_URL: http://127.0.0.1:5187
@@ -70,7 +70,9 @@ jobs:
           dotnet run --project src/Chrono.Workbench.Migrations --no-build -c Release
           dotnet run --project src/Chrono.Workbench.Api --no-build -c Release --no-launch-profile -- --urls "$API_URL" &
           api_pid=$!
-          trap 'kill "$api_pid" || true' EXIT
+          dotnet run --project src/Chrono.Workbench.Worker --no-build -c Release &
+          worker_pid=$!
+          trap 'kill "$api_pid" "$worker_pid" || true' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused --fail "$API_URL/api/v1/health"
           cd src/Chrono.Workbench.Web
           npx playwright install --with-deps chromium

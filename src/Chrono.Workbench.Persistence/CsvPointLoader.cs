@@ -4,7 +4,6 @@ using Chrono.TimeSeries;
 using CsvHelper;
 using CsvHelper.Configuration;
 using Npgsql;
-using NpgsqlTypes;
 
 namespace Chrono.Workbench.Persistence;
 
@@ -12,7 +11,6 @@ public sealed class ImportValidationException(string message) : Exception(messag
 
 public static class CsvPointLoader
 {
-    private const int BatchSize = 4096;
     private readonly record struct Point(DateTimeOffset At, double Value, int Row);
 
     public static async Task<long> LoadAsync(NpgsqlDataSource database, Guid payloadId, Stream file,
@@ -27,7 +25,7 @@ public static class CsvPointLoader
             MaxFieldSize = 65536
         });
 
-        var batch = new List<Point>(BatchSize);
+        var batch = new List<Point>(PointPayload.BatchSize);
         try
         {
             if (!await csv.ReadAsync() || !csv.ReadHeader())
@@ -51,9 +49,9 @@ public static class CsvPointLoader
 
                 count++;
                 batch.Add(new Point(at, number, row));
-                if (batch.Count == BatchSize)
+                if (batch.Count == PointPayload.BatchSize)
                 {
-                    await CopyAsync(database, payloadId, batch, token);
+                    await PointPayload.CopyAsync(database, payloadId, batch.Select(p => (p.At.UtcDateTime, p.Value)), token);
                     batch.Clear();
                 }
             }
@@ -61,7 +59,7 @@ public static class CsvPointLoader
             if (count == 0)
                 throw new ImportValidationException("Supply at least one data row after the header.");
             if (batch.Count > 0)
-                await CopyAsync(database, payloadId, batch, token);
+                await PointPayload.CopyAsync(database, payloadId, batch.Select(p => (p.At.UtcDateTime, p.Value)), token);
             return count;
         }
         catch (CsvHelperException)
@@ -104,21 +102,5 @@ public static class CsvPointLoader
         if (index < 0 || index != Array.LastIndexOf(header, name))
             throw new ImportValidationException($"The selected {role} column must occur exactly once in the CSV header.");
         return index;
-    }
-
-    // One COPY is one transaction. No database connection is held waiting for more upload bytes.
-    private static async Task CopyAsync(NpgsqlDataSource database, Guid payloadId, List<Point> batch, CancellationToken token)
-    {
-        await using var connection = await database.OpenConnectionAsync(token);
-        await using var writer = await connection.BeginBinaryImportAsync(
-            "COPY time_series_point (point_payload_id, observed_at, value) FROM STDIN (FORMAT BINARY)", token);
-        foreach (var point in batch)
-        {
-            await writer.StartRowAsync(token);
-            await writer.WriteAsync(payloadId, NpgsqlDbType.Uuid, token);
-            await writer.WriteAsync(point.At, NpgsqlDbType.TimestampTz, token);
-            await writer.WriteAsync(point.Value, NpgsqlDbType.Double, token);
-        }
-        await writer.CompleteAsync(token);
     }
 }

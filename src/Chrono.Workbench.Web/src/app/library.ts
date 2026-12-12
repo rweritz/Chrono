@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { firstValueFrom } from 'rxjs';
-import { API, LibraryPage, diagnostic, periods } from './api';
+import { API, LibraryPage, Series, diagnostic, periods } from './api';
 import { Icon } from './icon';
 import { SheetStore } from './sheet-store';
 
@@ -10,7 +10,7 @@ import { SheetStore } from './sheet-store';
   selector: 'wb-library',
   imports: [MatButtonModule, Icon],
   template: `
-    <h2><wb-icon name="stack"/>Series library</h2>
+    <h2><wb-icon name="stack"/>{{ picker() ? 'Insert a series' : 'Series library' }}</h2>
     <div class="search">
       <wb-icon name="search"/>
       <input type="search" placeholder="Search series" aria-label="Search series"
@@ -18,16 +18,27 @@ import { SheetStore } from './sheet-store';
     </div>
     <div class="results">
       @for (series of page()?.items; track series.id) {
-        <button class="series" [disabled]="sheet.busy() || !sheet.layout()"
-                [attr.aria-label]="'Add ' + series.displayName + ' to sheet'"
-                (click)="sheet.add(series.id)">
-          <wb-icon name="chart"/>
-          <span>
-            <strong>{{ series.displayName }}</strong>
-            <small>{{ series.unit }} · {{ periods.get(series.period) }}</small>
-          </span>
-          <wb-icon name="add"/>
-        </button>
+        <div class="library-item">
+          <button type="button" class="series" [disabled]="!picker() && (sheet.busy() || !sheet.layout())"
+                  [attr.aria-label]="picker() ? 'Insert ' + series.displayName : 'Add ' + series.displayName + ' to sheet'"
+                  (click)="picker() ? insert.emit(series.formulaName) : sheet.add(series.id)">
+            <wb-icon [name]="series.kind === 'Derived' ? 'formula' : 'chart'"/>
+            <span>
+              <strong>{{ series.displayName }}</strong>
+              @if (picker()) { <code>{{ series.formulaName }}</code> }
+              <small>{{ series.unit }} · {{ periods.get(series.period) }}
+                @if (series.kind === 'Derived') {
+                  · {{ sheet.statuses().get(series.id)?.freshness ?? series.freshness }}
+                }
+              </small>
+            </span>
+            <wb-icon name="add"/>
+          </button>
+          @if (!picker() && series.kind === 'Derived') {
+            <button type="button" class="icon" [attr.aria-label]="'Edit formula for ' + series.displayName"
+                    (click)="edit.emit(series)"><wb-icon name="edit"/></button>
+          }
+        </div>
       } @empty {
         @if (error()) {
           <p role="alert">{{ error() }}</p>
@@ -55,6 +66,9 @@ import { SheetStore } from './sheet-store';
 })
 export class Library {
   private readonly http = inject(HttpClient);
+  readonly picker = input(false);
+  readonly insert = output<string>();
+  readonly edit = output<Series>();
   readonly sheet = inject(SheetStore);
   readonly periods = periods;
   readonly query = signal('');
@@ -68,6 +82,12 @@ export class Library {
   private debounce?: ReturnType<typeof setTimeout>;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.debounce));
+    effect(() => {
+      if (!this.picker()) {
+        this.sheet.libraryIds.set(this.page()?.items.filter(s => s.kind === 'Derived').map(s => s.id) ?? []);
+      }
+    });
     this.search('');
   }
 
