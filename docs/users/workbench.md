@@ -39,7 +39,7 @@ The first row shows a measured zero for Load. A dash marks an absent value. At 0
 
 ## Import and read rules
 
-- Use comma-separated UTF-8 data with a header. Map one timestamp and one numeric column per import. Use a unique display name and a nonempty unit.
+- Use comma-separated UTF-8 data with a header under 64 KiB. Map one timestamp and one numeric column per import. Use a unique display name and a nonempty unit.
 - Include `Z` or an explicit offset on ISO timestamps. Instants are normalized to UTC and must be representable at microsecond precision. All standard periods use Chrono's UTC grid, including Monday weeks. Choose **Irregular** for unrestricted alignment.
 - Empty inputs, duplicate instants, misalignment and non-finite numbers fail the entire import. Correct the file and submit a new import. A network retry of an accepted request with the same idempotency key returns the original attempt.
 - The API streams points to private PostgreSQL batches. After validation it publishes the complete immutable version, Initial origin and current pointer in one transaction. It retains neither the file nor CSV mapping information. Startup discards interrupted uploads and resumes complete candidates.

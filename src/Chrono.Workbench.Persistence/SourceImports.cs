@@ -1,7 +1,13 @@
+using Chrono.TimeSeries;
 using Npgsql;
 using NpgsqlTypes;
 
 namespace Chrono.Workbench.Persistence;
+
+public sealed record SourceDescription(string DisplayName, string Unit, Period Period)
+{
+    public string Alignment => Period == Period.NonStandard ? "Unrestricted" : "UTC";
+}
 
 public sealed record ImportAttempt(Guid AttemptId, string Status, Guid? SeriesId, Guid? VersionId, string? Detail);
 public sealed record ImportReservation(Guid AttemptId, Guid? NewPayloadId);
@@ -27,8 +33,7 @@ public sealed class SourceImports(NpgsqlDataSource database)
 
     // Only the request that wins the key receives a writable payload. A name conflict
     // rolls the reservation back, so the caller can correct the name and retry.
-    public async Task<ImportReservation?> ReserveAsync(Guid key, string displayName, string unit,
-        string period, string alignment, CancellationToken token)
+    public async Task<ImportReservation?> ReserveAsync(Guid key, SourceDescription source, CancellationToken token)
     {
         await using var connection = await database.OpenConnectionAsync(token);
         await using var transaction = await connection.BeginTransactionAsync(token);
@@ -52,10 +57,10 @@ public sealed class SourceImports(NpgsqlDataSource database)
             VALUES ($1, $2, $3, $4, $5) ON CONFLICT (display_name) DO NOTHING
             """, connection, transaction);
         reserve.Parameters.AddWithValue(attemptId);
-        reserve.Parameters.AddWithValue(displayName);
-        reserve.Parameters.AddWithValue(unit);
-        reserve.Parameters.AddWithValue(period);
-        reserve.Parameters.AddWithValue(alignment);
+        reserve.Parameters.AddWithValue(source.DisplayName);
+        reserve.Parameters.AddWithValue(source.Unit);
+        reserve.Parameters.AddWithValue(source.Period.ToString());
+        reserve.Parameters.AddWithValue(source.Alignment);
         if (await reserve.ExecuteNonQueryAsync(token) == 0)
             return null;
 
@@ -68,7 +73,7 @@ public sealed class SourceImports(NpgsqlDataSource database)
             """, connection, transaction);
         payload.Parameters.AddWithValue(payloadId);
         payload.Parameters.AddWithValue(attemptId);
-        payload.Parameters.AddWithValue(displayName);
+        payload.Parameters.AddWithValue(source.DisplayName);
         if (await payload.ExecuteNonQueryAsync(token) == 0)
             return null;
 

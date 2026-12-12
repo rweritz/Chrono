@@ -1,6 +1,7 @@
 using Chrono.Workbench.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Npgsql;
+using static Chrono.Workbench.Api.ApiResults;
 
 namespace Chrono.Workbench.Api;
 
@@ -177,7 +178,4 @@ internal static class SheetEndpoints
     private static IResult InvalidLimit() => Problem(400, "invalid_limit", "Use a positive integer for limit.");
 
     private static IResult MissingSheet() => Problem(404, "sheet_not_found", "This sheet does not exist.");
-
-    private static IResult Problem(int status, string code, string detail) =>
-        Results.Problem(statusCode: status, detail: detail, extensions: new Dictionary<string, object?> { ["code"] = code });
 }

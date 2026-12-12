@@ -4,10 +4,11 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
 using Npgsql;
+using static Chrono.Workbench.Api.ApiResults;
 
 namespace Chrono.Workbench.Api;
 
-public static class ImportEndpoints
+internal static class ImportEndpoints
 {
     public static void MapImports(this RouteGroupBuilder group)
     {
@@ -17,9 +18,6 @@ public static class ImportEndpoints
                 ? Results.Ok(attempt)
                 : Problem(404, "attempt_not_found", "The requested import attempt does not exist."));
     }
-
-    private static IResult Problem(int status, string code, string detail) =>
-        Results.Problem(statusCode: status, detail: detail, extensions: new Dictionary<string, object?> { ["code"] = code });
 
     private static async Task<IResult> UploadAsync(HttpRequest request, NpgsqlDataSource database,
         ILoggerFactory logs, CancellationToken token)
@@ -52,8 +50,7 @@ public static class ImportEndpoints
         }
 
         var imports = new SourceImports(database);
-        var reservation = await imports.ReserveAsync(key, upload.Name, upload.Unit,
-            upload.Period.ToString(), upload.Alignment, token);
+        var reservation = await imports.ReserveAsync(key, upload.Source, token);
         if (reservation is null)
             return Problem(409, "name_conflict", "This series name is already in use. Choose another name.");
 
@@ -63,7 +60,7 @@ public static class ImportEndpoints
             try
             {
                 long count = await CsvPointLoader.LoadAsync(database, payloadId, upload.File,
-                    upload.Period, upload.TimestampColumn, upload.ValueColumn, token);
+                    upload.Source.Period, upload.TimestampColumn, upload.ValueColumn, token);
                 if (await multipart.ReadNextSectionAsync(token) is not null)
                     throw new ImportValidationException("Supply exactly one CSV file as the last form part.");
                 await imports.FinishUploadAsync(attemptId, count, token);
@@ -84,7 +81,7 @@ public static class ImportEndpoints
         return Results.Accepted(statusUrl, new { attemptId, statusUrl });
     }
 
-    private sealed record Upload(string Name, string Unit, Period Period, string Alignment,
+    private sealed record Upload(SourceDescription Source,
         string TimestampColumn, string ValueColumn, Stream File);
 
     private static async Task<Upload> ReadUploadAsync(MultipartReader reader, CancellationToken token)
@@ -107,15 +104,14 @@ public static class ImportEndpoints
                 string periodName = Required("period", 32);
                 if (!Enum.TryParse<Period>(periodName, out var period) || Enum.GetName(period) != periodName)
                     throw new ImportValidationException("Select a recognized Chrono period.");
-                string alignment = period == Period.NonStandard ? "Unrestricted" : "UTC";
-                if (Required("alignment", 16) != alignment)
-                    throw new ImportValidationException($"Select {alignment} alignment for {period}.");
+                var source = new SourceDescription(Required("displayName", 200).Trim(), Required("unit", 64).Trim(), period);
+                if (Required("alignment", 16) != source.Alignment)
+                    throw new ImportValidationException($"Select {source.Alignment} alignment for {period}.");
                 string timestamp = Required("timestampColumn", 256);
                 string value = Required("valueColumn", 256);
                 if (timestamp == value)
                     throw new ImportValidationException("Select distinct timestamp and value columns.");
-                return new Upload(Required("displayName", 200).Trim(), Required("unit", 64).Trim(),
-                    period, alignment, timestamp, value, section.Body);
+                return new Upload(source, timestamp, value, section.Body);
             }
 
             if (name is null || disposition?.IsFormDisposition() != true || fields.Count >= 6)

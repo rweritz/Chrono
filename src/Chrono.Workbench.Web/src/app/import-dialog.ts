@@ -32,7 +32,14 @@ export class ImportDialog {
   timestampColumn = '';
   valueColumn = '';
 
-  get alignment() {
+  alignment = 'Unrestricted';
+
+  selectPeriod(period: string) {
+    this.period = period;
+    this.alignment = this.requiredAlignment;
+  }
+
+  get requiredAlignment() {
     return this.period === 'NonStandard' ? 'Unrestricted' : 'UTC';
   }
 
@@ -46,19 +53,23 @@ export class ImportDialog {
     Papa.parse<string[]>(file, {
       delimiter: ',',
       preview: 1,
-      complete: result => {
+      chunkSize: 64 * 1024,
+      chunk: (result, parser) => {
+        parser.abort();
         if (file !== this.file()) return;
-        this.status.set('');
         const header = result.data[0] ?? [];
         if (result.errors.length || header.length < 2 || new Set(header).size !== header.length ||
             header.some(column => !column.trim())) {
-          this.error.set('Use a comma-separated header with at least two unique, nonempty column names.');
+          this.error.set('Use a comma-separated header under 64 KiB with at least two unique, nonempty column names.');
           return;
         }
         this.headers.set(header);
         this.timestampColumn = header.find(column => /^(timestamp|time|date|at)$/i.test(column)) ?? header[0];
         const candidates = header.filter(column => column !== this.timestampColumn);
         this.valueColumn = candidates.find(column => /^value$/i.test(column)) ?? candidates[0];
+      },
+      complete: () => {
+        if (file === this.file()) this.status.set('');
       },
       error: () => {
         if (file !== this.file()) return;
@@ -70,7 +81,7 @@ export class ImportDialog {
 
   async publish() {
     const file = this.file();
-    if (!file || this.status()) return;
+    if (!file || this.status() || this.alignment !== this.requiredAlignment) return;
     this.dialog.disableClose = true;
     this.status.set('Uploading and validating…');
     this.error.set('');

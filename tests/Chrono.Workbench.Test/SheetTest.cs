@@ -136,6 +136,7 @@ public sealed class SheetTest(WorkbenchFixture fixture)
         string url = await SaveAsync(pending, Column(source.SeriesId));
         Page first = (await Client.GetFromJsonAsync<Page>(url + "?limit=1"))!;
         first.Columns[0].ResolvedVersionId.Should().BeNull();
+        first.Columns[0].Availability.Should().Be("Unavailable");
         Guid version = await AdvanceVersionAsync(pending.SeriesId, 1);
         Page last = (await Client.GetFromJsonAsync<Page>($"{url}?cursor={first.NextCursor}"))!;
         last.Columns[0].ResolvedVersionId.Should().BeNull();

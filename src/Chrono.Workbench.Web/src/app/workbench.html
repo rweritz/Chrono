@@ -44,9 +44,13 @@
                     <div class="column">
                       <div>
                         {{ column.displayName }} <small>{{ column.unit }}</small>
-                        <span class="version" [matTooltip]="'Version ' + column.resolvedVersionId">
-                          Follow Current · {{ column.resolvedVersionId.slice(0, 8) }}
-                        </span>
+                        @if (column.resolvedVersionId; as version) {
+                          <span class="version" [matTooltip]="'Version ' + version">
+                            Follow Current · {{ version.slice(0, 8) }}
+                          </span>
+                        } @else {
+                          <span class="version">Follow Current · Unavailable</span>
+                        }
                       </div>
                       <button class="icon" [attr.aria-label]="'Options for ' + column.displayName"
                               [matMenuTriggerFor]="options" [disabled]="sheet.busy()"><wb-icon name="menu"/></button>

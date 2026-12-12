@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-const baseURL = 'http://127.0.0.1:4201';
+const baseURL = 'http://127.0.0.1:4217';
 export default defineConfig({
   testDir: './e2e',
   workers: 1,
@@ -9,8 +9,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH }
   },
   webServer: {
-    command: 'npm start -- --host 127.0.0.1 --port 4201',
-    url: baseURL,
-    reuseExistingServer: !process.env.CI
+    command: 'npm start -- --host 127.0.0.1 --port 4217',
+    url: baseURL
   }
 });

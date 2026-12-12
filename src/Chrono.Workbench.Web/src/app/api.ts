@@ -7,7 +7,7 @@ export interface Series {
   displayName: string;
   unit: string;
   period: string;
-  currentVersionId: string;
+  currentVersionId: string | null;
 }
 
 export interface LibraryPage {
@@ -28,8 +28,8 @@ export interface Sheet {
 }
 
 export interface SheetWindow {
-  columns: (Column & Omit<Series, 'id'> & { resolvedVersionId: string })[];
-  rows: { at: string; values: Record<string, number> }[];
+  columns: (Column & Omit<Series, 'id'> & { resolvedVersionId: string | null })[];
+  rows: { at: string; values: Partial<Record<string, number>> }[];
   nextCursor: string | null;
 }
 

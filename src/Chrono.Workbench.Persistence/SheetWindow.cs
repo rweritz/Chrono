@@ -11,6 +11,7 @@ public sealed record WindowColumn(
     Guid? ResolvedVersionId, Guid? CurrentVersionId)
 {
     public string Selection => "FollowCurrent";
+    public string Availability => ResolvedVersionId.HasValue ? "Available" : "Unavailable";
     public string? Freshness => null;
     public bool UsingOlderVersion => ResolvedVersionId.HasValue && ResolvedVersionId != CurrentVersionId;
 }

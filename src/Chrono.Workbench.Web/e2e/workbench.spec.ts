@@ -24,6 +24,24 @@ async function add(page: Page, name: string, rows: string) {
   await expect(page.getByRole('columnheader', { name })).toBeVisible();
 }
 
+test('mapping a large file keeps the chosen period when alignment changes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Import CSV' }).first().click();
+  await page.getByLabel('CSV file').setInputFiles({
+    name: 'daily.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('time,value\n' + '2026-03-01T00:00:00Z,1\n'.repeat(5000))
+  });
+  await expect(page.getByLabel('Timestamp column')).toHaveValue('time');
+  await page.getByRole('combobox', { name: 'Period' }).selectOption('Day');
+  const alignment = page.getByRole('combobox', { name: 'Alignment' });
+  await expect(alignment).toHaveValue('UTC');
+  await alignment.selectOption('Unrestricted');
+  await expect(page.getByRole('alert')).toContainText('Select UTC');
+  await alignment.selectOption('UTC');
+  await expect(page.getByRole('combobox', { name: 'Period' })).toHaveValue('Day');
+});
+
 test('invalid input explains the row error without publishing a source', async ({ page }) => {
   const name = 'Invalid ' + randomUUID();
   await page.goto('/');

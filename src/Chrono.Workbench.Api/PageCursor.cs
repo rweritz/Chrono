@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Chrono.Workbench.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
+using static Chrono.Workbench.Api.ApiResults;
 
 namespace Chrono.Workbench.Api;
 
@@ -70,15 +71,13 @@ internal sealed class PageCursor(IDataProtector protector)
         }
         catch (Exception error) when (error is CryptographicException or FormatException)
         {
-            return Results.Problem(statusCode: 400, detail: "Invalid cursor. Restart from the first page.",
-                extensions: new Dictionary<string, object?> { ["code"] = "invalid_cursor" });
+            return Problem(400, "invalid_cursor", "Invalid cursor. Restart from the first page.");
         }
 
         using var reader = new BinaryReader(new MemoryStream(bytes));
         if (reader.ReadInt64() <= DateTime.UtcNow.Ticks)
         {
-            return Results.Problem(statusCode: 410, detail: "Cursor expired. Restart from the first page.",
-                extensions: new Dictionary<string, object?> { ["code"] = "cursor_expired" });
+            return Problem(410, "cursor_expired", "Cursor expired. Restart from the first page.");
         }
 
         position = read(reader);

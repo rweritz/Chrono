@@ -35,19 +35,22 @@
           <input name="unit" [(ngModel)]="unit" required maxlength="64" placeholder="e.g. kPa">
         </label>
         <label>Period
-          <select name="period" [(ngModel)]="period">
+          <select name="period" [ngModel]="period" (ngModelChange)="selectPeriod($event)">
             @for (entry of periods; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
           </select>
         </label>
         <label>Alignment
-          <select [value]="alignment"
-                  (change)="period = alignment === 'UTC' ? 'NonStandard' : 'Hour'">
+          <select name="alignment" [(ngModel)]="alignment">
             <option>Unrestricted</option>
             <option>UTC</option>
           </select>
         </label>
       </div>
-      <p class="hint">Irregular series accept any timestamp. Standard periods use UTC boundaries.</p>
+      @if (alignment !== requiredAlignment) {
+        <p role="alert">Select {{ requiredAlignment }} alignment for {{ periods.get(period) }} or change the period.</p>
+      } @else {
+        <p class="hint">Irregular series accept any timestamp. Standard periods use UTC boundaries.</p>
+      }
     </fieldset>
     @if (error()) { <p role="alert">{{ error() }}</p> }
     @if (status()) {
@@ -58,7 +61,7 @@
   <mat-dialog-actions>
     <button matButton type="button" mat-dialog-close [disabled]="!!status()">Cancel</button>
     <button matButton="filled" type="submit"
-            [disabled]="form.invalid || !unit.trim() || !displayName.trim() || !headers().length || timestampColumn === valueColumn || !!status()">
+            [disabled]="form.invalid || alignment !== requiredAlignment || !unit.trim() || !displayName.trim() || !headers().length || timestampColumn === valueColumn || !!status()">
       {{ retry ? 'Retry import' : 'Import series' }}
     </button>
   </mat-dialog-actions>
