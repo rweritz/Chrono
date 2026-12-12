@@ -133,3 +133,34 @@ Maintainers should ensure the following branch protection rules are enabled on `
 - ✅ Require status checks to pass: `build-and-test`, `validate-pr-title`
 - ✅ Allow only squash merging
 - ✅ Require linear history
+
+## Workbench checks
+
+See [Workbench setup](docs/users/workbench.md) for .NET, Docker and Node.js prerequisites. Run `npm ci --prefix src/Chrono.Workbench.Web` before the Aspire startup tests. The startup tests use their own PostgreSQL containers and disposable named volumes.
+
+```sh
+dotnet test tests/Chrono.Workbench.StartupTest -c Release
+```
+
+The HTTP integration suite creates and drops a uniquely named database. Set `WORKBENCH_TEST_POSTGRES` to an Npgsql connection string for a local PostgreSQL 17 role with permission to create databases. For example, with a disposable server available on port 5432, run
+
+```sh
+export WORKBENCH_TEST_POSTGRES='Host=127.0.0.1;Database=postgres;Username=postgres;Password=local-test'
+dotnet test tests/Chrono.Workbench.Test -c Release
+```
+
+The browser tests write data. Use a fresh, disposable database and point `ConnectionStrings__workbench` at it. Run the migrations and leave the API running in one terminal.
+
+```sh
+dotnet run --project src/Chrono.Workbench.Migrations
+dotnet run --project src/Chrono.Workbench.Api --no-launch-profile -- --urls http://127.0.0.1:5187
+```
+
+In a second terminal, start Playwright. It launches the Angular server and exercises the same-origin proxy.
+
+```sh
+cd src/Chrono.Workbench.Web
+npm run build
+npx playwright install --with-deps chromium
+API_URL=http://127.0.0.1:5187 npm run e2e
+```

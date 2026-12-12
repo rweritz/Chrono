@@ -2,6 +2,8 @@
 
 A high-performance time series library for .NET, built on .NET 10 and `System.Numerics.INumber<T>` for full generic math support. Chrono provides efficient storage, arithmetic, and aggregation of time-aligned numeric data.
 
+[Run Chrono Workbench locally](docs/users/workbench.md) to import CSV data and compare sparse series in a saved sheet.
+
 ## Features
 
 - **Generic numeric types** — works with `int`, `double`, `decimal`, and any `INumber<T>` type
