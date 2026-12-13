@@ -19,11 +19,28 @@ async function source(page: Page, name: string, rows: string) {
   await expect.poll(async () => (await (await page.request.get(statusUrl)).json()).status).toBe('Succeeded');
 }
 
+// Unlike click(), press() does not wait for a control to be enabled.
+// Let Material move focus into the dialog and Angular update validation
+// before sending Enter. Wait for the focus trap to release the sheet.
+async function submitDialog(page: Page, name: string) {
+  const dialog = page.getByRole('dialog');
+  const submit = dialog.getByRole('button', { name, exact: true });
+  await expect(submit).toBeEnabled();
+  await submit.press('Enter');
+  await expect(dialog).toBeHidden();
+}
+
+async function nameSheet(page: Page, action: 'Create' | 'Rename', name: string) {
+  const input = page.getByRole('dialog').getByLabel('Sheet title');
+  await expect(input).toBeFocused();
+  await input.fill(name);
+  await submitDialog(page, action + ' sheet');
+}
+
 async function create(page: Page, name: string) {
   await expect(button(page, 'New sheet').first()).toBeEnabled();
   await button(page, 'New sheet').first().press('Enter');
-  await page.getByLabel('Sheet title').fill(name);
-  await button(page, 'Create sheet').press('Enter');
+  await nameSheet(page, 'Create', name);
   await expect(titles(page).locator('option:checked')).toHaveText(name);
   await expect(titles(page)).toBeEnabled();
 }
@@ -49,8 +66,10 @@ test('keyboard composition, independent sheets, rename conflicts and archived hi
   await page.getByRole('searchbox').fill(b);
   await button(page, 'Manage ' + b).press('Enter');
   await menu(page, 'Insert at position');
-  await page.getByLabel('Position').press('Home');
-  await button(page, 'Insert').press('Enter');
+  const position = page.getByRole('dialog').getByLabel('Position');
+  await expect(position).toBeFocused();
+  await position.press('Home');
+  await submitDialog(page, 'Insert');
   const data = page.locator('.sheet tbody td');
   await expect(data).toHaveText(['8', '0']);
   await button(page, 'Options for ' + a).press('Enter');
@@ -64,13 +83,11 @@ test('keyboard composition, independent sheets, rename conflicts and archived hi
   await add(page, b);
   await button(page, 'Sheet options').press('Enter');
   await menu(page, 'Rename sheet');
-  await page.getByLabel('Sheet title').fill(first);
-  await button(page, 'Rename sheet').press('Enter');
+  await nameSheet(page, 'Rename', first);
   await expect(page.getByRole('alert')).toContainText('already in use');
   await button(page, 'Sheet options').press('Enter');
   await menu(page, 'Rename sheet');
-  await page.getByLabel('Sheet title').fill(second + ' 2');
-  await button(page, 'Rename sheet').press('Enter');
+  await nameSheet(page, 'Rename', second + ' 2');
   await expect(titles(page).locator('option:checked')).toHaveText(second + ' 2');
   await page.reload();
   await expect(data).toHaveText(['8']);
@@ -82,20 +99,24 @@ test('keyboard composition, independent sheets, rename conflicts and archived hi
   await button(page, 'Manage ' + a).press('Enter');
   await menu(page, 'Rename series');
   const formulaName = await page.getByRole('dialog').locator('code').innerText();
-  await page.getByLabel('Display name').fill(b);
+  const displayName = page.getByRole('dialog').getByLabel('Display name');
+  await expect(displayName).toBeFocused();
+  await displayName.fill(b);
   await button(page, 'Rename').press('Enter');
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('already in use');
-  await page.getByLabel('Display name').fill(renamed);
-  await button(page, 'Rename').press('Enter');
+  await displayName.fill(renamed);
+  await submitDialog(page, 'Rename');
   await expect(header(page, renamed)).toHaveAttribute('data-version', version);
   await button(page, 'Manage ' + renamed).press('Enter');
   await menu(page, 'Archive series');
-  await button(page, 'Archive').press('Enter');
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await submitDialog(page, 'Archive');
   await expect(page.getByText('No matching series')).toBeVisible();
   await expect(header(page, renamed)).toContainText('Archived');
   await button(page, 'Sheet options').press('Enter');
   await menu(page, 'Delete sheet');
-  await button(page, 'Delete sheet').press('Enter');
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await submitDialog(page, 'Delete sheet');
   await expect(titles(page).locator('option:checked')).not.toHaveText(first);
   await expect(titles(page)).toBeEnabled();
   await page.reload();
@@ -131,7 +152,7 @@ test('grid scrolls consecutive cursor blocks, evicts, backscrolls and shares the
   await expect(page.locator('.sheet tbody tr').first().locator('td')).toHaveText(['—', '0']);
   await button(page, 'Options for ' + a).press('Enter');
   await menu(page, 'Choose version');
-  await button(page, 'Pin v1').press('Enter');
+  await submitDialog(page, 'Pin v1');
   await expect(header(page, a)).toContainText('Pinned');
   const version = (await header(page, a).getAttribute('data-version'))!;
   const cursors: string[] = [];
