@@ -1,5 +1,4 @@
 using Chrono.Workbench.Persistence;
-using Microsoft.AspNetCore.DataProtection;
 using Npgsql;
 using static Chrono.Workbench.Api.ApiResults;
 
@@ -8,47 +7,31 @@ namespace Chrono.Workbench.Api;
 internal static class SheetEndpoints
 {
     private const int MaxColumns = 100;
+    private sealed record CreateSheet(string? Title);
 
     public static void MapSheets(this RouteGroupBuilder group)
     {
-        group.MapGet("/series", SearchAsync);
         group.MapGet("/sheets", (NpgsqlDataSource database, CancellationToken token) => SheetStore.ListAsync(database, token));
+        group.MapPost("/sheets", CreateAsync);
         group.MapGet("/sheets/{id:guid}", GetAsync);
         group.MapPut("/sheets/{id:guid}", ReplaceAsync);
+        group.MapDelete("/sheets/{id:guid}", DeleteAsync);
         group.MapGet("/sheets/{id:guid}/window", WindowEndpoints.SheetAsync);
     }
 
-    private static async Task<IResult> SearchAsync(
-        string? search, string? includeArchived, string? limit, string? cursor,
-        NpgsqlDataSource database, IDataProtectionProvider protection, CancellationToken token)
+    private static async Task<IResult> CreateAsync(
+        CreateSheet request, HttpResponse response, NpgsqlDataSource database, CancellationToken token)
     {
-        if (!PageCursor.TryPageSize(limit, 50, out int size))
-        {
-            return InvalidLimit();
-        }
+        string title = request.Title?.Trim() ?? "";
+        if (!ValidTitle(title))
+            return InvalidSheet();
 
-        if (!bool.TryParse(includeArchived ?? "false", out bool archived) || search?.Contains('\0') == true)
-        {
-            return Problem(400, "invalid_search", "Use true or false for includeArchived and a search without null characters.");
-        }
-
-        string term = search?.Trim() ?? "";
-        var pages = new PageCursor(protection.CreateProtector("library.v1", $"{archived}/{term}"));
-        IResult? error = pages.Decode(cursor, out SeriesPosition? after);
-        if (error is not null)
-        {
-            return error;
-        }
-
-        List<SeriesSummary> items = await SeriesLibrary.SearchAsync(database, term, archived, after, size + 1, token);
-        string? nextCursor = null;
-        if (items.Count > size)
-        {
-            items.RemoveAt(size);
-            nextCursor = pages.Encode(new SeriesPosition(items[^1].DisplayName, items[^1].Id));
-        }
-
-        return Results.Ok(new { items, nextCursor });
+        SavedSheet? sheet = await SheetStore.CreateAsync(database, title, token);
+        if (sheet is null)
+            return NameConflict();
+        Guid id = sheet.Definition.Id;
+        response.Headers.ETag = ETag(id, sheet.Revision);
+        return Results.Created($"/api/v1/sheets/{id}", sheet.Definition);
     }
 
     private static async Task<IResult> GetAsync(
@@ -67,10 +50,10 @@ internal static class SheetEndpoints
     private static async Task<IResult> ReplaceAsync(
         Guid id, SheetDefinition sheet, HttpContext context, NpgsqlDataSource database, CancellationToken token)
     {
-        if (sheet.Id != id || string.IsNullOrWhiteSpace(sheet.Title) || sheet.Title.Contains('\0'))
-        {
-            return Problem(422, "invalid_sheet", "Supply the sheet ID and a nonempty title without null characters.");
-        }
+        string title = sheet.Title?.Trim() ?? "";
+        if (sheet.Id != id || !ValidTitle(title))
+            return InvalidSheet();
+        sheet = sheet with { Title = title };
 
         if (sheet.Columns is null || sheet.Columns.Length > MaxColumns
             || sheet.Columns.Any(c => c is null || c.Id == Guid.Empty || c.SeriesId == Guid.Empty
@@ -82,26 +65,23 @@ internal static class SheetEndpoints
                 $"Use at most {MaxColumns} unique column IDs. Supply a series and either FollowCurrent or Pinned with a version ID.");
         }
 
-        if (context.Request.Headers.IfMatch.Count == 0)
-        {
-            return Problem(428, "missing_if_match", "Include the saved sheet's ETag in If-Match.");
-        }
-
-        SavedSheet? current = await SheetStore.GetAsync(database, id, token);
+        var (current, error) = await CheckMatchAsync(id, context.Request, database, token);
         if (current is null)
-        {
-            return MissingSheet();
-        }
+            return error!;
+        var identities = current.Definition.Columns.ToDictionary(column => column.Id, column => column.SeriesId);
+        if (sheet.Columns.Any(c => identities.TryGetValue(c.Id, out var series) && series != c.SeriesId))
+            return Problem(422, "invalid_columns", "Use a new column ID when adding a different series.");
 
         try
         {
-            if (context.Request.Headers.IfMatch != ETag(id, current.Revision)
-                || !await SheetStore.ReplaceAsync(database, sheet, current.Revision, token))
-            {
-                return Problem(412, "stale_sheet", "This sheet has changed. Reload it before saving.");
-            }
+            if (!await SheetStore.ReplaceAsync(database, sheet, current.Revision, token))
+                return StaleSheet();
         }
-        catch (PostgresException error) when (error.SqlState is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.UniqueViolation)
+        catch (PostgresException ex) when (ex.ConstraintName == "unique_sheet_title")
+        {
+            return NameConflict();
+        }
+        catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.UniqueViolation)
         {
             return Problem(422, "invalid_columns", "Check the series IDs, ownership of pinned versions and uniqueness of column IDs.");
         }
@@ -109,6 +89,36 @@ internal static class SheetEndpoints
         context.Response.Headers.ETag = ETag(id, current.Revision + 1);
         return Results.Ok(sheet);
     }
+
+    private static async Task<IResult> DeleteAsync(
+        Guid id, HttpRequest request, NpgsqlDataSource database, CancellationToken token)
+    {
+        var (current, error) = await CheckMatchAsync(id, request, database, token);
+        if (current is null)
+            return error!;
+        return await SheetStore.DeleteAsync(database, id, current.Revision, token) ? Results.NoContent() : StaleSheet();
+    }
+
+    private static async Task<(SavedSheet? Sheet, IResult? Error)> CheckMatchAsync(
+        Guid id, HttpRequest request, NpgsqlDataSource database, CancellationToken token)
+    {
+        if (request.Headers.IfMatch.Count == 0)
+            return (null, Problem(428, "missing_if_match", "Include the saved sheet's ETag in If-Match."));
+        SavedSheet? current = await SheetStore.GetAsync(database, id, token);
+        if (current is null)
+            return (null, MissingSheet());
+        return request.Headers.IfMatch == ETag(id, current.Revision) ? (current, null) : (null, StaleSheet());
+    }
+
+    private static bool ValidTitle(string title) => title.Length is > 0 and <= 200 && !title.Contains('\0');
+
+    private static IResult InvalidSheet() =>
+        Problem(422, "invalid_sheet", "Use a title of 1 to 200 characters and keep the same sheet ID when editing.");
+
+    private static IResult NameConflict() => Problem(409, "name_conflict", "This sheet title is already in use.");
+
+    private static IResult StaleSheet() =>
+        Problem(412, "stale_sheet", "This sheet has changed. Reload it before editing.");
 
     private static string ETag(Guid id, long revision) => $"\"{id:N}.{revision}\"";
 }

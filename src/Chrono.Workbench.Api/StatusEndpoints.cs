@@ -1,3 +1,4 @@
+using Chrono.Workbench.Persistence;
 using Npgsql;
 using static Chrono.Workbench.Api.ApiResults;
 
@@ -8,10 +9,11 @@ internal static class StatusEndpoints
     public static void MapStatuses(this RouteGroupBuilder group)
     {
         group.MapGet("/series/{id:guid}/status", async (Guid id, NpgsqlDataSource database, CancellationToken token) =>
-            (await ReadAsync(database, [id], token)).SingleOrDefault() is { } status
+            (await new CalculationStatuses(database).ReadAsync([id], token)).SingleOrDefault() is { } status
                 ? Results.Ok(status)
                 : Problem(404, "series_not_found", "This series does not exist."));
         group.MapGet("/series/statuses", BatchAsync);
+        group.MapPost("/series/{id:guid}/recalculation", RetryAsync);
     }
 
     private static async Task<IResult> BatchAsync(string? ids, NpgsqlDataSource database, CancellationToken token)
@@ -20,28 +22,21 @@ internal static class StatusEndpoints
         if (entries.Length is < 1 or > 100 || entries.Any(entry => !Guid.TryParse(entry, out _)))
             return Problem(400, "invalid_ids", "Supply between 1 and 100 comma-separated series IDs.");
 
-        return Results.Ok(await ReadAsync(database, entries.Select(Guid.Parse).ToArray(), token));
+        return Results.Ok(await new CalculationStatuses(database).ReadAsync(entries.Select(Guid.Parse).ToArray(), token));
     }
 
-    private sealed record Status(Guid SeriesId, Guid? DesiredFormulaRevisionId, Guid? CurrentVersionId,
-        string? Freshness, string? Detail, Guid? AttemptId);
-
-    private static async Task<List<Status>> ReadAsync(NpgsqlDataSource database, Guid[] ids, CancellationToken token)
+    private static async Task<IResult> RetryAsync(Guid id, Guid? attemptId, NpgsqlDataSource database,
+        ILoggerFactory logs, CancellationToken token)
     {
-        await using var query = database.CreateCommand("""
-            SELECT s.id, s.desired_formula_revision_id, s.current_version_id, c.freshness, c.detail, c.attempt_id
-            FROM time_series s LEFT JOIN calculation_state c ON c.series_id = s.id
-            WHERE s.id = ANY($1)
-            """);
-        query.Parameters.AddWithValue(ids);
-        await using var reader = await query.ExecuteReaderAsync(token);
-        var statuses = new List<Status>();
-        while (await reader.ReadAsync(token))
-        {
-            statuses.Add(new Status(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1),
-                reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.IsDBNull(3) ? null : reader.GetString(3),
-                reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetGuid(5)));
-        }
-        return statuses;
+        var (accepted, status) = await new CalculationStatuses(database).RetryAsync(id, attemptId, token);
+        if (status is null)
+            return MissingSeries();
+        if (!accepted)
+            return Problem(409, "retry_unavailable", "Only the latest failed calculation can be retried. Refresh its status.");
+
+        logs.CreateLogger(nameof(StatusEndpoints)).LogInformation(
+            "Manual retry queued for attempt {AttemptId} series {SeriesId} revision {RevisionId}",
+            status.AttemptId, id, status.DesiredFormulaRevisionId);
+        return Results.Accepted($"/api/v1/series/{id}/status", status);
     }
 }

@@ -23,13 +23,19 @@ internal static class FormulaEndpoints
 
     private static async Task<IResult> PreviewAsync(DraftRequest request, NpgsqlDataSource database, CancellationToken token)
     {
-        if (!WorkbenchTimestamp.TryParse(request.From, out var from)
-            || !WorkbenchTimestamp.TryParse(request.To, out var to) || from >= to)
-            return Problem(400, "invalid_window",
-                "Supply a start before the end, using ISO 8601 instants with explicit offsets and microsecond precision.");
+        DateTime? start = null, stop = null;
+        if (request.From != null || request.To != null)
+        {
+            if (!WorkbenchTimestamp.TryParse(request.From, out var from)
+                || !WorkbenchTimestamp.TryParse(request.To, out var to) || from >= to)
+                return Problem(400, "invalid_window",
+                    "Supply a start before the end, using ISO 8601 instants with explicit offsets and microsecond precision.");
+            start = from.UtcDateTime;
+            stop = to.UtcDateTime;
+        }
 
         var preview = await new FormulaDefinitions(database).PreviewAsync(
-            request.Draft, request.SeriesId, from.UtcDateTime, to.UtcDateTime, token);
+            request.Draft, request.SeriesId, start, stop, token);
         return preview is null ? MissingDefinition() : Results.Ok(preview);
     }
 
@@ -45,7 +51,7 @@ internal static class FormulaEndpoints
     }
 
     private static async Task<IResult> CreateAsync(DraftRequest request, HttpContext context,
-        NpgsqlDataSource database, CancellationToken token)
+        FormulaDefinitions definitions, CancellationToken token)
     {
         if (!Guid.TryParse(context.Request.Headers["Idempotency-Key"], out var key) || key == Guid.Empty)
             return Problem(400, "invalid_idempotency_key", "Supply a UUID in the Idempotency-Key header.");
@@ -61,11 +67,11 @@ internal static class FormulaEndpoints
                 "Use 1 to 200 lowercase letters, digits or underscores, starting with a letter.");
 
         var identity = new DerivedIdentity(displayName, name, key);
-        return await SaveAsync(new FormulaDefinitions(database).CreateAsync(identity, request.Draft, token), context.Response);
+        return await SaveAsync(definitions.CreateAsync(identity, request.Draft, token), context.Response);
     }
 
     private static async Task<IResult> UpdateAsync(Guid id, DraftRequest request, HttpContext context,
-        NpgsqlDataSource database, CancellationToken token)
+        FormulaDefinitions definitions, CancellationToken token)
     {
         string match = context.Request.Headers.IfMatch.ToString();
         if (match.Length == 0)
@@ -73,7 +79,7 @@ internal static class FormulaEndpoints
         if (match.Length != 34 || !Guid.TryParseExact(match.AsSpan(1, 32), "N", out var revision) || match != ETag(revision))
             return StaleDefinition();
 
-        return await SaveAsync(new FormulaDefinitions(database).UpdateAsync(id, revision, request.Draft, token), context.Response);
+        return await SaveAsync(definitions.UpdateAsync(id, revision, request.Draft, token), context.Response);
     }
 
     private static async Task<IResult> SaveAsync(Task<FormulaSave> save, HttpResponse response)

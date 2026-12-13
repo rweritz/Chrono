@@ -26,6 +26,7 @@ public readonly record struct FormulaPoint(DateTime At, double Value);
 [JsonDerivedType(typeof(Reference), "series")]
 [JsonDerivedType(typeof(Unary), "unary")]
 [JsonDerivedType(typeof(Binary), "binary")]
+[JsonDerivedType(typeof(Rollup), "rollup")]
 internal abstract record Expression;
 internal sealed record Literal(double Value) : Expression;
 internal sealed record Reference(Guid SeriesId) : Expression;
@@ -67,16 +68,22 @@ public static class FormulaEngine
         IReadOnlyDictionary<Guid, IEnumerable<FormulaPoint>> inputs, string policy, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        foreach (var point in Start(canonicalJson, policy).Run(inputs, token, final: true))
+            yield return point;
+    }
+
+    internal static FormulaEvaluator Start(string canonicalJson, string policy)
+    {
         CheckPolicy(policy);
         var tree = JsonSerializer.Deserialize<FormulaTree>(canonicalJson);
         if (tree?.LanguageVersion != LanguageVersion)
             throw new FormulaException(new("Unsupported formula language version.", 0, 0));
-        return FormulaEvaluator.Run(tree, inputs, token);
+        return new FormulaEvaluator(tree, policy);
     }
 
     private static void CheckPolicy(string policy)
     {
-        if (policy != "Intersection")
-            throw new FormulaException(new("Select the Intersection missing-value policy.", 0, 0));
+        if (policy is not ("Intersection" or "UnionWithZero" or "Throw"))
+            throw new FormulaException(new("Select Intersection, UnionWithZero or Throw.", 0, 0));
     }
 }

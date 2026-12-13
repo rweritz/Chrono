@@ -1,8 +1,9 @@
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace Chrono.Workbench.Persistence;
 
-public sealed class SourcePublication(NpgsqlDataSource database)
+public sealed class SourcePublication(NpgsqlDataSource database, ILogger<SourcePublication>? logger = null)
 {
     public async Task<Guid?> NextAsync(CancellationToken token)
     {
@@ -23,7 +24,7 @@ public sealed class SourcePublication(NpgsqlDataSource database)
         await WorkbenchDatabase.LockWorkspaceAsync(connection, transaction, token);
         await using var check = new NpgsqlCommand("""
             SELECT a.series_id, s.current_version_id IS DISTINCT FROM a.base_version_id OR coalesce(s.archived, false),
-                   coalesce(v.payload_hash = $3, false)
+                   coalesce(v.payload_hash = $3, false), i.trace_parent
             FROM source_import i JOIN publication_attempt a ON a.id = i.attempt_id
             LEFT JOIN time_series s ON s.id = a.series_id
             LEFT JOIN time_series_version v ON v.id = a.base_version_id
@@ -39,6 +40,8 @@ public sealed class SourcePublication(NpgsqlDataSource database)
         bool initial = reader.IsDBNull(0);
         Guid seriesId = initial ? Guid.NewGuid() : reader.GetGuid(0);
         bool discard = reader.GetBoolean(1) || reader.GetBoolean(2);
+        using var source = CalculationTelemetry.Resume("source.publish", reader.IsDBNull(3) ? null : reader.GetString(3));
+        source?.SetTag("chrono.attempt.id", attemptId.ToString()).SetTag("chrono.series.id", seriesId.ToString());
         await reader.CloseAsync();
 
         if (discard)
@@ -55,12 +58,16 @@ public sealed class SourcePublication(NpgsqlDataSource database)
                              THEN 'NoChange' ELSE 'Superseded' END
                     FROM discarded d, time_series s
                     WHERE a.id = d.attempt_id AND a.series_id = s.id AND a.status = 'Running'
-                    RETURNING a.id
+                    RETURNING a.id, a.status
+                ), removed AS (
+                    DELETE FROM point_payload WHERE attempt_id IN (SELECT id FROM finished)
                 )
-                DELETE FROM point_payload WHERE attempt_id IN (SELECT id FROM finished)
+                SELECT status FROM finished
                 """, connection);
             finish.Parameters.AddWithValue(attemptId);
-            await finish.ExecuteNonQueryAsync(token);
+            var outcome = await finish.ExecuteScalarAsync(token) as string;
+            source?.SetTag("chrono.outcome", outcome);
+            logger?.LogInformation("Source attempt {AttemptId} series {SeriesId} {Outcome}", attemptId, seriesId, outcome);
             return;
         }
 
@@ -90,7 +97,8 @@ public sealed class SourcePublication(NpgsqlDataSource database)
             WHERE id = @attempt AND status = 'Running';
             DELETE FROM source_import WHERE attempt_id = @attempt;
             """, connection, transaction);
-        publish.Parameters.AddWithValue("version", Guid.NewGuid());
+        Guid version = Guid.NewGuid();
+        publish.Parameters.AddWithValue("version", version);
         publish.Parameters.AddWithValue("series", seriesId);
         publish.Parameters.AddWithValue("attempt", attemptId);
         publish.Parameters.AddWithValue("count", summary.Count);
@@ -99,6 +107,10 @@ public sealed class SourcePublication(NpgsqlDataSource database)
         publish.Parameters.AddWithValue("hash", summary.Hash);
         if (await publish.ExecuteNonQueryAsync(token) != 4)
             throw new InvalidDataException("The private import is no longer available.");
+        await CalculationTelemetry.SignalAsync(connection, seriesId, false, token);
         await transaction.CommitAsync(token);
+        source?.SetTag("chrono.outcome", "Published").SetTag("chrono.version.id", version.ToString());
+        logger?.LogInformation("Published source attempt {AttemptId} series {SeriesId} version {VersionId}",
+            attemptId, seriesId, version);
     }
 }

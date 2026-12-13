@@ -8,19 +8,47 @@
 
 <main>
   <aside aria-label="Series library">
-    <wb-library (edit)="$event.kind === 'Source' ? importCsv($event.id) : formula($event.id, $event.displayName)"/>
+    <wb-library (drag)="position($event)" (edit)="$event.kind === 'Source' ? importCsv($event.id) : formula($event.id, $event.displayName)"/>
   </aside>
-  <section class="sheet" aria-label="Calculation sheet">
+  <section class="sheet" aria-label="Calculation sheet" #container
+           cdkDropList id="sheet-drop" [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="drop($event)">
+    @if (marker() != null) { <div class="marker" [style.left.px]="marker()"></div> }
     <div class="toolbar">
       <wb-icon name="sheet"/>
-      <h1>{{ sheet.layout()?.title ?? 'Calculation sheet' }}</h1>
+      @if (sheet.layout(); as layout) {
+        <h1>
+          <select aria-label="Switch sheet" [ngModel]="layout.id" [disabled]="sheet.editingBlocked()"
+                  (ngModelChange)="sheet.refresh($event)">
+            @for (item of sheet.sheets(); track item.id) {
+              <option [value]="item.id">{{ item.title }}</option>
+            }
+          </select>
+        </h1>
+        <button class="icon" aria-label="Sheet options" [matMenuTriggerFor]="sheetMenu" [disabled]="sheet.editingBlocked()">
+          <wb-icon name="menu"/>
+        </button>
+        <mat-menu #sheetMenu>
+          <button mat-menu-item (click)="title = layout.title; dialog.open(sheetTitle, {data: 'Rename'})">Rename sheet</button>
+          <button mat-menu-item (click)="dialog.open(confirmDelete)">Delete sheet</button>
+        </mat-menu>
+      }
+      <button class="icon" aria-label="New sheet" matTooltip="New sheet" [disabled]="sheet.editingBlocked()"
+              (click)="title = ''; dialog.open(sheetTitle, {data: 'Create'})"><wb-icon name="add"/></button>
       @if (sheet.layout() && !sheet.error() && !sheet.conflict()) {
         <span class="saved" role="status">
           @if (sheet.busy()) { Updating… } @else { <wb-icon name="check"/>Saved }
         </span>
       }
       <div class="actions">
-        @if (sheet.layout()?.columns?.length || sheet.range().from || sheet.range().to) {
+        @if (sheet.layout()?.columns?.length || sheet.range().from || sheet.range().to || sheet.range().rollup) {
+          <div class="modes" role="group" aria-label="Sheet view">
+            <button [disabled]="sheet.busy()" [attr.aria-pressed]="!grid()" (click)="grid.set(false)" matTooltip="Accessible paged table">Table</button>
+            <button [disabled]="sheet.busy()" [attr.aria-pressed]="grid()" (click)="grid.set(true)" matTooltip="Continuous scrolling">Grid</button>
+          </div>
+          <button class="range" [disabled]="sheet.busy()" (click)="
+            operation = sheet.range().rollup ?? 'sum'; period = sheet.range().period ?? '1d'; dialog.open(summary)">
+            {{ sheet.range().rollup ? sheet.range().rollup + ' · ' + sheet.range().period : 'Roll-up' }}
+          </button>
           <button class="range" [disabled]="sheet.busy()" (click)="
             from = sheet.range().from?.slice(0,10) ?? '';
             to = sheet.range().to?.slice(0,10) ?? '';
@@ -35,7 +63,12 @@
                 (click)="sheet.refresh()"><wb-icon name="refresh"/></button>
       </div>
     </div>
-    @if (sheet.error()) { <p role="alert">{{ sheet.error() }}</p> }
+    @if (sheet.error()) {
+      <div role="alert">
+        {{ sheet.error() }}
+        @if (sheet.expired()) { <button matButton (click)="sheet.refresh()">Restart window</button> }
+      </div>
+    }
     @if (sheet.conflict(); as edit) {
       <div role="alert">
         The sheet changed elsewhere. Your change was not saved.
@@ -64,82 +97,55 @@
     }
     @if (sheet.page(); as page) {
       @if (page.columns.length) {
-        <div class="viewport" tabindex="0" role="region" aria-label="Sheet data" #viewport>
-          <table [attr.aria-label]="sheet.layout()?.title">
-            <thead>
-              <tr>
-                <th scope="col"><wb-icon name="clock"/>Timestamp <small>UTC</small></th>
-                @for (column of page.columns; track column.id; let i = $index) {
-                  <th scope="col" [attr.data-version]="column.resolvedVersionId">
-                    <div class="column">
-                      <div>
-                        {{ column.displayName }} <small>{{ column.unit }}</small>
-                        @if (column.resolvedVersionId; as version) {
-                          <span class="version" [matTooltip]="'Version ' + version">
-                            {{ column.selection === 'Pinned' ? 'Pinned' : 'Follow Current' }} · {{ version.slice(0, 8) }}
-                          </span>
-                        } @else {
-                          <span class="version">Follow Current · Unavailable</span>
-                        }
-                        @if (column.kind === 'Derived') {
-                          @let status = sheet.statuses().get(column.seriesId);
-                          @let freshness = status?.freshness ?? column.freshness;
-                          <span class="freshness" [attr.data-state]="freshness">
-                            {{ freshness }}
-                            @if (column.resolvedVersionId &&
-                              (freshness !== 'Current' || (status && status.currentVersionId !== column.resolvedVersionId))) {
-                              · Showing earlier values
-                            }
-                          </span>
-                          @if (status?.detail) { <span class="failure">{{ status?.detail }}</span> }
-                        }
-                      </div>
-                      <button class="icon" [attr.aria-label]="'Options for ' + column.displayName"
-                              [matMenuTriggerFor]="options" [disabled]="sheet.editingBlocked()"><wb-icon name="menu"/></button>
-                      <mat-menu #options>
-                        <button mat-menu-item (click)="chooseVersion(column)">Choose version</button>
-                        <button mat-menu-item [disabled]="!column.resolvedVersionId"
-                                (click)="dialog.open(originDialog, {data: column, width: '580px', maxWidth: '96vw'})">View origin</button>
-                        @if (column.kind === 'Derived') {
-                          <button mat-menu-item (click)="formula(column.seriesId, column.displayName)">Edit formula</button>
-                        } @else {
-                          <button mat-menu-item (click)="importCsv(column.seriesId)">Update source</button>
-                        }
-                        <button mat-menu-item [disabled]="$first" (click)="sheet.change(i, -1)">Move left</button>
-                        <button mat-menu-item [disabled]="$last" (click)="sheet.change(i, 1)">Move right</button>
-                        <button mat-menu-item (click)="sheet.change(i, 'remove')">Remove column</button>
-                      </mat-menu>
-                    </div>
-                  </th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of page.rows; track row.at) {
+        @if (grid()) {
+          @defer {
+            @for (window of [page]; track window) {
+              <wb-sheet-grid [columns]="window.columns" [header]="columnHeader"/>
+            }
+          } @placeholder { <p class="empty-range" role="status">Loading grid…</p> }
+          @if (!page.rows.length) { <p class="empty-range">No published points in this range.</p> }
+        } @else {
+          <div class="viewport" tabindex="0" role="region" aria-label="Sheet data" #viewport>
+            <table [attr.aria-label]="sheet.layout()?.title">
+              <thead>
                 <tr>
-                  <th scope="row"><time [attr.datetime]="row.at">{{ row.at.replace('T', ' ').replace('Z', '') }}</time></th>
-                  @for (column of page.columns; track column.id) {
-                    <td>
-                      @if (row.values[column.id] != null) {
-                        {{ row.values[column.id] }}
-                      } @else { <span aria-label="Missing" class="gap">—</span> }
-                    </td>
+                  <th scope="col"><wb-icon name="clock"/>Timestamp <small>UTC</small></th>
+                  @for (column of page.columns; track column.id; let i = $index) {
+                    <th scope="col" [attr.data-column-id]="column.id" [attr.data-version]="column.resolvedVersionId">
+                      <ng-container [ngTemplateOutlet]="columnHeader" [ngTemplateOutletContext]="{ $implicit: column, index: i }"/>
+                    </th>
                   }
                 </tr>
-              }
-            </tbody>
-          </table>
-          @if (!page.rows.length) { <p class="empty-range">No published points in this range.</p> }
-        </div>
+              </thead>
+              <tbody>
+                @for (row of page.rows; track row.at) {
+                  <tr>
+                    <th scope="row"><time [attr.datetime]="row.at">{{ row.at.replace('T', ' ').replace('Z', '') }}</time></th>
+                    @for (column of page.columns; track column.id) {
+                      <td>
+                        @if (row.values[column.id] != null) {
+                          {{ row.values[column.id] }}
+                        } @else { <span aria-label="Missing" class="gap">—</span> }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (!page.rows.length) { <p class="empty-range">No published points in this range.</p> }
+          </div>
+        }
         <footer>
           <span class="legend"><span class="gap">—</span> Missing value</span>
-          <nav aria-label="Sheet pages">
-            <span aria-live="polite">{{ page.rows.length }} rows · Page {{ sheet.pageIndex() + 1 }}</span>
-            <button class="icon" aria-label="Previous page" [disabled]="sheet.busy() || !sheet.pageIndex()"
-                    (click)="turn(-1)"><wb-icon name="back"/></button>
-            <button class="icon" aria-label="Next page" [disabled]="sheet.busy() || !page.nextCursor"
-                    (click)="turn(1)"><wb-icon name="next"/></button>
-          </nav>
+          @if (!grid()) {
+            <nav aria-label="Sheet pages">
+              <span aria-live="polite">{{ page.rows.length }} rows · Page {{ sheet.pageIndex() + 1 }}</span>
+              <button class="icon" aria-label="Previous page" [disabled]="sheet.busy() || sheet.expired() || !sheet.pageIndex()"
+                      (click)="turn(-1)"><wb-icon name="back"/></button>
+              <button class="icon" aria-label="Next page" [disabled]="sheet.busy() || sheet.expired() || !page.nextCursor"
+                      (click)="turn(1)"><wb-icon name="next"/></button>
+            </nav>
+          } @else { <span>Drag column headers to move them</span> }
         </footer>
       } @else {
         <div class="empty">
@@ -149,7 +155,15 @@
           <button matButton="outlined" (click)="importCsv()"><wb-icon name="upload"/>Import CSV</button>
         </div>
       }
-    } @else if (sheet.busy()) { <p class="empty-range" role="status">Loading sheet…</p> }
+    } @else if (sheet.busy()) {
+      <p class="empty-range" role="status">Loading sheet…</p>
+    } @else if (!sheet.layout() && !sheet.error()) {
+      <div class="empty">
+        <h2>Create a calculation sheet</h2>
+        <p>Your library and version history are ready to use.</p>
+        <button matButton="outlined" (click)="title = ''; dialog.open(sheetTitle, {data: 'Create'})">New sheet</button>
+      </div>
+    }
   </section>
 </main>
 
@@ -166,5 +180,88 @@
     <button matButton (click)="from = to = ''; dates()" mat-dialog-close>All dates</button>
     <button matButton mat-dialog-close>Cancel</button>
     <button matButton="filled" mat-dialog-close [disabled]="!!from && !!to && from >= to" (click)="dates()">Apply</button>
+  </mat-dialog-actions>
+</ng-template>
+
+<ng-template #columnHeader let-column let-i="index">
+  <div class="column">
+    <div>
+      <span class="column-title" [title]="column.displayName">
+        {{ column.displayName }} @if (column.archived) { (Archived) }
+      </span> <small>{{ column.unit }}</small>
+      @if (column.resolvedVersionId; as version) {
+        <span class="version" [matTooltip]="'Version ' + version">
+          {{ column.selection === 'Pinned' ? 'Pinned' : 'Follow Current' }} · {{ version.slice(0, 8) }}
+        </span>
+      } @else {
+        <span class="version">Follow Current · Unavailable</span>
+      }
+      <wb-status [column]="column"/>
+    </div>
+    <button class="icon" [attr.aria-label]="'Options for ' + column.displayName"
+            [matMenuTriggerFor]="options" [disabled]="sheet.editingBlocked()"><wb-icon name="menu"/></button>
+    <mat-menu #options>
+      <button mat-menu-item (click)="chooseVersion(column)">Choose version</button>
+      <button mat-menu-item [disabled]="!column.resolvedVersionId"
+              (click)="dialog.open(originDialog, {data: column, width: '580px', maxWidth: '96vw'})">View origin</button>
+      @if (!column.archived) {
+        @if (column.kind === 'Derived') {
+          <button mat-menu-item (click)="formula(column.seriesId, column.displayName)">Edit formula</button>
+        } @else {
+          <button mat-menu-item (click)="importCsv(column.seriesId)">Update source</button>
+        }
+      }
+      <button mat-menu-item [disabled]="i === 0" (click)="sheet.move(column.id, i - 1)">Move left</button>
+      <button mat-menu-item [disabled]="i + 1 === sheet.layout()?.columns?.length" (click)="sheet.move(column.id, i + 1)">Move right</button>
+      <button mat-menu-item (click)="sheet.remove(column.id)">Remove column</button>
+    </mat-menu>
+  </div>
+</ng-template>
+
+<ng-template #summary>
+  <h2 mat-dialog-title>Display roll-up</h2>
+  <mat-dialog-content>
+    <div class="fields">
+      <label>Operation
+        <select [(ngModel)]="operation">
+          @for (op of operations; track op) { <option [value]="op">{{ op }}</option> }
+        </select>
+      </label>
+      <label>Bucket period
+        <select [(ngModel)]="period">
+          @for (target of targets; track target) { <option [value]="target">{{ target }}</option> }
+        </select>
+      </label>
+    </div>
+    <p class="hint">Choose a coarser period shared by all columns. Buckets start in UTC.<br>
+      This temporary view leaves saved versions unchanged.</p>
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button matButton mat-dialog-close (click)="rollup(true)">Raw values</button>
+    <button matButton mat-dialog-close>Cancel</button>
+    <button matButton="filled" mat-dialog-close (click)="rollup()">Apply</button>
+  </mat-dialog-actions>
+</ng-template>
+
+<ng-template #sheetTitle let-action>
+  <h2 mat-dialog-title>{{ action }} sheet</h2>
+  <mat-dialog-content>
+    <label>Sheet title<input [(ngModel)]="title" maxlength="200"></label>
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button matButton mat-dialog-close>Cancel</button>
+    <button matButton="filled" mat-dialog-close [disabled]="!title.trim()"
+            (click)="action === 'Create' ? sheet.create(title.trim()) : sheet.save({kind: 'rename', title: title.trim()})">
+      {{ action }} sheet
+    </button>
+  </mat-dialog-actions>
+</ng-template>
+
+<ng-template #confirmDelete>
+  <h2 mat-dialog-title>Delete sheet?</h2>
+  <mat-dialog-content>Delete the layout for “{{ sheet.layout()?.title }}”? All series and versions will remain in the library.</mat-dialog-content>
+  <mat-dialog-actions>
+    <button matButton mat-dialog-close>Cancel</button>
+    <button matButton="filled" mat-dialog-close (click)="sheet.deleteSheet()">Delete sheet</button>
   </mat-dialog-actions>
 </ng-template>

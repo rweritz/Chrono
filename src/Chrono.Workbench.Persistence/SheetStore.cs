@@ -9,6 +9,31 @@ public sealed record SavedSheet(SheetDefinition Definition, long Revision);
 
 public static class SheetStore
 {
+    public static async Task<SavedSheet?> CreateAsync(NpgsqlDataSource database, string title, CancellationToken token)
+    {
+        Guid id = Guid.NewGuid();
+        await using var query = database.CreateCommand("""
+            INSERT INTO calculation_sheet (id, workspace_id, title)
+            SELECT $1, id, $2 FROM workspace
+            ON CONFLICT ON CONSTRAINT unique_sheet_title DO NOTHING
+            RETURNING revision
+            """);
+        query.Parameters.AddWithValue(id);
+        query.Parameters.AddWithValue(title);
+        return await query.ExecuteScalarAsync(token) is long revision
+            ? new SavedSheet(new SheetDefinition(id, title, []), revision)
+            : null;
+    }
+
+    public static async Task<bool> DeleteAsync(
+        NpgsqlDataSource database, Guid id, long expectedRevision, CancellationToken token)
+    {
+        await using var query = database.CreateCommand("DELETE FROM calculation_sheet WHERE id = $1 AND revision = $2");
+        query.Parameters.AddWithValue(id);
+        query.Parameters.AddWithValue(expectedRevision);
+        return await query.ExecuteNonQueryAsync(token) == 1;
+    }
+
     public static async Task<List<SheetSummary>> ListAsync(NpgsqlDataSource database, CancellationToken token)
     {
         await using var query = database.CreateCommand("SELECT id, title FROM calculation_sheet ORDER BY title, id");

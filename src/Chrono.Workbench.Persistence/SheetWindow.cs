@@ -1,4 +1,5 @@
 using System.Data;
+using Chrono.TimeSeries;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -9,11 +10,12 @@ public sealed record ColumnVersion(Guid Id, Guid SeriesId, Guid? VersionId, bool
 public sealed record WindowPosition(DateTime After, ColumnVersion[] Columns);
 public sealed record WindowColumn(
     Guid Id, Guid SeriesId, string DisplayName, string Unit, string Period, string Alignment,
-    Guid? ResolvedVersionId, Guid? CurrentVersionId, string Kind, string? Freshness, Guid? PinnedVersionId)
+    Guid? ResolvedVersionId, Guid? CurrentVersionId, string Kind, string? Freshness, Guid? PinnedVersionId, bool Archived = false)
 {
     public string Selection => PinnedVersionId.HasValue ? "Pinned" : "FollowCurrent";
     public string Availability => ResolvedVersionId.HasValue ? "Available" : "Unavailable";
-    public bool UsingOlderVersion => ResolvedVersionId.HasValue && ResolvedVersionId != CurrentVersionId;
+    public bool UsingOlderVersion => ResolvedVersionId.HasValue &&
+        (ResolvedVersionId != CurrentVersionId || Freshness is "Recalculating" or "Stale" or "Failed");
 }
 
 public sealed record WindowRow(DateTime At, Dictionary<Guid, double> Values);
@@ -21,8 +23,12 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
 {
     public static async Task<SheetWindow?> ReadAsync(
         NpgsqlDataSource database, WindowTarget target, DateTimeOffset? from, DateTimeOffset? to,
-        WindowPosition? position, int take, CancellationToken token)
+        WindowPosition? position, int take, CancellationToken token, DisplayRollup? rollup = null)
     {
+        Period period = rollup == null ? Period.NonStandard : Rollup.TargetPeriod(rollup.Period);
+        if (rollup != null && (!Rollup.IsFunction(rollup.Function) || period == Period.NonStandard))
+            throw new FormulaException(new("Choose sum, average, min, max or count and a valid target period.", 0, 0));
+
         await using var connection = await database.OpenConnectionAsync(token);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
 
@@ -40,7 +46,7 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
                 SELECT * FROM unnest(@ids, @series, @versions, @pinned) WITH ORDINALITY
             )
             SELECT c.id, s.id, s.display_name, s.unit, s.period, s.alignment,
-                   v.id, s.current_version_id, v.point_payload_id, s.kind, state.freshness, c.pinned
+                   v.id, s.current_version_id, v.point_payload_id, s.kind, state.freshness, c.pinned, s.archived
             FROM resource
             LEFT JOIN selected c ON true
             LEFT JOIN time_series s ON s.id = c.series_id
@@ -83,11 +89,17 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
                 }
 
                 Guid id = reader.GetGuid(0);
+                string sourcePeriod = reader.GetString(4);
+                if (rollup != null && !Rollup.Supports(sourcePeriod, reader.GetString(5), period))
+                    throw new FormulaException(new(
+                        $"Choose a strictly coarser period compatible with every column. Cannot roll up {sourcePeriod} to {period}.", 0, 0));
+
                 columns.Add(new WindowColumn(
-                    id, reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
+                    id, reader.GetGuid(1), reader.GetString(2), rollup?.Function == "count" ? "count" : reader.GetString(3),
+                    rollup == null ? sourcePeriod : period.ToString(),
                     reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetGuid(6),
                     reader.IsDBNull(7) ? null : reader.GetGuid(7), reader.GetString(9),
-                    reader.IsDBNull(10) ? null : reader.GetString(10), pinned ? reader.GetGuid(6) : null));
+                    reader.IsDBNull(10) ? null : reader.GetString(10), pinned ? reader.GetGuid(6) : null, reader.GetBoolean(12)));
                 if (!reader.IsDBNull(8))
                 {
                     payloads.Add(id, reader.GetGuid(8));
@@ -96,10 +108,66 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
             while (await reader.ReadAsync(token));
         }
 
-        List<WindowRow> rows = payloads.Count == 0 ? [] :
-            await ReadRowsAsync(connection, payloads, from, to, position?.After, take, token);
+        List<WindowRow> rows = [];
+        if (payloads.Count > 0)
+        {
+            rows = rollup == null
+                ? await ReadRowsAsync(connection, payloads, from, to, position?.After, take, token)
+                : await ReadRollupAsync(connection, payloads, from, to, position?.After, take, rollup.Function, period, token);
+        }
         await transaction.CommitAsync(token);
         return new SheetWindow(columns, rows);
+    }
+
+    private static async Task<List<WindowRow>> ReadRollupAsync(
+        NpgsqlConnection connection, Dictionary<Guid, Guid> payloads, DateTimeOffset? from, DateTimeOffset? to,
+        DateTime? after, int take, string function, Period period, CancellationToken token)
+    {
+        var start = Rollup.Boundary(after ?? from?.UtcDateTime, period, exclusive: after.HasValue);
+        var stop = Rollup.Boundary(to?.UtcDateTime, period);
+        if ((start == null && (after != null || from != null)) || start >= stop)
+            return [];
+
+        var rows = new List<WindowRow>();
+        var buckets = payloads.Keys.ToDictionary(id => id, _ => new Bucket(function, 0));
+        void Emit(DateTime at)
+        {
+            var cells = new Dictionary<Guid, double>();
+            foreach (var (id, bucket) in buckets)
+                if (bucket.Finish() is double value)
+                    cells.Add(id, value);
+            rows.Add(new WindowRow(at, cells));
+        }
+
+        // Read a bounded sparse union until we have complete output rows.
+        // An input page boundary can split a bucket but never a timestamp.
+        const int pageSize = 4096;
+        DateTime? current = null, last = null;
+        while (true)
+        {
+            var points = await ReadRowsAsync(connection, payloads, start, stop, last, pageSize, token);
+            foreach (var row in points)
+            {
+                token.ThrowIfCancellationRequested();
+                var at = PeriodGeometry.FloorToBucket(row.At, period).UtcDateTime;
+                if (current is DateTime previous && previous != at)
+                {
+                    Emit(previous);
+                    if (rows.Count == take)
+                        return rows;
+                }
+                current = at;
+                foreach (var (id, value) in row.Values)
+                    buckets[id].Add(value, row.At);
+            }
+            if (points.Count < pageSize)
+                break;
+            last = points[^1].At;
+        }
+
+        if (current.HasValue)
+            Emit(current.Value);
+        return rows;
     }
 
     private static async Task<List<WindowRow>> ReadRowsAsync(

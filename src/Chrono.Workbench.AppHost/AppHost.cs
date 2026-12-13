@@ -18,7 +18,9 @@ var api = builder.AddProject<Projects.Chrono_Workbench_Api>("api")
 
 builder.AddProject<Projects.Chrono_Workbench_Worker>("worker")
     .WithReference(database)
-    .WaitForCompletion(migrations);
+    .WaitForCompletion(migrations)
+    .WithHttpEndpoint()
+    .WithHttpHealthCheck("/health");
 
 var web = builder.AddJavaScriptApp("web", "../Chrono.Workbench.Web", "start")
     .WithEnvironment("API_URL", api.GetEndpoint("http"))

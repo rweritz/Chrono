@@ -81,9 +81,11 @@ public sealed partial class SourceImports(NpgsqlDataSource database)
     public async Task FinishUploadAsync(Guid attemptId, long count, CancellationToken token)
     {
         await using var command = database.CreateCommand(
-            "UPDATE source_import SET point_count = $2 WHERE attempt_id = $1");
+            "UPDATE source_import SET point_count = $2, trace_parent = $3 WHERE attempt_id = $1");
         command.Parameters.AddWithValue(attemptId);
         command.Parameters.AddWithValue(count);
+        command.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)CalculationTelemetry.TraceParent ?? DBNull.Value);
+        System.Diagnostics.Activity.Current?.SetTag("chrono.attempt.id", attemptId.ToString());
         await command.ExecuteNonQueryAsync(token);
     }
 

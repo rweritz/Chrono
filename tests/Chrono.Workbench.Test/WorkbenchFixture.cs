@@ -14,7 +14,7 @@ public sealed class WorkbenchFixture : IAsyncLifetime
     private readonly string _name = $"chrono_test_{Guid.NewGuid():N}";
     private readonly string _admin = Environment.GetEnvironmentVariable("WORKBENCH_TEST_POSTGRES")
         ?? throw new InvalidOperationException("Set WORKBENCH_TEST_POSTGRES to a PostgreSQL connection with CREATEDB.");
-    private string TestConnection => new NpgsqlConnectionStringBuilder(_admin) { Database = _name }.ConnectionString;
+    internal string TestConnection => new NpgsqlConnectionStringBuilder(_admin) { Database = _name }.ConnectionString;
     private WebApplicationFactory<Program>? _api;
 
     public HttpClient Client { get; private set; } = null!;
@@ -48,6 +48,14 @@ public sealed class WorkbenchFixture : IAsyncLifetime
             await Database.DisposeAsync();
             await ExecuteAdminAsync($"DROP DATABASE {_name} WITH (FORCE)");
         }
+    }
+
+    // Only the disposable database created by this fixture is affected.
+    internal async Task SetAvailableAsync(bool available)
+    {
+        await ExecuteAdminAsync($"ALTER DATABASE {_name} ALLOW_CONNECTIONS {available}");
+        if (!available)
+            await ExecuteAdminAsync($"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{_name}'");
     }
 
     private async Task ExecuteAdminAsync(string sql)

@@ -28,7 +28,28 @@
           <textarea #editor rows="3" spellcheck="false" [(ngModel)]="expression"
                     placeholder="demand - solar * 1.2"></textarea>
         </label>
-        <p class="hint">Intersection uses only timestamps shared by all inputs. Use +, -, * or / and parentheses.</p>
+        <details>
+          <summary>Arithmetic and roll-ups</summary>
+          <p>Use +, -, * or / and parentheses. For example, <code>average(demand - solar, 1d)</code>
+            averages only the available results in each UTC day.</p>
+          <p>Use sum, average, min, max or count with a coarser period.
+            Choose 15m, 30m, 1h, 12h, 1d, 1w, 1mo, 3mo, 6mo or 1y.
+            Weeks start on Monday and cannot roll up to months.</p>
+        </details>
+        <label>Missing-value policy
+          <select [(ngModel)]="policy" (ngModelChange)="changed()">
+            <option value="Intersection">Intersection</option>
+            <option value="UnionWithZero">Union with zero</option>
+            <option value="Throw">Throw</option>
+          </select>
+        </label>
+        <p class="hint">
+          @switch (policy) {
+            @case ('Intersection') { Use only timestamps shared by both series at each operation. }
+            @case ('UnionWithZero') { Use every timestamp and substitute zero for a missing operand. }
+            @case ('Throw') { Fail the calculation at the first timestamp missing from either series. }
+          }
+        </p>
         @if (!data) {
           <label>Output unit
             <input [(ngModel)]="unit" maxlength="64" placeholder="Inferred unless multiplying or dividing two series">
@@ -37,7 +58,7 @@
         @if (conflict(); as latest) {
           <div role="alert">
             The desired formula changed elsewhere. Your draft is still above.
-            <p>Latest formula · {{ latest.body!.desiredFormulaRevisionId }}</p>
+            <p>Latest formula · {{ latest.body!.missingValuePolicy }} · {{ latest.body!.desiredFormulaRevisionId }}</p>
             <pre>{{ latest.body!.expression }}</pre>
             <button matButton (click)="useDefinition(latest, true)">Keep draft for next save</button>
             <button matButton (click)="useDefinition(latest, false)">Load latest formula</button>
