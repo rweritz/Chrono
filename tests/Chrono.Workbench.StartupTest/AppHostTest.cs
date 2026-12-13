@@ -37,34 +37,24 @@ public class AppHostTest : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RestartPreservesSheetAndServesReadsWithWorkerStopped()
+    public async Task RestartPreservesSheetAndServesReadsWithoutWorker()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         CancellationToken token = timeout.Token;
         Sheet saved = await SaveSheetOnFirstStartAsync(token);
 
         await using var restart = await CreateBuilderAsync(token);
+        // Keep the worker offline on restart without relying on Aspire's runtime stop command.
+        var worker = restart.Resources.OfType<ProjectResource>().Single(r => r.Name == "worker");
+        restart.CreateResourceBuilder(worker).WithExplicitStart();
+
         await using var restarted = await restart.BuildAsync(token);
         await restarted.StartAsync(token);
         (await MigrationExitCodeAsync(restarted, token)).Should().Be(0);
         var resources = restarted.ResourceNotifications;
         await resources.WaitForResourceHealthyAsync("api", token);
         await resources.WaitForResourceHealthyAsync("web", token);
-        await resources.WaitForResourceHealthyAsync("worker", token);
-
-        // Aspire's stop command can exhaust its polling retries while the process is still shutting down.
-        // Require an observed exit before testing reads, even when the command reports success.
-        var stop = await restarted.ResourceCommands.ExecuteCommandAsync("worker", KnownResourceCommands.StopCommand, token);
-        using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(token);
-        shutdown.CancelAfter(TimeSpan.FromSeconds(30));
-        try
-        {
-            await resources.WaitForResourceAsync("worker", [KnownResourceStates.Exited, KnownResourceStates.Finished], shutdown.Token);
-        }
-        catch (OperationCanceledException ex) when (!token.IsCancellationRequested)
-        {
-            throw new TimeoutException($"Worker did not exit. Stop command success: {stop.Success}. {stop.Message}", ex);
-        }
+        await resources.WaitForResourceAsync("worker", KnownResourceStates.NotStarted, token);
 
         foreach (string service in new[] { "api", "web" })
         {
@@ -81,6 +71,7 @@ public class AppHostTest : IAsyncLifetime
         await app.StartAsync(token);
         (await MigrationExitCodeAsync(app, token)).Should().Be(0);
         await app.ResourceNotifications.WaitForResourceHealthyAsync("api", token);
+        await app.ResourceNotifications.WaitForResourceHealthyAsync("worker", token);
 
         string title = $"Saved sheet {Guid.NewGuid():N}";
         await using var database = NpgsqlDataSource.Create((await app.GetConnectionStringAsync("workbench", token))!);
