@@ -52,9 +52,19 @@ public class AppHostTest : IAsyncLifetime
         await resources.WaitForResourceHealthyAsync("web", token);
         await resources.WaitForResourceHealthyAsync("worker", token);
 
+        // Aspire's stop command can exhaust its polling retries while the process is still shutting down.
+        // Require an observed exit before testing reads, even when the command reports success.
         var stop = await restarted.ResourceCommands.ExecuteCommandAsync("worker", KnownResourceCommands.StopCommand, token);
-        stop.Success.Should().BeTrue("the stop command should succeed, but returned {0}", stop.Message);
-        await resources.WaitForResourceAsync("worker", [KnownResourceStates.Exited, KnownResourceStates.Finished], token);
+        using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(token);
+        shutdown.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            await resources.WaitForResourceAsync("worker", [KnownResourceStates.Exited, KnownResourceStates.Finished], shutdown.Token);
+        }
+        catch (OperationCanceledException ex) when (!token.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Worker did not exit. Stop command success: {stop.Success}. {stop.Message}", ex);
+        }
 
         foreach (string service in new[] { "api", "web" })
         {
