@@ -43,7 +43,7 @@ The first row shows a measured zero for Load. A dash marks an absent value. At 0
 - Include `Z` or an explicit offset on ISO timestamps. Instants are normalized to UTC and must be representable at microsecond precision. All standard periods use Chrono's UTC grid, including Monday weeks. Choose **Irregular** for unrestricted alignment.
 - Empty inputs, duplicate instants, misalignment and non-finite numbers fail the entire import. Correct the file and submit a new import. A network retry of an accepted request with the same idempotency key returns the original attempt.
 - The API streams points to private PostgreSQL batches. After validation it publishes the complete immutable version, Initial origin and current pointer in one transaction. It retains neither the file nor CSV mapping information. Startup discards interrupted uploads and resumes complete candidates.
-- The saved sheet stores ordered Follow Current references. Each window resolves a snapshot of exact versions. Rows are the ordered union of recorded timestamps, with an inclusive start and exclusive end. The default is 200 rows per page, capped at 500. A cursor expires after 30 minutes. Refresh to start a new window.
+- A saved sheet stores an ordered list of Follow Current or pinned references. Each window resolves a snapshot of exact versions. Rows are the ordered union of recorded timestamps, with an inclusive start and exclusive end. The default is 200 rows per page, capped at 500. A cursor expires after 30 minutes. Refresh to start a new window.
 
 ## Calculate net load
 
@@ -54,3 +54,27 @@ Preview January 1 through January 2, 2026 UTC. With Intersection, the only share
 Choose **Save formula**. Workbench persists the desired revision and adds a Follow Current column. If the layout save fails, **Retry column addition** uses the existing series. The worker calculates the full range in the background. Choose **Refresh to latest** when a new version is available. You can edit the desired formula from the column menu. A failed calculation leaves the last successful version available.
 
 Arithmetic uses parentheses and standard precedence. Adding and subtracting series requires matching units. Multiplying or dividing two series needs an explicit output unit. Scalar operations preserve units. Scalar minus series and scalar divided by series are unsupported. Division by zero, non-finite arithmetic and an empty final result fail the calculation.
+
+## Correct a reading and compare versions
+
+Add Load to the sheet a second time. In the second column’s menu, choose **Choose version** and pin v1. In the first column, choose **Update source**, select **Correction**, and upload this CSV.
+
+```csv
+when,reading
+2026-01-01T02:00:00Z,5.2
+```
+
+Map the same columns and choose **Publish version**. Once Net load is Current, choose **Refresh to latest**. At 02:00 the following Load column shows 5.2, its pinned copy still shows 4.2, and Net load is now 3.5 kW. Scroll or page before refreshing to keep inspecting the same snapshot. Pins survive refresh and reload.
+
+Choose **View origin** on Net load. Open a direct input to inspect the exact version used by that calculation. You can trace the source back to its predecessor and, after a restore, to the version that supplied the restored data. Editing a formula always opens its latest saved definition.
+
+| Update | Effect |
+| --- | --- |
+| Append | Add only timestamps strictly after the last recorded point. |
+| Correction | Add or replace the specified readings. Leave a value blank to delete that timestamp. |
+| Replacement | Replace the entire series with the uploaded points, including any gaps in the new file. |
+| Restore | Copy an earlier version into a new publication. |
+
+Every result must still have at least one valid point. Identical results leave the source version unchanged. If another tab publishes first, refresh and check the new base before resubmitting. For overlapping sheet or formula edits, review the saved changes before reapplying your draft.
+
+The worker processes independent branches concurrently. A dependent waits until all its inputs are Current. A failed calculation keeps its last successful values, and its dependents become Stale. Correct the input or formula to resume recalculation. A changed input can produce a new calculated version even when the numbers stay the same.

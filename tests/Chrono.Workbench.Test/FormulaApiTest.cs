@@ -9,7 +9,7 @@ using Xunit;
 namespace Chrono.Workbench.Test;
 
 // Each test drives the entire durable worker queue, so it needs an isolated workspace.
-public sealed class FormulaApiTest : IAsyncLifetime
+public sealed partial class FormulaApiTest : IAsyncLifetime
 {
     private readonly WorkbenchFixture _fixture = new();
     public Task InitializeAsync() => _fixture.InitializeAsync();
@@ -167,6 +167,64 @@ public sealed class FormulaApiTest : IAsyncLifetime
         (await reader.ReadAsync()).Should().BeFalse("replaying a create must not append a revision or a second attempt");
     }
 
+    private sealed record VersionWindow(WindowColumn[] Columns, WindowRow[] Rows, string? NextCursor);
+
+    [Fact]
+    public async Task ScrollingKeepsExactDerivedOriginWhileRefreshAdvancesFollowingColumnsTogether()
+    {
+        var source = await ImportAsync("Load", "2024-01-01T00:00:00Z,1\n2024-01-01T01:00:00Z,2");
+        string expression = $"{source.FormulaName} + 1";
+        var derived = await CreateAsync("net", expression);
+        string history = $"/api/v1/series/{derived.SeriesId}/versions";
+        var empty = await Client.GetFromJsonAsync<JsonElement>(history);
+        empty.GetProperty("items").GetArrayLength().Should().Be(0);
+        (await RunAsync()).Should().BeTrue();
+        Guid original = (await FindAsync("net")).CurrentVersionId!.Value;
+        var origin = await OriginAsync(derived.SeriesId, original);
+        var pin = new SheetColumn(Guid.NewGuid(), derived.SeriesId, "Pinned", original);
+        var follow = new SheetColumn(Guid.NewGuid(), derived.SeriesId, "FollowCurrent");
+        var input = new SheetColumn(Guid.NewGuid(), source.Id, "FollowCurrent");
+        string url = await SaveSheetAsync(pin, follow, input);
+        var first = (await Client.GetFromJsonAsync<VersionWindow>($"{url}?limit=1"))!;
+        first.NextCursor.Should().NotBeNullOrEmpty();
+        first.Columns.Select(c => c.ResolvedVersionId).Should().Equal(original, original, source.CurrentVersionId);
+
+        Guid corrected = await SourceVersion.PublishAsync(Client, source.Id, source.CurrentVersionId!.Value,
+            "Correction", "2024-01-01T01:00:00Z,20");
+        var (_, tag) = await OpenAsync(derived.SeriesId);
+        var changed = await EditAsync(derived.SeriesId, $"{source.FormulaName} + 2", tag);
+        (await RunAsync()).Should().BeTrue();
+        Guid latest = (await FindAsync("net")).CurrentVersionId!.Value;
+        latest.Should().NotBe(original);
+
+        var next = (await Client.GetFromJsonAsync<VersionWindow>($"{url}?cursor={first.NextCursor}"))!;
+        next.Columns.Select(c => c.Selection).Should().Equal("Pinned", "FollowCurrent", "FollowCurrent");
+        next.Columns.Select(c => c.ResolvedVersionId).Should().Equal(original, original, source.CurrentVersionId);
+        next.Columns.Select(c => c.CurrentVersionId).Should().Equal(latest, latest, corrected);
+        next.Rows.Single().Values.Should().BeEquivalentTo(
+            new Dictionary<Guid, double> { [pin.Id] = 3, [follow.Id] = 3, [input.Id] = 2 });
+
+        await _fixture.RestartAsync();
+        var sheet = (await Client.GetFromJsonAsync<SheetDefinition>(url[..^"/window".Length]))!;
+        sheet.Columns.Should().Equal(pin, follow, input);
+        var fresh = (await Client.GetFromJsonAsync<VersionWindow>(url))!;
+        fresh.Columns.Select(c => c.ResolvedVersionId).Should().Equal(original, latest, corrected);
+        fresh.Columns.Select(c => c.UsingOlderVersion).Should().Equal(true, false, false);
+        fresh.Rows.Last().Values.Should().BeEquivalentTo(
+            new Dictionary<Guid, double> { [pin.Id] = 3, [follow.Id] = 22, [input.Id] = 20 });
+        var historical = await OriginAsync(pin.SeriesId, pin.PinnedVersionId!.Value);
+        historical.Should().BeEquivalentTo(origin);
+        historical.FormulaRevisionId.Should().Be(derived.DesiredFormulaRevisionId);
+        historical.Expression.Should().Be(expression);
+        historical.EvaluatorVersion.Should().Be(1);
+        var edge = historical.Inputs.Should().ContainSingle().Which;
+        edge.Should().Be(Version(source));
+        (await OriginAsync(edge.SeriesId, edge.VersionId)).Operation.Should().Be("Initial");
+        var current = await OriginAsync(derived.SeriesId, latest);
+        current.FormulaRevisionId.Should().Be(changed!.DesiredFormulaRevisionId);
+        current.Inputs.Single().VersionId.Should().Be(corrected);
+    }
+
     [Fact]
     public async Task ConditionalEditsRejectCyclesAndSkipEquivalentRevisions()
     {
@@ -283,13 +341,7 @@ public sealed class FormulaApiTest : IAsyncLifetime
         await gate.ExecuteNonQueryAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         Task<bool> running = new CalculationRunner(Database).RunOnceAsync(timeout.Token);
-        await using var blocked = Database.CreateCommand("""
-            SELECT EXISTS (SELECT FROM pg_locks WHERE relation = 'time_series_point'::regclass
-                AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
-                AND mode = 'RowExclusiveLock' AND NOT granted)
-            """);
-        while (!(bool)(await blocked.ExecuteScalarAsync(timeout.Token))!)
-            await Task.Delay(20, timeout.Token);
+        await WaitForPointLocksAsync("RowExclusiveLock", 1, timeout.Token);
 
         var latest = await EditAsync(first.SeriesId, $"{a.FormulaName} + 1", tag);
         await transaction.CommitAsync();
@@ -375,15 +427,17 @@ public sealed class FormulaApiTest : IAsyncLifetime
     private async Task<VersionOrigin> OriginAsync(Guid series, Guid version) =>
         (await Client.GetFromJsonAsync<VersionOrigin>($"/api/v1/series/{series}/versions/{version}"))!;
 
-    private async Task<string> FollowAsync(Guid series)
+    private Task<string> FollowAsync(Guid series) =>
+        SaveSheetAsync(new SheetColumn(Guid.NewGuid(), series, "FollowCurrent"));
+
+    private async Task<string> SaveSheetAsync(params SheetColumn[] columns)
     {
         var sheet = (await Client.GetFromJsonAsync<SheetSummary[]>("/api/v1/sheets"))!.Single();
         string url = $"/api/v1/sheets/{sheet.Id}";
         using var current = await Client.GetAsync(url);
-        var column = new SheetColumn(Guid.NewGuid(), series, "FollowCurrent");
         using var request = new HttpRequestMessage(HttpMethod.Put, url)
         {
-            Content = JsonContent.Create(new SheetDefinition(sheet.Id, sheet.Title, [column]))
+            Content = JsonContent.Create(new SheetDefinition(sheet.Id, sheet.Title, columns))
         };
         request.Headers.IfMatch.Add(current.Headers.ETag!);
         using var saved = await Client.SendAsync(request);

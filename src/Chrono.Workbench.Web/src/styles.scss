@@ -219,6 +219,26 @@ wb-formula-dialog, wb-origin-dialog {
   pre { background: #f4f6fb; padding: 12px; white-space: pre-wrap; }
 }
 wb-origin-dialog p { margin: 8px 0; }
+.origin-link {
+  display: block;
+  text-align: left;
+  padding: 8px 0;
+  color: var(--accent);
+  &:hover { text-decoration: underline; }
+}
+wb-import-dialog, wb-version-dialog { overflow-wrap: anywhere; }
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 10px 6px;
+  font-size: 13px;
+  &.selected { background: #eff2fe; color: #333e97; }
+  small { display: block; color: var(--soft); font-size: 12px; }
+  button { flex-shrink: 0; }
+}
 .formula-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 292px;

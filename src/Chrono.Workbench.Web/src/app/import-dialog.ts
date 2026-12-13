@@ -2,25 +2,36 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import Papa from 'papaparse';
 import { firstValueFrom, timer } from 'rxjs';
-import { API, Attempt, diagnostic, periods } from './api';
+import { API, Attempt, Series, Version, diagnostic, periods } from './api';
 import { Icon } from './icon';
+import { VersionList } from './version-list';
+
+export interface ImportResult {
+  displayName: string;
+  noChange: boolean;
+}
 
 @Component({
   selector: 'wb-import-dialog',
-  imports: [FormsModule, MatButtonModule, MatDialogModule, MatProgressBar, Icon],
+  imports: [FormsModule, MatButtonModule, MatDialogModule, MatProgressBar, Icon, VersionList],
   templateUrl: './import-dialog.html'
 })
 export class ImportDialog {
   private readonly http = inject(HttpClient);
-  private readonly dialog = inject(MatDialogRef<ImportDialog>);
+  private readonly dialog = inject(MatDialogRef<ImportDialog, ImportResult>);
   private key = crypto.randomUUID();
   private monitor?: string;
 
   readonly periods = periods;
+  readonly seriesId = inject<string | null>(MAT_DIALOG_DATA);
+  readonly base = signal<Series | null>(null);
+  operation = 'Append';
+  restore?: Version;
+  stale = false;
   readonly error = signal('');
   readonly status = signal('');
   readonly file = signal<File | null>(null);
@@ -33,6 +44,36 @@ export class ImportDialog {
   valueColumn = '';
 
   alignment = 'Unrestricted';
+
+  constructor() {
+    if (this.seriesId) this.loadBase();
+  }
+
+  // Bind once, even if polling or another tab advances current during the edit.
+  async loadBase() {
+    this.error.set('');
+    this.status.set('Loading current source…');
+    try {
+      const base = await firstValueFrom(this.http.get<Series>(API + '/series/' + this.seriesId));
+      this.base.set(base);
+      this.stale = false;
+    } catch (error) {
+      this.error.set(diagnostic(error));
+    } finally {
+      this.status.set('');
+    }
+  }
+
+  get canPublish() {
+    if (this.status() || this.stale) return false;
+    if (this.seriesId) {
+      if (!this.base()?.currentVersionId) return false;
+      if (this.operation === 'Restore') return !!this.restore;
+    } else if (this.alignment !== this.requiredAlignment || !this.displayName.trim() || !this.unit.trim()) {
+      return false;
+    }
+    return this.headers().length > 0 && this.timestampColumn !== this.valueColumn;
+  }
 
   selectPeriod(period: string) {
     this.period = period;
@@ -79,24 +120,37 @@ export class ImportDialog {
     });
   }
 
+  private payload() {
+    const data = new FormData();
+    if (this.seriesId) {
+      data.append('operation', this.operation);
+      data.append('baseVersionId', this.base()!.currentVersionId!);
+      if (this.operation === 'Restore') {
+        data.append('restoredFromVersionId', this.restore!.versionId);
+        return data;
+      }
+    } else {
+      data.append('displayName', this.displayName.trim());
+      data.append('unit', this.unit.trim());
+      data.append('period', this.period);
+      data.append('alignment', this.alignment);
+    }
+    data.append('timestampColumn', this.timestampColumn);
+    data.append('valueColumn', this.valueColumn);
+    data.append('file', this.file()!);
+    return data;
+  }
+
   async publish() {
-    const file = this.file();
-    if (!file || this.status() || this.alignment !== this.requiredAlignment) return;
+    if (!this.canPublish) return;
     this.dialog.disableClose = true;
-    this.status.set('Uploading and validating…');
+    this.status.set(this.operation === 'Restore' ? 'Preparing restoration…' : 'Uploading and validating…');
     this.error.set('');
     try {
       if (!this.monitor) {
-        const data = new FormData();
-        data.append('displayName', this.displayName.trim());
-        data.append('unit', this.unit.trim());
-        data.append('period', this.period);
-        data.append('alignment', this.alignment);
-        data.append('timestampColumn', this.timestampColumn);
-        data.append('valueColumn', this.valueColumn);
-        data.append('file', file);
+        const path = this.seriesId ? this.seriesId + '/source-versions' : 'imports';
         const accepted = await firstValueFrom(this.http.post<{ attemptId: string }>(
-          API + '/series/imports', data, { headers: { 'Idempotency-Key': this.key } }
+          API + '/series/' + path, this.payload(), { headers: { 'Idempotency-Key': this.key } }
         ));
         this.monitor = API + '/attempts/' + accepted.attemptId;
       }
@@ -104,8 +158,15 @@ export class ImportDialog {
       this.status.set('Publishing the series…');
       while (true) {
         const attempt = await firstValueFrom(this.http.get<Attempt>(this.monitor));
-        if (attempt.status === 'Succeeded') {
-          this.dialog.close(this.displayName.trim());
+        if (attempt.status === 'Succeeded' || attempt.status === 'NoChange') {
+          this.dialog.close({
+            displayName: this.base()?.displayName ?? this.displayName.trim(),
+            noChange: attempt.status === 'NoChange'
+          });
+          return;
+        }
+        if (attempt.status === 'Superseded') {
+          this.failed(attempt.detail ?? 'This edit was superseded.', true);
           return;
         }
         if (attempt.status === 'Failed') {
@@ -117,7 +178,7 @@ export class ImportDialog {
     } catch (error) {
       // If the request might have committed, retry the same key or resume the known attempt.
       if (!this.monitor && error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500) {
-        this.failed(diagnostic(error));
+        this.failed(diagnostic(error), !!this.seriesId && error.status === 409);
       } else {
         this.retry = true;
         this.error.set(diagnostic(error));
@@ -128,10 +189,11 @@ export class ImportDialog {
     }
   }
 
-  private failed(message: string) {
+  private failed(message: string, stale = false) {
     this.monitor = undefined;
     this.key = crypto.randomUUID();
     this.retry = false;
-    this.error.set(message);
+    this.stale = stale;
+    this.error.set(stale ? 'The source changed elsewhere. ' + message : message);
   }
 }

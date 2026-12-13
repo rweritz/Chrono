@@ -37,10 +37,15 @@
         @if (conflict(); as latest) {
           <div role="alert">
             The desired formula changed elsewhere. Your draft is still above.
-            <p>Latest formula</p>
+            <p>Latest formula · {{ latest.body!.desiredFormulaRevisionId }}</p>
             <pre>{{ latest.body!.expression }}</pre>
             <button matButton (click)="useDefinition(latest, true)">Keep draft for next save</button>
             <button matButton (click)="useDefinition(latest, false)">Load latest formula</button>
+          </div>
+        } @else if (reloadRequired()) {
+          <div class="notice">
+            The desired formula changed elsewhere. Compare it with your draft before saving.
+            <button matButton (click)="loadDefinition()">Retry comparison</button>
           </div>
         }
         @for (issue of diagnostics(); track $index) {
@@ -95,7 +100,7 @@
 </mat-dialog-content>
 <mat-dialog-actions>
   <button matButton mat-dialog-close [disabled]="busy()">Cancel</button>
-  <button matButton="filled" [disabled]="busy() || !!conflict() || !expression.trim() ||
+  <button matButton="filled" [disabled]="busy() || reloadRequired() || !!conflict() || !expression.trim() ||
       (data ? !revision() : !displayName.trim() || !formulaName)" (click)="save()">
     {{ retry() ? 'Retry save' : 'Save formula' }}
   </button>

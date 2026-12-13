@@ -10,6 +10,22 @@ namespace Chrono.Workbench.Api;
 // Binary UUIDs keep 100 columns below Kestrel's default 8 KiB request-line limit.
 internal sealed class PageCursor(IDataProtector protector)
 {
+    private const int MaxPageSize = 500;
+
+    public static bool TryPageSize(string? limit, int defaultSize, out int size)
+    {
+        size = defaultSize;
+        if (limit is not null && (!int.TryParse(limit, out size) || size <= 0))
+        {
+            return false;
+        }
+
+        size = Math.Min(size, MaxPageSize);
+        return true;
+    }
+
+    public string Encode(VersionPosition position) => Encode(writer => writer.Write(position.RevisionNumber));
+
     public string Encode(SeriesPosition position) => Encode(writer =>
     {
         writer.Write(position.DisplayName);
@@ -28,6 +44,7 @@ internal sealed class PageCursor(IDataProtector protector)
             {
                 writer.Write(column.VersionId.Value.ToByteArray());
             }
+            writer.Write(column.Pinned);
         }
     });
 
@@ -40,6 +57,9 @@ internal sealed class PageCursor(IDataProtector protector)
         return WebEncoders.Base64UrlEncode(protector.Protect(buffer.ToArray()));
     }
 
+    public IResult? Decode(string? cursor, out VersionPosition? position) =>
+        Decode(cursor, reader => new VersionPosition(reader.ReadInt32()), out position);
+
     public IResult? Decode(string? cursor, out SeriesPosition? position) =>
         Decode(cursor, reader => new SeriesPosition(reader.ReadString(), new Guid(reader.ReadBytes(16))), out position);
 
@@ -50,7 +70,7 @@ internal sealed class PageCursor(IDataProtector protector)
         while (reader.BaseStream.Position < reader.BaseStream.Length)
         {
             columns.Add(new ColumnVersion(new Guid(reader.ReadBytes(16)), new Guid(reader.ReadBytes(16)),
-                reader.ReadBoolean() ? new Guid(reader.ReadBytes(16)) : null));
+                reader.ReadBoolean() ? new Guid(reader.ReadBytes(16)) : null, reader.ReadBoolean()));
         }
 
         return new WindowPosition(after, columns.ToArray());

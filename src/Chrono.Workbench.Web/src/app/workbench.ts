@@ -8,7 +8,9 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { FormulaDialog, FormulaResult } from './formula-dialog';
 import { OriginDialog } from './origin-dialog';
 import { Icon } from './icon';
-import { ImportDialog } from './import-dialog';
+import { ImportDialog, ImportResult } from './import-dialog';
+import { WindowColumn } from './api';
+import { VersionDialog } from './version-list';
 import { Library } from './library';
 import { SheetStore } from './sheet-store';
 
@@ -47,12 +49,23 @@ export class Workbench {
     });
   }
 
-  importCsv() {
-    this.dialog.open(ImportDialog, { width: '540px', maxWidth: '96vw' })
-      .afterClosed().subscribe((name?: string) => {
-        if (!name) return;
-        this.library().search(name);
-        this.toast.open(name + ' added to your library', 'Dismiss', { duration: 4000 });
+  importCsv(seriesId?: string) {
+    this.dialog.open(ImportDialog, { data: seriesId ?? null, width: '580px', maxWidth: '96vw' })
+      .afterClosed().subscribe((result?: ImportResult) => {
+        if (!result) return;
+        if (!seriesId) this.library().search(result.displayName);
+        this.sheet.pollNow();
+        const message = seriesId
+          ? (result.noChange ? 'No change to the source' : 'Published a new version of ' + result.displayName)
+          : result.displayName + ' added to your library';
+        this.toast.open(message, 'Dismiss', { duration: 4000 });
+      });
+  }
+
+  chooseVersion(column: WindowColumn) {
+    this.dialog.open(VersionDialog, { data: column, width: '600px', maxWidth: '96vw' })
+      .afterClosed().subscribe((version?: string | null) => {
+        if (version !== undefined) this.sheet.select(column.id, version);
       });
   }
 

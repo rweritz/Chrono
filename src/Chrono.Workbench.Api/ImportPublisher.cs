@@ -26,7 +26,7 @@ internal sealed class ImportPublisher(NpgsqlDataSource database, ILogger<ImportP
                     try
                     {
                         await _publication.PublishAsync(attemptId, stoppingToken);
-                        logger.LogInformation("Published source import {AttemptId}", attemptId);
+                        logger.LogInformation("Processed source attempt {AttemptId}", attemptId);
                     }
                     catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                     {
