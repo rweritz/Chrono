@@ -51,7 +51,7 @@ interface VersionPage {
 export class VersionList implements OnInit {
   readonly seriesId = input.required<string>();
   readonly selected = input<string | null>();
-  readonly action = input.required<'Pin' | 'Restore'>();
+  readonly action = input.required<'Pin' | 'Restore' | 'View'>();
   readonly choose = output<Version>();
   readonly page = signal<VersionPage | null>(null);
   readonly index = signal(0);

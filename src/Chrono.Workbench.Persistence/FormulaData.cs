@@ -6,11 +6,27 @@ namespace Chrono.Workbench.Persistence;
 
 public static class FormulaData
 {
+    internal static async IAsyncEnumerable<FormulaPoint> EvaluateAsync(NpgsqlDataSource database,
+        IReadOnlyDictionary<Guid, Guid> versions, string canonicalJson, string policy,
+        [EnumeratorCancellation] CancellationToken token, DateTime? from = null, DateTime? to = null,
+        int? inputLimit = null)
+    {
+        var evaluator = FormulaEngine.Start(canonicalJson, policy);
+        await foreach (var inputs in ReadBatchesAsync(database, versions, from, to, token, inputLimit))
+        {
+            foreach (var point in evaluator.Run(inputs, token))
+                yield return point;
+        }
+        token.ThrowIfCancellationRequested();
+        if (evaluator.Finish() is { } last)
+            yield return last;
+    }
+
     // Page immutable inputs together. A timestamp must be wholly in one batch
     // even if many series overlap there or one of them is much denser.
     public static async IAsyncEnumerable<Dictionary<Guid, IEnumerable<FormulaPoint>>> ReadBatchesAsync(
         NpgsqlDataSource database, IReadOnlyDictionary<Guid, Guid> versions, DateTime? from, DateTime? to,
-        [EnumeratorCancellation] CancellationToken token)
+        [EnumeratorCancellation] CancellationToken token, int? inputLimit = null)
     {
         if (versions.Count == 0)
             yield break;
@@ -48,6 +64,10 @@ public static class FormulaData
                 {
                     var at = reader.GetDateTime(0);
                     var ids = reader.GetFieldValue<Guid[]>(1);
+                    // A disjoint Intersection may never reach the preview output limit.
+                    // Enforce its separate input budget before buffering the row.
+                    if (inputLimit.HasValue && (inputLimit -= ids.Length) < 0)
+                        throw new FormulaException(new("Too many input points for a preview. Select a smaller window.", 0, 0));
                     var values = reader.GetFieldValue<double[]>(2);
                     for (int i = 0; i < ids.Length; i++)
                         inputs[ids[i]].Add(new FormulaPoint(at, values[i]));

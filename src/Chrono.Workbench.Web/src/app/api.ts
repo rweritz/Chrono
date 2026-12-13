@@ -1,8 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { forkJoin, map, of } from 'rxjs';
 
 export const API = '/api/v1';
 
 interface SeriesMetadata {
+  archived: boolean;
   kind: 'Source' | 'Derived';
   freshness: 'Current' | 'Recalculating' | 'Failed' | 'Stale' | null;
   currentVersionId: string | null;
@@ -21,7 +23,17 @@ export interface SeriesStatus {
   freshness: SeriesMetadata['freshness'];
   currentVersionId: string | null;
   desiredFormulaRevisionId: string | null;
-  detail?: string;
+  displayName?: string;
+  detail?: string | null;
+  attemptId?: string | null;
+  attemptStatus?: string | null;
+  blockingSeriesIds?: string[];
+  nextRetryAt?: string | null;
+  retryCount?: number;
+  canRetry?: boolean;
+  errorAt?: string | null;
+  errorStart?: number | null;
+  errorLength?: number | null;
 }
 
 export interface FormulaDiagnostic {
@@ -45,7 +57,10 @@ export interface FormulaPreview {
   period: string;
 }
 
+export type MissingValuePolicy = 'Intersection' | 'UnionWithZero' | 'Throw';
+
 export interface Definition {
+  missingValuePolicy: MissingValuePolicy;
   desiredFormulaRevisionId: string;
   expression: string;
   unit: string;
@@ -124,6 +139,16 @@ export const periods = new Map([
   ['HalfYear', '6 months'],
   ['Year', 'Yearly']
 ]);
+
+export function readStatuses(http: HttpClient, ids: string[]) {
+  if (!ids.length) return of<SeriesStatus[]>([]);
+  const batches = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const params = { ids: ids.slice(i, i + 100).join(',') };
+    batches.push(http.get<SeriesStatus[]>(API + '/series/statuses', { params }));
+  }
+  return forkJoin(batches).pipe(map(result => result.flat()));
+}
 
 export function diagnostic(error: unknown): string {
   if (error instanceof HttpErrorResponse && error.error?.detail) return error.error.detail;

@@ -1,3 +1,5 @@
+using Chrono.TimeSeries;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -18,7 +20,7 @@ public enum FormulaSaveOutcome { Accepted, NoChange, Missing, Stale, NameConflic
 public sealed record FormulaSave(FormulaSaveOutcome Outcome, Guid SeriesId = default,
     Guid DesiredFormulaRevisionId = default, Guid? CurrentVersionId = null, string? Freshness = null);
 
-public sealed class FormulaDefinitions(NpgsqlDataSource database)
+public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<FormulaDefinitions>? logger = null)
 {
     private const int MaxPreviewPoints = 500;
     private const int MaxPreviewInputPoints = 500_000;
@@ -90,7 +92,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database)
         new(new FormulaDiagnostic(message, 0, draft.Expression.Length));
 
     public async Task<FormulaPreview?> PreviewAsync(FormulaDraft draft, Guid? seriesId,
-        DateTime from, DateTime to, CancellationToken token)
+        DateTime? from, DateTime? to, CancellationToken token)
     {
         Dictionary<Guid, Series> catalog;
         await using (var connection = await database.OpenConnectionAsync(token))
@@ -104,6 +106,9 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database)
         try
         {
             bound = Bind(draft, catalog, target);
+            if (from is null || to is null)
+                return new FormulaPreview([], [], [], bound.Unit, bound.Period, bound.Alignment);
+
             inputs = bound.Dependencies.Select(inputId =>
             {
                 Series series = catalog[inputId];
@@ -114,17 +119,17 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database)
 
             var points = new List<FormulaPoint>();
             var versions = inputs.ToDictionary(i => i.SeriesId, i => i.VersionId);
-            int remaining = MaxPreviewInputPoints;
-            await foreach (var batch in FormulaData.ReadBatchesAsync(database, versions, from, to, token))
+            var period = Enum.Parse<Period>(bound.Period);
+            if (Rollup.Boundary(from, period) is { } start)
             {
-                // A disjoint Intersection may never reach the output limit.
-                remaining -= batch.Values.Sum(input => input.Count());
-                if (remaining < 0)
-                    throw Invalid(draft, "Too many input points for a preview. Select a smaller window.");
-                var values = FormulaEngine.Evaluate(bound.CanonicalJson, batch, draft.MissingValuePolicy, token);
-                points.AddRange(values.Take(MaxPreviewPoints - points.Count));
-                if (points.Count == MaxPreviewPoints)
-                    break;
+                var stop = Rollup.Boundary(to, period);
+                await foreach (var point in FormulaData.EvaluateAsync(database, versions, bound.CanonicalJson,
+                    draft.MissingValuePolicy, token, start, stop, MaxPreviewInputPoints))
+                {
+                    points.Add(point);
+                    if (points.Count == MaxPreviewPoints)
+                        break;
+                }
             }
             return new FormulaPreview([], points, inputs, bound.Unit, bound.Period, bound.Alignment);
         }
@@ -145,6 +150,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database)
     {
         await using var connection = await database.OpenConnectionAsync(token);
         await using var transaction = await connection.BeginTransactionAsync(token);
+        using var trigger = CalculationTelemetry.Traces.StartActivity("calculation.definition");
         // Serialize graph changes before taking the snapshot. Otherwise two
         // independently valid edits could together introduce a cycle.
         await WorkbenchDatabase.LockWorkspaceAsync(connection, transaction, token);
@@ -167,6 +173,8 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database)
         }
         else if (bound.Hash.AsSpan().SequenceEqual(target!.Hash))
         {
+            trigger?.SetTag("chrono.outcome", "NoChange").SetTag("chrono.series.id", seriesId.ToString());
+            logger?.LogInformation("NoChange series {SeriesId} revision {RevisionId}", seriesId, expectedRevision);
             return await ResultAsync(connection, seriesId, FormulaSaveOutcome.NoChange, token);
         }
 
@@ -191,7 +199,11 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database)
         save.Parameters.AddWithValue("dependencies", bound.Dependencies);
         await save.ExecuteNonQueryAsync(token);
         FormulaSave result = await ResultAsync(connection, seriesId, FormulaSaveOutcome.Accepted, token);
+        trigger?.SetTag("chrono.series.id", seriesId.ToString())
+            .SetTag("chrono.revision.id", result.DesiredFormulaRevisionId.ToString());
+        await CalculationTelemetry.SignalAsync(connection, seriesId, true, token);
         await transaction.CommitAsync(token);
+        logger?.LogInformation("Queued series {SeriesId} revision {RevisionId}", seriesId, result.DesiredFormulaRevisionId);
         return result;
     }
 
@@ -201,7 +213,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database)
         Guid seriesId, DerivedIdentity creation, BoundFormula bound, CancellationToken token)
     {
         await using var replay = new NpgsqlCommand("""
-            SELECT f.series_id, s.display_name = $2 AND s.formula_name = $3 AND f.canonical_hash = $4
+            SELECT f.series_id, s.creation_display_name = $2 AND s.formula_name = $3 AND f.canonical_hash = $4
             FROM formula_revision f JOIN time_series s ON s.id = f.series_id
             WHERE f.creation_key = $1
             """, connection);
@@ -223,8 +235,8 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database)
             return await ResultAsync(connection, original, FormulaSaveOutcome.Accepted, token);
 
         await using var create = new NpgsqlCommand("""
-            INSERT INTO time_series (id, display_name, formula_name, kind, unit, period, alignment)
-            SELECT $1, $2, $3, 'Derived', $4, $5, $6
+            INSERT INTO time_series (id, display_name, creation_display_name, formula_name, kind, unit, period, alignment)
+            SELECT $1, $2, $2, $3, 'Derived', $4, $5, $6
             WHERE NOT EXISTS (SELECT FROM source_import WHERE display_name = $2)
             ON CONFLICT DO NOTHING
             """, connection);

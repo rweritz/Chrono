@@ -1,4 +1,5 @@
 using System.Globalization;
+using Chrono.TimeSeries;
 using Parlot;
 using Parlot.Fluent;
 
@@ -14,9 +15,10 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
     private readonly List<int> _offsets = [];
     private readonly Stack<Operator> _operators = new();
     private readonly Stack<Term> _terms = new();
+    private int _tokens;
 
     private readonly record struct Term(int Index, int Depth, FormulaInput? Shape);
-    private readonly record struct Operator(char Symbol, int Offset, bool Unary = false)
+    private readonly record struct Operator(char Symbol, int Offset, bool Unary = false, string? Function = null)
     {
         public int Precedence => Unary ? 3 : Symbol switch { '(' => 0, '+' or '-' => 1, _ => 2 };
     }
@@ -24,7 +26,6 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
     public (FormulaTree Tree, FormulaInput Output, Guid[] Dependencies) Parse()
     {
         var scanner = new Scanner(text);
-        int tokens = 0;
         bool needOperand = true;
         while (true)
         {
@@ -32,8 +33,7 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
             int start = scanner.Cursor.Offset;
             if (start == text.Length)
                 break;
-            if (++tokens > 2048)
-                throw Error("Limit the expression to 2,048 tokens.", start);
+            Token(start);
 
             char c = scanner.Cursor.Current;
             if (needOperand)
@@ -44,15 +44,20 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
                     continue;
                 }
 
-                ReadOperand(scanner, start);
-                needOperand = false;
+                needOperand = !ReadOperand(scanner, start);
             }
-            else if (scanner.ReadChar(')'))
+            else if (scanner.ReadChar(')') || scanner.ReadChar(','))
             {
                 while (_operators.TryPeek(out var pending) && pending.Symbol != '(')
                     Reduce(_operators.Pop());
-                if (!_operators.TryPop(out _))
-                    throw Error("Unexpected closing parenthesis.", start);
+                if (!_operators.TryPop(out var open) || (open.Function == null && c == ','))
+                    throw Error("Unexpected closing parenthesis or comma.", start);
+                if (open.Function != null)
+                {
+                    if (c != ',')
+                        throw Error("Expected a comma and target period.", start);
+                    ReadPeriod(scanner, open.Function, open.Offset);
+                }
             }
             else if (scanner.ReadChar('+') || scanner.ReadChar('-') || scanner.ReadChar('*') || scanner.ReadChar('/'))
             {
@@ -84,20 +89,32 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
         return (tree, output, [.. _dependencies.Order()]);
     }
 
-    private void ReadOperand(Scanner scanner, int start)
+    private void Token(int start)
+    {
+        if (++_tokens > 2048)
+            throw Error("Limit the expression to 2,048 tokens.", start);
+    }
+
+    private bool ReadOperand(Scanner scanner, int start)
     {
         if (char.IsAsciiLetterLower(scanner.Cursor.Current))
         {
             scanner.ReadWhile(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_', out var name);
             scanner.SkipWhiteSpaceOrNewLine();
-            if (scanner.Cursor.Current == '(')
-                throw Error("Unknown function.", start, name.Length);
+            if (scanner.ReadChar('('))
+            {
+                if (!Rollup.IsFunction(name.ToString()))
+                    throw Error("Unknown function.", start, name.Length);
+                Token(scanner.Cursor.Offset - 1);
+                _operators.Push(new Operator('(', start, Function: name.ToString()));
+                return false;
+            }
             if (!_names.TryGetValue(name.ToString(), out var series))
                 throw Error("Unknown formula name.", start, name.Length);
             if (_dependencies.Add(series.SeriesId) && _dependencies.Count > 100)
                 throw Error("Limit the formula to 100 distinct series.", start, name.Length);
             Push(new Reference(series.SeriesId), start, series, 1);
-            return;
+            return true;
         }
 
         const NumberOptions number = NumberOptions.AllowDecimalSeparator | NumberOptions.AllowExponent;
@@ -107,6 +124,30 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
             || !double.IsFinite(value))
             throw Error("Use a finite number.", start, literal.Length);
         Push(new Literal(value), start, null, 1);
+        return true;
+    }
+
+    private void ReadPeriod(Scanner scanner, string function, int offset)
+    {
+        scanner.SkipWhiteSpaceOrNewLine();
+        int start = scanner.Cursor.Offset;
+        Token(start);
+        scanner.ReadWhile(char.IsAsciiLetterOrDigit, out var literal);
+        var target = Rollup.TargetPeriod(literal.ToString());
+        if (target == Period.NonStandard)
+            throw Error("Expected a supported target period, such as 1h or 1mo.", start, literal.Length);
+        scanner.SkipWhiteSpaceOrNewLine();
+        Token(scanner.Cursor.Offset);
+        if (!scanner.ReadChar(')'))
+            throw Error("Expected a closing parenthesis after the period.", scanner.Cursor.Offset, 0);
+
+        var input = _terms.Pop();
+        if (input.Shape is not { } shape)
+            throw Error("A roll-up requires a time series.", offset, function.Length);
+        if (!Rollup.Supports(shape.Period, shape.Alignment, target))
+            throw Error("Choose a strictly coarser period on the same UTC grid.", start, literal.Length);
+        var result = shape with { Period = target.ToString(), Unit = function == "count" ? "count" : shape.Unit };
+        Push(new Rollup(function, input.Index, target), offset, result, input.Depth + 1);
     }
 
     private void Reduce(Operator op)

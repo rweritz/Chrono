@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { Subscription, firstValueFrom } from 'rxjs';
-import { API, Definition, FormulaDiagnostic, FormulaPreview, FormulaSave, diagnostic, periods } from './api';
+import { API, Definition, FormulaDiagnostic, FormulaPreview, FormulaSave, MissingValuePolicy, diagnostic, periods } from './api';
 import { Library } from './library';
 import { SheetStore } from './sheet-store';
 
@@ -42,6 +42,7 @@ export class FormulaDialog {
   displayName = this.data?.displayName ?? '';
   formulaName = '';
   expression = '';
+  policy: MissingValuePolicy = 'Intersection';
   unit = '';
   from: string;
   to: string;
@@ -78,7 +79,10 @@ export class FormulaDialog {
     this.etag = response.headers.get('ETag')!;
     this.revision.set(response.body!.desiredFormulaRevisionId);
     this.unit = response.body!.unit;
-    if (!keepDraft) this.expression = response.body!.expression;
+    if (!keepDraft) {
+      this.expression = response.body!.expression;
+      this.policy = response.body!.missingValuePolicy;
+    }
   }
 
   insert(name: string) {
@@ -105,7 +109,7 @@ export class FormulaDialog {
   }
 
   private draft() {
-    return { expression: this.expression, unit: this.unit.trim() || undefined, missingValuePolicy: 'Intersection' };
+    return { expression: this.expression, unit: this.unit.trim() || undefined, missingValuePolicy: this.policy };
   }
 
   check() {

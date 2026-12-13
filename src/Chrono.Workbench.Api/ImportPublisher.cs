@@ -4,10 +4,9 @@ using Npgsql;
 namespace Chrono.Workbench.Api;
 
 // Workbench V1 has one API. The database is the queue, including after a restart.
-internal sealed class ImportPublisher(NpgsqlDataSource database, ILogger<ImportPublisher> logger) : BackgroundService
+internal sealed class ImportPublisher(NpgsqlDataSource database, SourcePublication publication, ILogger<ImportPublisher> logger) : BackgroundService
 {
     private readonly SourceImports _imports = new(database);
-    private readonly SourcePublication _publication = new(database);
 
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -21,12 +20,11 @@ internal sealed class ImportPublisher(NpgsqlDataSource database, ILogger<ImportP
         {
             try
             {
-                while (await _publication.NextAsync(stoppingToken) is Guid attemptId)
+                while (await publication.NextAsync(stoppingToken) is Guid attemptId)
                 {
                     try
                     {
-                        await _publication.PublishAsync(attemptId, stoppingToken);
-                        logger.LogInformation("Processed source attempt {AttemptId}", attemptId);
+                        await publication.PublishAsync(attemptId, stoppingToken);
                     }
                     catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                     {
