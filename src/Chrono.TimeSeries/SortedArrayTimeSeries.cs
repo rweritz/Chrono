@@ -19,6 +19,27 @@ public class SortedArrayTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<TimeSe
         _values = new T[Math.Max(0, capacity)];
     }
 
+    // Takes ownership of fresh, sorted result buffers. Callers must not reuse them.
+    internal SortedArrayTimeSeries(Period period, long[] keys, T[] values, int count)
+    {
+        if (keys.Length != values.Length)
+            throw new ArgumentException("keys and values length mismatch");
+        if ((uint)count > (uint)keys.Length)
+            throw new ArgumentOutOfRangeException(nameof(count));
+
+        // Keep at most the spare capacity of a normal doubling growth step.
+        if (count < keys.Length - count)
+        {
+            Array.Resize(ref keys, count);
+            Array.Resize(ref values, count);
+        }
+
+        Period = period;
+        _keys = keys;
+        _values = values;
+        _count = count;
+    }
+
     public Period Period { get; }
 
     public int ExplicitPointCount => _count;
@@ -70,6 +91,12 @@ public class SortedArrayTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<TimeSe
     {
         ValidateTimestamp(timestamp);
         var ticks = timestamp.UtcTicks;
+        if (_count == 0 || ticks > _keys[_count - 1])
+        {
+            InsertAt(_count, ticks, value);
+            return;
+        }
+
         var index = Array.BinarySearch(_keys, 0, _count, ticks);
         if (index >= 0)
         {
@@ -115,21 +142,6 @@ public class SortedArrayTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<TimeSe
     public IEnumerator<TimeSeriesPoint<T>> GetEnumerator() => GetPoints().GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-
-    internal static SortedArrayTimeSeries<T> CreateFromSortedRaw(ReadOnlySpan<long> keys, ReadOnlySpan<T> values, Period period)
-    {
-        if (keys.Length != values.Length)
-            throw new ArgumentException("keys and values length mismatch");
-
-        var ts = new SortedArrayTimeSeries<T>(period, keys.Length)
-        {
-            _count = keys.Length
-        };
-
-        keys.CopyTo(ts._keys);
-        values.CopyTo(ts._values);
-        return ts;
-    }
 
     private void ValidateTimestamp(DateTimeOffset timestamp)
     {

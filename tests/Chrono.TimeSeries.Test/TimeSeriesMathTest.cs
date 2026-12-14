@@ -7,6 +7,100 @@ namespace Chrono.TimeSeries.Test;
 public class TimeSeriesMathTest
 {
     [Fact]
+    public void SortedArrayAlignedMultiply_ShouldHandleVectorTailsAndDecimalFallback()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var doubles = new SortedArrayTimeSeries<double>(Period.Hour);
+        var decimals = new SortedArrayTimeSeries<decimal>(Period.Hour);
+        for (var i = 0; i < 33; i++)
+        {
+            doubles[start.AddHours(i)] = i + 0.5;
+            decimals[start.AddHours(i)] = i + 0.5m;
+        }
+
+        TimeSeriesMath.Multiply(doubles, doubles).GetPoints().Select(point => point.Value)
+            .Should().Equal(Enumerable.Range(0, 33).Select(i => (i + 0.5) * (i + 0.5)));
+        TimeSeriesMath.Multiply(decimals, decimals).GetPoints().Select(point => point.Value)
+            .Should().Equal(Enumerable.Range(0, 33).Select(i => (i + 0.5m) * (i + 0.5m)));
+    }
+
+    [Fact]
+    public void SortedArrayAlignedAddition_ShouldIncludeTheTailAndOwnItsKeys()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var left = new SortedArrayTimeSeries<double>(Period.Hour);
+        var right = new SortedArrayTimeSeries<double>(Period.Hour);
+        for (var i = 0; i < 33; i++)
+        {
+            left[start.AddHours(i)] = i;
+            right[start.AddHours(i)] = i + 0.5;
+        }
+
+        var sum = TimeSeriesMath.Add(left, right, MissingValuePolicy.UnionWithZero);
+        left.Remove(start);
+        right.Remove(start.AddHours(1));
+
+        sum.GetPoints().Select(point => point.Value)
+            .Should().Equal(Enumerable.Range(0, 33).Select(i => 2 * i + 0.5));
+        sum[start].Should().Be(0.5);
+        sum[start.AddHours(1)].Should().Be(2.5);
+    }
+
+    [Fact]
+    public void DenseIntersection_ShouldUseOnlyOverlappingSlotsAcrossBitsetWords()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var left = new FixedSlotTimeSeries<int>(Period.Hour);
+        var right = new FixedSlotTimeSeries<int>(Period.Hour);
+        for (var i = 0; i < 67; i++)
+        {
+            left[start.AddHours(i)] = i;
+            right[start.AddHours(i + 2)] = i + 1;
+        }
+
+        var product = TimeSeriesMath.Multiply(left, right);
+        product.MinDate.Should().Be(start.AddHours(2));
+        product.MaxDate.Should().Be(start.AddHours(66));
+        product.ExplicitPointCount.Should().Be(65);
+        product.GetPoints().Select(point => point.Value)
+            .Should().Equal(Enumerable.Range(2, 65).Select(i => i * (i - 1)));
+
+        var difference = TimeSeriesMath.Subtract(right, left);
+        difference.GetPoints().Select(point => point.Value).Should().Equal(Enumerable.Repeat(-1, 65));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void SortedArrayIntersection_ShouldExposeOnlyMatchesAndRemainIndependentlyWritable(int matches)
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var left = new SortedArrayTimeSeries<int>(Period.Hour);
+        var right = new SortedArrayTimeSeries<int>(Period.Hour);
+        for (var i = 0; i < 4; i++)
+        {
+            left[start.AddHours(i)] = i;
+            right[start.AddHours(i < matches ? i : i + 4)] = 10;
+        }
+
+        var sum = TimeSeriesMath.Add(left, right, MissingValuePolicy.Intersection);
+        sum.ExplicitPointCount.Should().Be(matches);
+        sum.GetPoints().Select(point => point.Value).Should().Equal(Enumerable.Range(10, matches));
+
+        sum[start.AddHours(matches)] = 42;
+        var scaled = TimeSeriesMath.Multiply(sum, 2);
+        scaled[start.AddHours(-1)] = -1;
+        scaled[start.AddHours(matches)] = 0;
+
+        sum.MinDate.Should().Be(start);
+        sum[start.AddHours(matches)].Should().Be(42);
+        left[start].Should().Be(0);
+        right.ExplicitPointCount.Should().Be(4);
+    }
+
+    [Fact]
     public void ArithmeticSpecializationApis_ShouldExposeMajorTargetFamilies()
     {
         var methods = typeof(TimeSeriesMath)

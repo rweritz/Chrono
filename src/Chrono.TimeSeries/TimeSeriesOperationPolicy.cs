@@ -206,7 +206,7 @@ internal static class TimeSeriesOperationPolicy
             index++;
         }
 
-        return SortedArrayTimeSeries<T>.CreateFromSortedRaw(keys, values, source.Period);
+        return new SortedArrayTimeSeries<T>(source.Period, keys, values, index);
     }
 
     public static DynamicSlotTimeSeries<T> ToDynamicSlotTimeSeries<T>(IReadOnlySparseTimeSeries<T> source)

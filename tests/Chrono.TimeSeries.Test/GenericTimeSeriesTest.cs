@@ -5,6 +5,24 @@ namespace Chrono.TimeSeries.Test;
 public class GenericTimeSeriesTest
 {
     [Fact]
+    public void SortedArray_ShouldAppendAfterGrowthAndClearWithoutDuplicatingTheLastTimestamp()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var series = new SortedArrayTimeSeries<int>(Period.Hour, 0);
+        series[start] = 1;
+        series[start.AddHours(2)] = 2;
+        series[start.AddHours(2).ToOffset(TimeSpan.FromHours(1))] = 3;
+        series[start.AddHours(1)] = 2;
+
+        series.GetPoints().Select(point => point.Value).Should().Equal(1, 2, 3);
+
+        series.Clear();
+        series[start.AddHours(-1)] = 4;
+        series.ExplicitPointCount.Should().Be(1);
+        series[start.AddHours(-1)].Should().Be(4);
+    }
+
+    [Fact]
     public void SparseContract_ShouldExposeExplicitPointCountAndExplicitPointEnumeration()
     {
         var first = new DateTimeOffset(2022, 2, 6, 5, 5, 0, TimeSpan.Zero);
