@@ -10,6 +10,20 @@ permissions:
   contents: read
 
 jobs:
+  lean-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: verification
+          build: "true"
+          use-github-cache: "false"
+      - name: Check Lean outputs consumed by the .NET tests
+        working-directory: verification
+        run: lake exe vectors --check
+
   build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
