@@ -59,3 +59,11 @@ together gave the following times in µs for 100,000 dense points.
 
 Replace the filters above with
 `'*DenseFixedStepBenchmarks.OrderedLookup*Slot*100000*' '*DenseFixedStepBenchmarks.OrderedInsert*Slot*100000*'`.
+
+## Dense slot arithmetic
+
+Compared with 71bfd80, processing overlapping dense spans directly reduced
+multiplication time for 100,000 points from 757 ± 106 to 281 ± 28 µs
+(fixed) and 688 ± 66 to 342 ± 25 µs (dynamic). Allocations remained
+approximately 794 KiB per result. Use the filter
+`'*DenseFixedStepBenchmarks.BinaryMultiply*Slot*100000*'`.

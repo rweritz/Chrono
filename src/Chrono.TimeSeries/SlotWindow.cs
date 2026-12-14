@@ -194,6 +194,17 @@ internal sealed class SlotWindow<T>
 
         var result = CreateInitialized(start, checked((int)(endExclusive - start)));
 
+        if (policy == MissingValuePolicy.Intersection && IsDense && other.IsDense)
+        {
+            var leftValues = _values.AsSpan((int)(start - _startSlot), result._length);
+            var rightValues = other._values.AsSpan((int)(start - other._startSlot), result._length);
+            for (var i = 0; i < result._length; i++)
+                result._values[i] = operation(leftValues[i], rightValues[i]);
+
+            result.MarkAllPresent();
+            return result;
+        }
+
         for (var slot = start; slot < endExclusive; slot++)
         {
             var hasLeft = TryGetValue(slot, out var left);

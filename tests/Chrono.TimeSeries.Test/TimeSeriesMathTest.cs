@@ -6,6 +6,29 @@ namespace Chrono.TimeSeries.Test;
 
 public class TimeSeriesMathTest
 {
+    [Fact]
+    public void DenseIntersection_ShouldUseOnlyOverlappingSlotsAcrossBitsetWords()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var left = new FixedSlotTimeSeries<int>(Period.Hour);
+        var right = new FixedSlotTimeSeries<int>(Period.Hour);
+        for (var i = 0; i < 67; i++)
+        {
+            left[start.AddHours(i)] = i;
+            right[start.AddHours(i + 2)] = i + 1;
+        }
+
+        var product = TimeSeriesMath.Multiply(left, right);
+        product.MinDate.Should().Be(start.AddHours(2));
+        product.MaxDate.Should().Be(start.AddHours(66));
+        product.ExplicitPointCount.Should().Be(65);
+        product.GetPoints().Select(point => point.Value)
+            .Should().Equal(Enumerable.Range(2, 65).Select(i => i * (i - 1)));
+
+        var difference = TimeSeriesMath.Subtract(right, left);
+        difference.GetPoints().Select(point => point.Value).Should().Equal(Enumerable.Repeat(-1, 65));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
