@@ -78,3 +78,12 @@ It still uses the original merge loop, so treat this difference as run
 variation. All three allocated 156.34 KiB. A baseline run overlapped a
 build and was repeated using the previous Release library. Use the filters
 `'*DenseFixedStepBenchmarks.Binary*SortedArray*10000)' '*SparseIrregularBenchmarks.BinaryAddIntersection*10000*SortedArray*Wide*'`.
+
+### Vectorized addition
+
+With the same three filters, using the existing span addition routine
+reduced addition from 31.79 ± 0.62 µs at 9d6b7f0 to 9.93 ± 0.57 µs.
+Multiplication measured 13.84 ± 0.60 µs and the wide intersection
+measured 27.55 ± 1.03 µs. Allocation stayed at 156.34 KiB. These
+in-process results include JIT profiling effects from the preceding
+multiplication benchmark and can vary with benchmark order.

@@ -7,6 +7,28 @@ namespace Chrono.TimeSeries.Test;
 public class TimeSeriesMathTest
 {
     [Fact]
+    public void SortedArrayAlignedAddition_ShouldIncludeTheTailAndOwnItsKeys()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var left = new SortedArrayTimeSeries<double>(Period.Hour);
+        var right = new SortedArrayTimeSeries<double>(Period.Hour);
+        for (var i = 0; i < 33; i++)
+        {
+            left[start.AddHours(i)] = i;
+            right[start.AddHours(i)] = i + 0.5;
+        }
+
+        var sum = TimeSeriesMath.Add(left, right, MissingValuePolicy.UnionWithZero);
+        left.Remove(start);
+        right.Remove(start.AddHours(1));
+
+        sum.GetPoints().Select(point => point.Value)
+            .Should().Equal(Enumerable.Range(0, 33).Select(i => 2 * i + 0.5));
+        sum[start].Should().Be(0.5);
+        sum[start.AddHours(1)].Should().Be(2.5);
+    }
+
+    [Fact]
     public void DenseIntersection_ShouldUseOnlyOverlappingSlotsAcrossBitsetWords()
     {
         var start = DateTimeOffset.UnixEpoch;

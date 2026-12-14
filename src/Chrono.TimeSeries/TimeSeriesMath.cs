@@ -652,7 +652,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a + b);
+        return MergeSparse(left, right, policy, static (a, b) => a + b, NumericSpanOperations<T>.Add);
     }
 
     public static SortedArrayTimeSeries<T> Subtract<T>(
@@ -825,7 +825,8 @@ public static class TimeSeriesMath
         SortedArrayTimeSeries<T> left,
         SortedArrayTimeSeries<T> right,
         MissingValuePolicy policy,
-        Func<T, T, T> op)
+        Func<T, T, T> op,
+        Action<ReadOnlySpan<T>, ReadOnlySpan<T>, Span<T>>? combineAligned = null)
         where T : struct, INumber<T>
     {
         var lk = left.TickKeys;
@@ -836,8 +837,15 @@ public static class TimeSeriesMath
         if (lk.SequenceEqual(rk))
         {
             var values = new T[lv.Length];
-            for (var i = 0; i < values.Length; i++)
-                values[i] = op(lv[i], rv[i]);
+            if (combineAligned is not null)
+            {
+                combineAligned(lv, rv, values);
+            }
+            else
+            {
+                for (var i = 0; i < values.Length; i++)
+                    values[i] = op(lv[i], rv[i]);
+            }
 
             return new SortedArrayTimeSeries<T>(left.Period, lk.ToArray(), values, values.Length);
         }
