@@ -833,6 +833,15 @@ public static class TimeSeriesMath
         var rk = right.TickKeys;
         var rv = right.Values;
 
+        if (lk.SequenceEqual(rk))
+        {
+            var values = new T[lv.Length];
+            for (var i = 0; i < values.Length; i++)
+                values[i] = op(lv[i], rv[i]);
+
+            return new SortedArrayTimeSeries<T>(left.Period, lk.ToArray(), values, values.Length);
+        }
+
         var maxLen = policy == MissingValuePolicy.Intersection
             ? Math.Min(lk.Length, rk.Length)
             : lk.Length + rk.Length;

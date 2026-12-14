@@ -67,3 +67,14 @@ multiplication time for 100,000 points from 757 ± 106 to 281 ± 28 µs
 (fixed) and 688 ± 66 to 342 ± 25 µs (dynamic). Allocations remained
 approximately 794 KiB per result. Use the filter
 `'*DenseFixedStepBenchmarks.BinaryMultiply*Slot*100000*'`.
+
+## Matching sorted keys
+
+Compared with f269d47, checking key equality and combining matching arrays
+by index reduced multiplication from 26.75 ± 2.28 to 13.52 ± 0.68 µs and
+addition from 39.54 ± 1.68 to 31.79 ± 0.62 µs for 10,000 dense points.
+The wide intersection control measured 33.50 ± 1.28 and 29.05 ± 0.83 µs.
+It still uses the original merge loop, so treat this difference as run
+variation. All three allocated 156.34 KiB. A baseline run overlapped a
+build and was repeated using the previous Release library. Use the filters
+`'*DenseFixedStepBenchmarks.Binary*SortedArray*10000)' '*SparseIrregularBenchmarks.BinaryAddIntersection*10000*SortedArray*Wide*'`.
