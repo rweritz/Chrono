@@ -46,3 +46,16 @@ for 10,000 sorted points from 101.9 ± 2.0 to 41.27 ± 5.33 µs (clustered)
 and 112.7 ± 3.59 to 43.86 ± 4.55 µs (wide). Allocations stayed at 172.01
 and 156.34 KiB respectively. Use the same command with the filter
 `'*SparseIrregularBenchmarks.AggregateSum*10000*SortedArray*'`.
+
+## Slot validation and addressing
+
+Compared with 84dc280, computing the signed slot and alignment remainder
+together gave the following times in µs for 100,000 dense points.
+
+| Method | Fixed before | Fixed after | Dynamic before | Dynamic after |
+| --- | ---: | ---: | ---: | ---: |
+| OrderedLookup | 904 ± 4 | 411 ± 15 | 1261 ± 31 | 912 ± 11 |
+| OrderedInsert | 1456 ± 78 | 1186 ± 103 | 1809 ± 284 | 1262 ± 108 |
+
+Replace the filters above with
+`'*DenseFixedStepBenchmarks.OrderedLookup*Slot*100000*' '*DenseFixedStepBenchmarks.OrderedInsert*Slot*100000*'`.

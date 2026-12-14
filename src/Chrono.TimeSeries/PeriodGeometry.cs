@@ -64,22 +64,29 @@ internal static class PeriodGeometry
     public static void ValidateAligned(DateTimeOffset timestamp, Period period, string parameterName)
     {
         if (!IsAligned(timestamp, period))
-        {
-            throw new ArgumentException(
-                $"Timestamp {timestamp:O} is not aligned to the canonical UTC grid for {period}.",
-                parameterName);
-        }
+            ThrowMisaligned(timestamp, period, parameterName);
     }
+
+    private static void ThrowMisaligned(DateTimeOffset timestamp, Period period, string parameterName) =>
+        throw new ArgumentException(
+            $"Timestamp {timestamp:O} is not aligned to the canonical UTC grid for {period}.",
+            parameterName);
 
     public static long ToSlot(DateTimeOffset timestamp, Period period)
     {
         if (period == Period.NonStandard)
             throw new NotSupportedException($"Period {period} does not have canonical slots.");
 
-        ValidateAligned(timestamp, period, nameof(timestamp));
-
         if (TryGetFixedTicks(period, out var ticks))
-            return (timestamp.UtcTicks - GetAnchorUtcTicks(period)) / ticks;
+        {
+            var slot = Math.DivRem(timestamp.UtcTicks - GetAnchorUtcTicks(period), ticks, out var remainder);
+            if (remainder != 0)
+                ThrowMisaligned(timestamp, period, nameof(timestamp));
+
+            return slot;
+        }
+
+        ValidateAligned(timestamp, period, nameof(timestamp));
 
         if (!TryGetCalendarMonths(period, out var monthsPerSlot))
             throw new NotSupportedException($"Period {period} does not have canonical slots.");
