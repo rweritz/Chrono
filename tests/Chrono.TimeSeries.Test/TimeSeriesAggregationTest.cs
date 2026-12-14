@@ -5,6 +5,22 @@ namespace Chrono.TimeSeries.Test;
 public class TimeSeriesAggregationTest
 {
     [Fact]
+    public void SortedArrayWeeklySum_ShouldUseUtcMondaysBeforeUnixEpoch()
+    {
+        var monday = new DateTimeOffset(1969, 12, 29, 0, 0, 0, TimeSpan.Zero);
+        var series = new SortedArrayTimeSeries<int>(Period.Hour);
+        series[monday.AddHours(-1).ToOffset(TimeSpan.FromHours(2))] = 1;
+        series[monday] = 2;
+        series[DateTimeOffset.UnixEpoch] = 3;
+
+        var sum = TimeSeriesAggregation.Sum(series, Period.Week);
+
+        sum.ExplicitPointCount.Should().Be(2);
+        sum[monday.AddDays(-7)].Should().Be(1);
+        sum[monday].Should().Be(5);
+    }
+
+    [Fact]
     public void AggregateRegular_FiveMinutesToHour_SumAverageCount_ShouldWork()
     {
         var start = new DateTimeOffset(2022, 2, 6, 0, 0, 0, TimeSpan.Zero);

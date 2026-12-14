@@ -38,3 +38,11 @@ dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark -c Release -- \
            '*SparseIrregularBenchmarks.BinaryAdd*10000*SortedArray*Wide*' \
   --inProcess --warmupCount 5 --iterationCount 10 --iterationTime 200
 ```
+
+## Fixed-period aggregation
+
+Compared with 8739b46, flooring UTC ticks directly reduced hourly sum time
+for 10,000 sorted points from 101.9 ± 2.0 to 41.27 ± 5.33 µs (clustered)
+and 112.7 ± 3.59 to 43.86 ± 4.55 µs (wide). Allocations stayed at 172.01
+and 156.34 KiB respectively. Use the same command with the filter
+`'*SparseIrregularBenchmarks.AggregateSum*10000*SortedArray*'`.

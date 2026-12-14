@@ -104,21 +104,17 @@ internal static class PeriodGeometry
         return CalendarFromSlot(slot, monthsPerSlot);
     }
 
+    // UTC tick zero is Monday at midnight, aligned to every supported fixed grid.
+    public static long FloorFixedTicks(long utcTicks, long ticksPerBucket) =>
+        utcTicks - utcTicks % ticksPerBucket;
+
     public static DateTimeOffset FloorToBucket(DateTimeOffset timestamp, Period period)
     {
         if (period == Period.NonStandard)
             throw new NotSupportedException($"Period {period} does not have canonical buckets.");
 
         if (TryGetFixedTicks(period, out var ticks))
-        {
-            var anchor = GetAnchorUtcTicks(period);
-            var delta = timestamp.UtcTicks - anchor;
-            var slot = Math.DivRem(delta, ticks, out var remainder);
-            if (remainder < 0)
-                slot--;
-
-            return FromSlot(slot, period);
-        }
+            return new DateTimeOffset(FloorFixedTicks(timestamp.UtcTicks, ticks), TimeSpan.Zero);
 
         if (!TryGetCalendarMonths(period, out var monthsPerSlot))
             throw new NotSupportedException($"Period {period} does not have canonical buckets.");

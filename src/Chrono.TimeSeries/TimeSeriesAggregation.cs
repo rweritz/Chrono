@@ -213,14 +213,19 @@ public static class TimeSeriesAggregation
         var outValues = new TOut[keys.Length];
         var outCount = 0;
 
-        var currentBucket = PeriodGeometry.FloorToBucket(new DateTimeOffset(keys[0], TimeSpan.Zero), targetPeriod);
+        var fixedStep = PeriodGeometry.TryGetFixedTicks(targetPeriod, out var ticksPerBucket);
+        long BucketStart(long key) => fixedStep
+            ? PeriodGeometry.FloorFixedTicks(key, ticksPerBucket)
+            : PeriodGeometry.FloorToBucket(new DateTimeOffset(key, TimeSpan.Zero), targetPeriod).UtcTicks;
+
+        var currentBucket = BucketStart(keys[0]);
         aggregator.Reset();
         aggregator.Add(values[0]);
         var bucketCount = 1;
 
         for (var i = 1; i < keys.Length; i++)
         {
-            var bucket = PeriodGeometry.FloorToBucket(new DateTimeOffset(keys[i], TimeSpan.Zero), targetPeriod);
+            var bucket = BucketStart(keys[i]);
             if (bucket == currentBucket)
             {
                 aggregator.Add(values[i]);
@@ -228,7 +233,7 @@ public static class TimeSeriesAggregation
                 continue;
             }
 
-            outKeys[outCount] = currentBucket.UtcTicks;
+            outKeys[outCount] = currentBucket;
             outValues[outCount] = aggregator.Complete(bucketCount);
             outCount++;
 
@@ -238,7 +243,7 @@ public static class TimeSeriesAggregation
             bucketCount = 1;
         }
 
-        outKeys[outCount] = currentBucket.UtcTicks;
+        outKeys[outCount] = currentBucket;
         outValues[outCount] = aggregator.Complete(bucketCount);
         outCount++;
 
