@@ -6,6 +6,37 @@ namespace Chrono.TimeSeries.Test;
 
 public class TimeSeriesMathTest
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void SortedArrayIntersection_ShouldExposeOnlyMatchesAndRemainIndependentlyWritable(int matches)
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var left = new SortedArrayTimeSeries<int>(Period.Hour);
+        var right = new SortedArrayTimeSeries<int>(Period.Hour);
+        for (var i = 0; i < 4; i++)
+        {
+            left[start.AddHours(i)] = i;
+            right[start.AddHours(i < matches ? i : i + 4)] = 10;
+        }
+
+        var sum = TimeSeriesMath.Add(left, right, MissingValuePolicy.Intersection);
+        sum.ExplicitPointCount.Should().Be(matches);
+        sum.GetPoints().Select(point => point.Value).Should().Equal(Enumerable.Range(10, matches));
+
+        sum[start.AddHours(matches)] = 42;
+        var scaled = TimeSeriesMath.Multiply(sum, 2);
+        scaled[start.AddHours(-1)] = -1;
+        scaled[start.AddHours(matches)] = 0;
+
+        sum.MinDate.Should().Be(start);
+        sum[start.AddHours(matches)].Should().Be(42);
+        left[start].Should().Be(0);
+        right.ExplicitPointCount.Should().Be(4);
+    }
+
     [Fact]
     public void ArithmeticSpecializationApis_ShouldExposeMajorTargetFamilies()
     {

@@ -1,0 +1,40 @@
+# Sorted array insertion and arithmetic
+
+BenchmarkDotNet 0.13.12 measured the existing `SparseIrregularBenchmarks` on
+revision `be7a896` and with the sorted array changes. The Wide case uses 10,000
+double values at irregular five-minute intervals. The two inputs share 5,000
+timestamps, so intersection returns 5,000 points and union returns 15,000.
+
+| Method | Before (µs) | After (µs) | Before (KiB) | After (KiB) |
+| --- | ---: | ---: | ---: | ---: |
+| OrderedInsert | 265.95 ± 9.68 | 101.92 ± 5.37 | 156.34 | 156.34 |
+| RandomInsert | 5870.92 ± 140.66 | 5756.02 ± 129.66 | 156.50 | 156.45 |
+| ScalarMultiply | 14.46 ± 0.95 | 7.20 ± 0.17 | 312.63 | 156.34 |
+| BinaryAddIntersection | 26.56 ± 0.89 | 24.63 ± 0.32 | 234.51 | 156.34 |
+| BinaryAddUnionWithZero | 115.23 ± 7.82 | 79.38 ± 8.46 | 548.60 | 313.30 |
+
+Times are means per full operation with BenchmarkDotNet's 99.9% confidence
+interval half-widths. Memory is managed allocation per operation. Random
+insertion showed no clear change. Runs used .NET 10.0.4, SDK 10.0.104, x64
+AMD EPYC 9V74, workstation GC and normal process priority. One optimized run
+overlapped a test build and was discarded. Both reported runs ran without
+concurrent builds.
+
+Ordered writes skip binary search when the timestamp follows the last key.
+Math results take ownership of fresh arrays. This reduces copying, though
+results can retain up to twice their logical size in capacity. Results below
+half occupancy shrink to fit. Scalar operations still copy the source keys
+so the two series can be edited independently.
+
+## Reproduce
+
+Run from the repository root on each revision using the same machine.
+
+```bash
+dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark -c Release -- \
+  --filter '*SparseIrregularBenchmarks.OrderedInsert*10000*SortedArray*Wide*' \
+           '*SparseIrregularBenchmarks.RandomInsert*10000*SortedArray*Wide*' \
+           '*SparseIrregularBenchmarks.ScalarMultiply*10000*SortedArray*Wide*' \
+           '*SparseIrregularBenchmarks.BinaryAdd*10000*SortedArray*Wide*' \
+  --inProcess --warmupCount 5 --iterationCount 10 --iterationTime 200
+```

@@ -734,8 +734,7 @@ public static class TimeSeriesMath
         var outValues = new T[values.Length];
         transform(values, scalar, outValues);
 
-        return SortedArrayTimeSeries<T>.CreateFromSortedRaw(
-            source.TickKeys.ToArray(), outValues, source.Period);
+        return new SortedArrayTimeSeries<T>(source.Period, source.TickKeys.ToArray(), outValues, values.Length);
     }
 
     private static FixedSlotTimeSeries<T> MergeRegular<T>(
@@ -908,7 +907,7 @@ public static class TimeSeriesMath
             }
         }
 
-        return SortedArrayTimeSeries<T>.CreateFromSortedRaw(outK.AsSpan(0, n), outV.AsSpan(0, n), left.Period);
+        return new SortedArrayTimeSeries<T>(left.Period, outK, outV, n);
     }
 
     private static SortedArrayTimeSeries<T> TransformSparse<T>(
@@ -1123,7 +1122,7 @@ public static class TimeSeriesMath
             values[i] = points[i].Value;
         }
 
-        return SortedArrayTimeSeries<T>.CreateFromSortedRaw(keys, values, period);
+        return new SortedArrayTimeSeries<T>(period, keys, values, keys.Length);
     }
 
     private static DynamicSlotTimeSeries<T> MergeCalendar<T>(

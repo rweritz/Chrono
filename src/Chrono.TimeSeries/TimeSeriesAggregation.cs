@@ -79,8 +79,7 @@ public static class TimeSeriesAggregation
             return TimeSeriesOperationPolicy.AdaptSparse(new SortedArrayTimeSeries<TOut>(targetPeriod), decision);
 
         var buckets = AggregateSparsePoints<TIn, TOut, TAggregator>(source.GetPoints(), targetPeriod, aggregator);
-        var sparse = SortedArrayTimeSeries<TOut>.CreateFromSortedRaw(
-            buckets.Keys.AsSpan(), buckets.Values.AsSpan(), targetPeriod);
+        var sparse = new SortedArrayTimeSeries<TOut>(targetPeriod, buckets.Keys, buckets.Values, buckets.Keys.Length);
         return TimeSeriesOperationPolicy.AdaptSparse(sparse, decision);
     }
 
@@ -243,8 +242,7 @@ public static class TimeSeriesAggregation
         outValues[outCount] = aggregator.Complete(bucketCount);
         outCount++;
 
-        return SortedArrayTimeSeries<TOut>.CreateFromSortedRaw(outKeys.AsSpan(0, outCount), outValues.AsSpan(0, outCount),
-            targetPeriod);
+        return new SortedArrayTimeSeries<TOut>(targetPeriod, outKeys, outValues, outCount);
     }
 
     public static SortedArrayTimeSeries<T> Sum<T>(SortedArrayTimeSeries<T> source, Period targetPeriod)
