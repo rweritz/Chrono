@@ -672,7 +672,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a * b);
+        return MergeSparse(left, right, policy, static (a, b) => a * b, NumericSpanOperations<T>.MultiplyPairs);
     }
 
     public static SortedArrayTimeSeries<T> Divide<T>(

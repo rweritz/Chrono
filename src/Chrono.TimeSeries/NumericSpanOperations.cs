@@ -36,6 +36,23 @@ internal static class NumericSpanOperations<T>
             destination[i] = input[i] + scalar;
     }
 
+    public static void MultiplyPairs(ReadOnlySpan<T> left, ReadOnlySpan<T> right, Span<T> destination)
+    {
+        var i = 0;
+        if (Vector.IsHardwareAccelerated && Vector<T>.IsSupported)
+        {
+            var width = Vector<T>.Count;
+            for (; i <= left.Length - width; i += width)
+            {
+                var product = new Vector<T>(left.Slice(i, width)) * new Vector<T>(right.Slice(i, width));
+                product.CopyTo(destination.Slice(i, width));
+            }
+        }
+
+        for (; i < left.Length; i++)
+            destination[i] = left[i] * right[i];
+    }
+
     public static void Multiply(ReadOnlySpan<T> input, T scalar, Span<T> destination)
     {
         if (typeof(T) == typeof(double))

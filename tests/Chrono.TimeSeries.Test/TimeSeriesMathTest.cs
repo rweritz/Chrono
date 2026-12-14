@@ -7,6 +7,24 @@ namespace Chrono.TimeSeries.Test;
 public class TimeSeriesMathTest
 {
     [Fact]
+    public void SortedArrayAlignedMultiply_ShouldHandleVectorTailsAndDecimalFallback()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var doubles = new SortedArrayTimeSeries<double>(Period.Hour);
+        var decimals = new SortedArrayTimeSeries<decimal>(Period.Hour);
+        for (var i = 0; i < 33; i++)
+        {
+            doubles[start.AddHours(i)] = i + 0.5;
+            decimals[start.AddHours(i)] = i + 0.5m;
+        }
+
+        TimeSeriesMath.Multiply(doubles, doubles).GetPoints().Select(point => point.Value)
+            .Should().Equal(Enumerable.Range(0, 33).Select(i => (i + 0.5) * (i + 0.5)));
+        TimeSeriesMath.Multiply(decimals, decimals).GetPoints().Select(point => point.Value)
+            .Should().Equal(Enumerable.Range(0, 33).Select(i => (i + 0.5m) * (i + 0.5m)));
+    }
+
+    [Fact]
     public void SortedArrayAlignedAddition_ShouldIncludeTheTailAndOwnItsKeys()
     {
         var start = DateTimeOffset.UnixEpoch;

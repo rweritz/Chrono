@@ -87,3 +87,19 @@ Multiplication measured 13.84 ± 0.60 µs and the wide intersection
 measured 27.55 ± 1.03 µs. Allocation stayed at 156.34 KiB. These
 in-process results include JIT profiling effects from the preceding
 multiplication benchmark and can vary with benchmark order.
+
+### Vectorized multiplication
+
+Compared with 36542a5, pairwise vector multiplication reduced the matching
+case from 13.84 ± 0.60 to 9.77 ± 0.46 µs. Addition measured 9.71 ± 0.46 µs.
+Allocation stayed at 156.34 KiB. The wide intersection control rose from
+27.55 to 32.12 µs, so we repeated that filter alone in both orders.
+
+| Run order | Previous (µs) | Vector multiplication (µs) |
+| --- | ---: | ---: |
+| Previous first | 23.44 ± 0.68 | 26.70 ± 1.62 |
+| Previous last | 25.95 ± 0.41 | 24.89 ± 1.15 |
+
+The control difference reversed with run order. No consistent direction
+was established for mismatched keys. This change only selects a new
+operation for multiplication with identical keys.
