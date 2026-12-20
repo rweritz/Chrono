@@ -7,8 +7,8 @@ The `TimeSeriesMath` static class provides element-wise arithmetic between two t
 Combine two series of the same type and period, point by point:
 
 ```csharp
-var a = new FixedSlotTimeSeries<double>(Period.Hour);
-var b = new FixedSlotTimeSeries<double>(Period.Hour);
+var a = new SlotTimeSeries<double>(Period.Hour);
+var b = new SlotTimeSeries<double>(Period.Hour);
 
 var t0 = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 var t1 = t0.AddHours(1);
@@ -38,7 +38,7 @@ All binary operations require both series to have the **same `Period`**. Mismatc
 Apply a scalar to every value in a series:
 
 ```csharp
-var series = new FixedSlotTimeSeries<double>(Period.FiveMinutes);
+var series = new SlotTimeSeries<double>(Period.FiveMinutes);
 var t = new DateTimeOffset(2024, 6, 1, 0, 0, 0, TimeSpan.Zero);
 series[t] = 10;
 series[t.AddMinutes(5)] = 20;
@@ -54,7 +54,7 @@ var halved   = TimeSeriesMath.Divide(series, 2.0);     // [5, 10]
 | `TimeSeriesMath.Add(series, scalar)` | Each value + scalar |
 | `TimeSeriesMath.Divide(series, scalar)` | Each value ÷ scalar |
 
-Scalar operations work on `FixedSlotTimeSeries<T>`, `SortedArrayTimeSeries<T>`, `DynamicSlotTimeSeries<T>`, and `IBoundedStepwiseTimeSeries<T>`.
+Scalar operations work on `SlotTimeSeries<T>`, `SortedArrayTimeSeries<T>`, and `IBoundedStepwiseTimeSeries<T>`.
 
 ## Family-Level Overloads
 
@@ -72,23 +72,22 @@ Default arithmetic keeps the compatibility result matrix intact, but you can exp
 
 ```csharp
 IReadOnlyTimeSeries<int> left = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
-IReadOnlyTimeSeries<int> right = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
+IReadOnlyTimeSeries<int> right = new SlotTimeSeries<int>(Period.FiveMinutes);
 
-if (TimeSeriesMath.TryAddAsFixedSlotTimeSeries(left, right, out var fixedResult, MissingValuePolicy.UnionWithZero))
+if (TimeSeriesMath.TryAddAsSlotTimeSeries(left, right, out var slotResult, MissingValuePolicy.UnionWithZero))
 {
-    // fixedResult is a FixedSlotTimeSeries<int>
+    // slotResult is a SlotTimeSeries<int>
 }
 ```
 
 Available binary specialization targets:
 
-- `TryAddAsFixedSlotTimeSeries`, `TrySubtractAsFixedSlotTimeSeries`, `TryMultiplyAsFixedSlotTimeSeries`, `TryDivideAsFixedSlotTimeSeries`
-- `TryAddAsDynamicSlotTimeSeries`, `TrySubtractAsDynamicSlotTimeSeries`, `TryMultiplyAsDynamicSlotTimeSeries`, `TryDivideAsDynamicSlotTimeSeries`
+- `TryAddAsSlotTimeSeries`, `TrySubtractAsSlotTimeSeries`, `TryMultiplyAsSlotTimeSeries`, `TryDivideAsSlotTimeSeries`
 - `TryAddAsBoundedStepwiseTimeSeries`, `TrySubtractAsBoundedStepwiseTimeSeries`, `TryMultiplyAsBoundedStepwiseTimeSeries`, `TryDivideAsBoundedStepwiseTimeSeries`
 
 These helpers return `false` instead of changing semantics when the requested target family is not valid for the arithmetic result. Examples:
 
-- fixed-slot specialization fails for non-fixed periods such as `Period.Month`
+- slot specialization accepts every standard period and fails for `Period.NonStandard`
 - bounded stepwise specialization fails for sparse-result arithmetic
 - sparse targets fail for bounded stepwise result semantics
 
@@ -143,7 +142,7 @@ var result = TimeSeriesMath.Add(a, b, MissingValuePolicy.Throw);
 
 ## How storage affects arithmetic
 
-The overload you call determines the result type. Two concrete fixed-slot inputs return a fixed-slot result. Passing the same inputs through `IReadOnlySparseTimeSeries<T>` returns a sorted array. The interface overload can still use the dense slot calculation when the windows line up. An explicit `Try...As` request for a slot result can also use the slot calculation directly when both operands share a slot implementation.
+The overload you call determines the result type. Two concrete slot inputs return a slot result. Passing the same inputs through `IReadOnlySparseTimeSeries<T>` returns a sorted array. The interface overload can still use the dense slot calculation when the windows line up. An explicit `Try...As` request for a slot result can also use the slot calculation directly when both operands are slot series.
 
 - **Dense slots and aligned sorted arrays** use contiguous values. On supported hardware, `Vector<T>` accelerates addition, subtraction and multiplication for supported types, and division for `float` and `double`. Scalar operations use the same vector loops. Other numeric types and remaining elements use ordinary arithmetic.
 - **Gapped slots** use the presence bits to select populated positions in groups of 64. The result still reserves storage for the slot range. For very wide gaps, consider sorted arrays.

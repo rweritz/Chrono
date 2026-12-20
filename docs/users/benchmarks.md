@@ -32,7 +32,7 @@ Use these filters to run the main benchmark families:
 
 | Scenario | Filter | Main workload |
 |---|---|---|
-| Dense fixed-step | `--filter "*DenseFixedStepBenchmarks*"` | Fully populated 5-minute series across `FixedSlotTimeSeries`, `DynamicSlotTimeSeries`, and `SortedArrayTimeSeries` |
+| Dense fixed-step | `--filter "*DenseFixedStepBenchmarks*"` | Fully populated 5-minute series across `SlotTimeSeries` and `SortedArrayTimeSeries` |
 | Gapped fixed-step | `--filter "*GappedFixedStepBenchmarks*"` | Fixed-step series with deterministic occupancy gaps at 1%, 10%, 50%, and 90% |
 | Sparse irregular | `--filter "*SparseIrregularBenchmarks*"` | Sparse point series with clustered, bursty, and wide-gap irregular timestamp shapes |
 | Calendar-period | `--filter "*CalendarPeriodBenchmarks*"` | Month-based insert, lookup, math, aggregation, resampling, and truncate-mode alignment |
@@ -68,9 +68,9 @@ The scenario suite subsumes the legacy benchmark coverage:
 | Legacy coverage | Scenario coverage |
 |---|---|
 | Ordered insert and ordered access for fixed-step sparse types | `DenseFixedStepBenchmarks` |
-| Dynamic-slot strict insert and access | `DenseFixedStepBenchmarks` |
-| Dynamic-slot truncate alignment | `CalendarPeriodBenchmarks` |
-| Dynamic-slot month insert and access | `CalendarPeriodBenchmarks` |
+| Slot strict insert and access | `DenseFixedStepBenchmarks` |
+| Slot truncate alignment | `CalendarPeriodBenchmarks` |
+| Slot month insert and access | `CalendarPeriodBenchmarks` |
 | Scalar math for sparse implementations | Dense, gapped, sparse irregular, and calendar scenarios |
 | Binary math for sparse implementations | Dense, gapped, sparse irregular, calendar, and mixed-family scenarios |
 | Fixed-step aggregation | Dense, gapped, and sparse irregular scenarios |

@@ -24,7 +24,7 @@ public class TimeSeriesAggregationTest
     public void AggregateRegular_FiveMinutesToHour_SumAverageCount_ShouldWork()
     {
         var start = new DateTimeOffset(2022, 2, 6, 0, 0, 0, TimeSpan.Zero);
-        var series = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
+        var series = new SlotTimeSeries<int>(Period.FiveMinutes);
 
         for (var i = 0; i < 12; i++)
             series[start.AddMinutes(5 * i)] = i + 1;
@@ -59,7 +59,7 @@ public class TimeSeriesAggregationTest
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var middle = start.AddMinutes(30);
-        var series = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
+        var series = new SlotTimeSeries<int>(Period.FiveMinutes);
         IReadOnlySparseTimeSeries<int> sparse = series;
 
         series[start] = 1;
@@ -80,28 +80,17 @@ public class TimeSeriesAggregationTest
         var emptyBucket = start.AddHours(1);
         var end = start.AddHours(2);
 
-        var fixedSlot = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
-        fixedSlot[start] = 2;
-        fixedSlot[end] = 6;
+        var slots = new SlotTimeSeries<int>(Period.FiveMinutes);
+        slots[start] = 3;
+        slots[end] = 9;
 
-        var dynamicSlot = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
-        dynamicSlot[start] = 3;
-        dynamicSlot[end] = 9;
+        var result = TimeSeriesAggregation.Sum(slots, Period.Hour);
 
-        var fixedResult = TimeSeriesAggregation.Sum(fixedSlot, Period.Hour);
-        var dynamicResult = TimeSeriesAggregation.Sum(dynamicSlot, Period.Hour);
-
-        fixedResult.Should().BeOfType<FixedSlotTimeSeries<int>>();
-        fixedResult.GetPoints().Should().Equal(
-            new TimeSeriesPoint<int>(start, 2),
-            new TimeSeriesPoint<int>(end, 6));
-        fixedResult.TryGetValue(emptyBucket, out _).Should().BeFalse();
-
-        dynamicResult.Should().BeOfType<DynamicSlotTimeSeries<int>>();
-        dynamicResult.GetPoints().Should().Equal(
+        result.Should().BeOfType<SlotTimeSeries<int>>();
+        result.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 3),
             new TimeSeriesPoint<int>(end, 9));
-        dynamicResult.TryGetValue(emptyBucket, out _).Should().BeFalse();
+        result.TryGetValue(emptyBucket, out _).Should().BeFalse();
     }
 
     [Fact]

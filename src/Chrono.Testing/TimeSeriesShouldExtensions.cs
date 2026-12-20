@@ -23,16 +23,9 @@ public static class TimeSeriesShouldExtensions
         new(series);
 
     /// <summary>
-    /// Returns FluentAssertions assertions for a Chrono fixed-slot time series.
+    /// Returns FluentAssertions assertions for a Chrono slot time series.
     /// </summary>
-    public static TimeSeriesAssertions<T> Should<T>(this FixedSlotTimeSeries<T> series)
-        where T : struct, INumber<T> =>
-        new(series);
-
-    /// <summary>
-    /// Returns FluentAssertions assertions for a Chrono dynamic-slot time series.
-    /// </summary>
-    public static TimeSeriesAssertions<T> Should<T>(this DynamicSlotTimeSeries<T> series)
+    public static TimeSeriesAssertions<T> Should<T>(this SlotTimeSeries<T> series)
         where T : struct, INumber<T> =>
         new(series);
 

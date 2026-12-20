@@ -4,8 +4,7 @@ namespace Chrono.TimeSeries.Benchmark;
 
 public enum GappedFixedStepImplementation
 {
-    FixedSlot,
-    DynamicSlot,
+    Slot,
     SortedArray
 }
 
@@ -19,19 +18,15 @@ public class GappedFixedStepBenchmarks
     private const int SegmentSlotCount = 12;
 
     private GappedFixedStepBenchmarkData _data = null!;
-    private FixedSlotTimeSeries<double> _fixedSlotA = null!;
-    private FixedSlotTimeSeries<double> _fixedSlotB = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotA = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotB = null!;
+    private SlotTimeSeries<double> _slotA = null!;
+    private SlotTimeSeries<double> _slotB = null!;
     private SortedArrayTimeSeries<double> _sortedArrayA = null!;
     private SortedArrayTimeSeries<double> _sortedArrayB = null!;
-    private FixedSlotTimeSeries<double> _fixedSlotResample = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotResample = null!;
+    private SlotTimeSeries<double> _slotResample = null!;
     private SortedArrayTimeSeries<double> _sortedArrayResample = null!;
 
     [Params(
-        GappedFixedStepImplementation.FixedSlot,
-        GappedFixedStepImplementation.DynamicSlot,
+        GappedFixedStepImplementation.Slot,
         GappedFixedStepImplementation.SortedArray)]
     public GappedFixedStepImplementation Implementation { get; set; }
 
@@ -46,24 +41,18 @@ public class GappedFixedStepBenchmarks
     {
         _data = GappedFixedStepBenchmarkDataFactory.Create(PointCount, Occupancy);
 
-        _fixedSlotA = new FixedSlotTimeSeries<double>(SourcePeriod, _data.WindowSlotCount);
-        _fixedSlotB = new FixedSlotTimeSeries<double>(SourcePeriod, _data.WindowSlotCount);
-        _dynamicSlotA = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, _data.WindowSlotCount);
-        _dynamicSlotB = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, _data.WindowSlotCount);
+        _slotA = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, _data.WindowSlotCount);
+        _slotB = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, _data.WindowSlotCount);
         _sortedArrayA = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
         _sortedArrayB = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
-        _fixedSlotResample = new FixedSlotTimeSeries<double>(ResampleSourcePeriod, _data.ResampleWindowSlotCount);
-        _dynamicSlotResample = new DynamicSlotTimeSeries<double>(ResampleSourcePeriod, AlignMode.Strict, _data.ResampleWindowSlotCount);
+        _slotResample = new SlotTimeSeries<double>(ResampleSourcePeriod, AlignMode.Strict, _data.ResampleWindowSlotCount);
         _sortedArrayResample = new SortedArrayTimeSeries<double>(ResampleSourcePeriod, PointCount);
 
-        FillSeries(_fixedSlotA, _data.OrderedTimestamps, _data.Values, 0d);
-        FillSeries(_fixedSlotB, _data.SecondaryOrderedTimestamps, _data.Values, 1d);
-        FillSeries(_dynamicSlotA, _data.OrderedTimestamps, _data.Values, 0d);
-        FillSeries(_dynamicSlotB, _data.SecondaryOrderedTimestamps, _data.Values, 1d);
+        FillSeries(_slotA, _data.OrderedTimestamps, _data.Values, 0d);
+        FillSeries(_slotB, _data.SecondaryOrderedTimestamps, _data.Values, 1d);
         FillSeries(_sortedArrayA, _data.OrderedTimestamps, _data.Values, 0d);
         FillSeries(_sortedArrayB, _data.SecondaryOrderedTimestamps, _data.Values, 1d);
-        FillSeries(_fixedSlotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
-        FillSeries(_dynamicSlotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
+        FillSeries(_slotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
         FillSeries(_sortedArrayResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
     }
 
@@ -118,8 +107,7 @@ public class GappedFixedStepBenchmarks
     public object ScalarMultiply() =>
         Implementation switch
         {
-            GappedFixedStepImplementation.FixedSlot => TimeSeriesMath.Multiply(_fixedSlotA, 1.5d),
-            GappedFixedStepImplementation.DynamicSlot => TimeSeriesMath.Multiply(_dynamicSlotA, 1.5d),
+            GappedFixedStepImplementation.Slot => TimeSeriesMath.Multiply(_slotA, 1.5d),
             GappedFixedStepImplementation.SortedArray => TimeSeriesMath.Multiply(_sortedArrayA, 1.5d),
             _ => throw new NotSupportedException()
         };
@@ -128,8 +116,7 @@ public class GappedFixedStepBenchmarks
     public object BinaryAddIntersection() =>
         Implementation switch
         {
-            GappedFixedStepImplementation.FixedSlot => TimeSeriesMath.Add(_fixedSlotA, _fixedSlotB, MissingValuePolicy.Intersection),
-            GappedFixedStepImplementation.DynamicSlot => TimeSeriesMath.Add(_dynamicSlotA, _dynamicSlotB, MissingValuePolicy.Intersection),
+            GappedFixedStepImplementation.Slot => TimeSeriesMath.Add(_slotA, _slotB, MissingValuePolicy.Intersection),
             GappedFixedStepImplementation.SortedArray => TimeSeriesMath.Add(_sortedArrayA, _sortedArrayB, MissingValuePolicy.Intersection),
             _ => throw new NotSupportedException()
         };
@@ -138,8 +125,7 @@ public class GappedFixedStepBenchmarks
     public object BinaryAddUnionWithZero() =>
         Implementation switch
         {
-            GappedFixedStepImplementation.FixedSlot => TimeSeriesMath.Add(_fixedSlotA, _fixedSlotB, MissingValuePolicy.UnionWithZero),
-            GappedFixedStepImplementation.DynamicSlot => TimeSeriesMath.Add(_dynamicSlotA, _dynamicSlotB, MissingValuePolicy.UnionWithZero),
+            GappedFixedStepImplementation.Slot => TimeSeriesMath.Add(_slotA, _slotB, MissingValuePolicy.UnionWithZero),
             GappedFixedStepImplementation.SortedArray => TimeSeriesMath.Add(_sortedArrayA, _sortedArrayB, MissingValuePolicy.UnionWithZero),
             _ => throw new NotSupportedException()
         };
@@ -148,8 +134,7 @@ public class GappedFixedStepBenchmarks
     public object AggregateSum() =>
         Implementation switch
         {
-            GappedFixedStepImplementation.FixedSlot => TimeSeriesAggregation.Sum(_fixedSlotA, AggregationTargetPeriod),
-            GappedFixedStepImplementation.DynamicSlot => TimeSeriesAggregation.Sum(_dynamicSlotA, AggregationTargetPeriod),
+            GappedFixedStepImplementation.Slot => TimeSeriesAggregation.Sum(_slotA, AggregationTargetPeriod),
             GappedFixedStepImplementation.SortedArray => TimeSeriesAggregation.Sum(_sortedArrayA, AggregationTargetPeriod),
             _ => throw new NotSupportedException()
         };
@@ -158,8 +143,7 @@ public class GappedFixedStepBenchmarks
     public object AggregateCount() =>
         Implementation switch
         {
-            GappedFixedStepImplementation.FixedSlot => TimeSeriesAggregation.Count(_fixedSlotA, AggregationTargetPeriod),
-            GappedFixedStepImplementation.DynamicSlot => TimeSeriesAggregation.Count(_dynamicSlotA, AggregationTargetPeriod),
+            GappedFixedStepImplementation.Slot => TimeSeriesAggregation.Count(_slotA, AggregationTargetPeriod),
             GappedFixedStepImplementation.SortedArray => TimeSeriesAggregation.Count(_sortedArrayA, AggregationTargetPeriod),
             _ => throw new NotSupportedException()
         };
@@ -168,8 +152,7 @@ public class GappedFixedStepBenchmarks
     public object Resample() =>
         Implementation switch
         {
-            GappedFixedStepImplementation.FixedSlot => TimeSeriesAggregation.Resample((IReadOnlySparseTimeSeries<double>)_fixedSlotResample, ResampleTargetPeriod),
-            GappedFixedStepImplementation.DynamicSlot => TimeSeriesAggregation.Resample(_dynamicSlotResample, ResampleTargetPeriod),
+            GappedFixedStepImplementation.Slot => TimeSeriesAggregation.Resample(_slotResample, ResampleTargetPeriod),
             GappedFixedStepImplementation.SortedArray => TimeSeriesAggregation.Resample(_sortedArrayResample, ResampleTargetPeriod),
             _ => throw new NotSupportedException()
         };
@@ -177,8 +160,7 @@ public class GappedFixedStepBenchmarks
     private ISparseTimeSeries<double> ActiveSeriesA() =>
         Implementation switch
         {
-            GappedFixedStepImplementation.FixedSlot => _fixedSlotA,
-            GappedFixedStepImplementation.DynamicSlot => _dynamicSlotA,
+            GappedFixedStepImplementation.Slot => _slotA,
             GappedFixedStepImplementation.SortedArray => _sortedArrayA,
             _ => throw new NotSupportedException()
         };
@@ -194,8 +176,7 @@ public class GappedFixedStepBenchmarks
     {
         ISparseTimeSeries<double> series = Implementation switch
         {
-            GappedFixedStepImplementation.FixedSlot => new FixedSlotTimeSeries<double>(SourcePeriod, preWindowSlotSeries ? _data.WindowSlotCount : capacity),
-            GappedFixedStepImplementation.DynamicSlot => new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, preWindowSlotSeries ? _data.WindowSlotCount : capacity),
+            GappedFixedStepImplementation.Slot => new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, preWindowSlotSeries ? _data.WindowSlotCount : capacity),
             GappedFixedStepImplementation.SortedArray => new SortedArrayTimeSeries<double>(SourcePeriod, capacity),
             _ => throw new NotSupportedException()
         };

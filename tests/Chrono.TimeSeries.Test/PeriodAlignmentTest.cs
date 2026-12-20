@@ -11,7 +11,7 @@ public class PeriodAlignmentTest
         var sameInstantWithOffset = new DateTimeOffset(2024, 1, 1, 14, 0, 0, TimeSpan.FromHours(2));
         var offGrid = canonical.AddMinutes(30);
 
-        foreach (var series in CreateFixedSparseSeries(Period.Hour))
+        foreach (var series in CreateSparseSeries(Period.Hour))
         {
             series[sameInstantWithOffset] = 7;
 
@@ -40,7 +40,7 @@ public class PeriodAlignmentTest
         var sameInstantWithOffset = new DateTimeOffset(2024, 4, 1, 2, 0, 0, TimeSpan.FromHours(2));
         var offGrid = canonical.AddDays(1);
 
-        foreach (var series in CreateCalendarSparseSeries(Period.QuaterYear))
+        foreach (var series in CreateSparseSeries(Period.QuaterYear))
         {
             series[sameInstantWithOffset] = 7;
 
@@ -65,7 +65,7 @@ public class PeriodAlignmentTest
         var sameInstantWithOffset = new DateTimeOffset(2024, 1, 1, 1, 0, 0, TimeSpan.FromHours(1));
         var sunday = monday.AddDays(-1);
 
-        foreach (var series in CreateFixedSparseSeries(Period.Week))
+        foreach (var series in CreateSparseSeries(Period.Week))
         {
             series[sameInstantWithOffset] = 7;
 
@@ -88,8 +88,8 @@ public class PeriodAlignmentTest
     {
         var mondayBeforeEpoch = new DateTimeOffset(1969, 12, 29, 0, 0, 0, TimeSpan.Zero);
         var sundayBeforeEpoch = new DateTimeOffset(1970, 1, 4, 23, 59, 59, TimeSpan.Zero);
-        var strict = new FixedSlotTimeSeries<int>(Period.Week);
-        var truncate = new DynamicSlotTimeSeries<int>(Period.Week, AlignMode.Truncate);
+        var strict = new SlotTimeSeries<int>(Period.Week);
+        var truncate = new SlotTimeSeries<int>(Period.Week, AlignMode.Truncate);
 
         strict[mondayBeforeEpoch] = 3;
         truncate[sundayBeforeEpoch] = 5;
@@ -105,8 +105,8 @@ public class PeriodAlignmentTest
     {
         var quarterBeforeEpoch = new DateTimeOffset(1969, 10, 1, 0, 0, 0, TimeSpan.Zero);
         var timestampBeforeEpoch = new DateTimeOffset(1969, 12, 31, 23, 59, 59, TimeSpan.Zero);
-        var strict = new DynamicSlotTimeSeries<int>(Period.QuaterYear);
-        var truncate = new DynamicSlotTimeSeries<int>(Period.QuaterYear, AlignMode.Truncate);
+        var strict = new SlotTimeSeries<int>(Period.QuaterYear);
+        var truncate = new SlotTimeSeries<int>(Period.QuaterYear, AlignMode.Truncate);
 
         strict[quarterBeforeEpoch] = 3;
         truncate[timestampBeforeEpoch] = 5;
@@ -123,7 +123,7 @@ public class PeriodAlignmentTest
         var canonical = new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero);
         var offGrid = canonical.AddMinutes(30);
 
-        foreach (var series in CreateFixedSparseSeries(Period.Hour))
+        foreach (var series in CreateSparseSeries(Period.Hour))
         {
             FluentActions.Invoking(() => series.SetSegment(offGrid, canonical.AddHours(2), 7))
                 .Should().Throw<ArgumentException>();
@@ -138,17 +138,13 @@ public class PeriodAlignmentTest
         var monday = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
         var sorted = new SortedArrayTimeSeries<int>(Period.Hour);
-        var fixedSlot = new FixedSlotTimeSeries<int>(Period.Hour);
-        var dynamicSlot = new DynamicSlotTimeSeries<int>(Period.Hour);
+        var slots = new SlotTimeSeries<int>(Period.Hour);
         sorted[wednesday] = 1;
-        fixedSlot[wednesday] = 1;
-        dynamicSlot[wednesday] = 1;
+        slots[wednesday] = 1;
 
         TimeSeriesAggregation.Sum(sorted, Period.Week).GetPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(monday);
-        TimeSeriesAggregation.Sum(fixedSlot, Period.Week).GetPoints().Should().ContainSingle()
-            .Which.Timestamp.Should().Be(monday);
-        TimeSeriesAggregation.Sum(dynamicSlot, Period.Week).GetPoints().Should().ContainSingle()
+        TimeSeriesAggregation.Sum(slots, Period.Week).GetPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(monday);
     }
 
@@ -186,16 +182,9 @@ public class PeriodAlignmentTest
             .Should().BeNull();
     }
 
-    private static ISparseTimeSeries<int>[] CreateFixedSparseSeries(Period period) =>
+    private static ISparseTimeSeries<int>[] CreateSparseSeries(Period period) =>
     [
         new SortedArrayTimeSeries<int>(period),
-        new FixedSlotTimeSeries<int>(period),
-        new DynamicSlotTimeSeries<int>(period)
-    ];
-
-    private static ISparseTimeSeries<int>[] CreateCalendarSparseSeries(Period period) =>
-    [
-        new SortedArrayTimeSeries<int>(period),
-        new DynamicSlotTimeSeries<int>(period)
+        new SlotTimeSeries<int>(period)
     ];
 }

@@ -27,11 +27,11 @@ var series = TimeSeriesGenerator
     .WithSeed(123)
     .WithInitialValue(10.0)
     .WithVolatility(0.25)
-    .AsFixedSlot()
+    .AsSlot()
     .Build();
 ```
 
-Use `.AsSortedArray()`, `.AsFixedSlot()`, or `.AsDynamicSlot()` before `.Build()` to choose the materialized sparse series type. `ChronoTimeSeriesGenerator.For<T>()` remains available as a compact convenience builder for one-off fixtures that set period, start, count, seed, shape, and flow in one chain.
+Use `.AsSortedArray()` or `.AsSlot()` before `.Build()` to choose the materialized sparse series type. `ChronoTimeSeriesGenerator.For<T>()` remains available as a compact convenience builder for one-off fixtures that set period, start, count, seed, shape, and flow in one chain.
 
 ## Sparse gaps
 

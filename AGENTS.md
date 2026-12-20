@@ -23,12 +23,13 @@ This is a .NET 10 library comparing time-series data structure implementations. 
 
 **`ITimeSeries<T> where T : struct`** - the central abstraction. Exposes period-aligned `DateTimeOffset -> T` storage with `MinDate`/`MaxDate` range tracking. The `Add()` method is defined on the interface but intentionally unimplemented (`NotImplementedException`) in all current implementations - use the indexer instead.
 
-Two implementations exist, both in `Chrono.TimeSeries`:
+Three implementations exist in `Chrono.TimeSeries`:
 
 | Class | Backend | Notes |
 |---|---|---|
 | `SortedArrayTimeSeries<T>` | Sorted parallel arrays (`long[]` keys + `T[]` values) | General-purpose sparse/irregular storage with binary-search lookup |
-| `FixedSlotTimeSeries<T>` | Fixed-step slot array + presence bitset | Fast path for fixed-tick periods with O(1) slot addressing |
+| `SlotTimeSeries<T>` | Contiguous slot array + presence bitset | O(1) addressing for fixed and calendar periods, with strict or truncating alignment |
+| `StepwiseTimeSeries<T>` | Ordered change points | Dense logical reads over a bounded range |
 
 **Period geometry** - every standard `Period` uses one canonical UTC-aligned grid across all implementations. Weeks are Monday-aligned, calendar periods begin at their UTC calendar boundary, and `NonStandard` remains unrestricted. Validation, slot conversion, bucket flooring, and progression live in the internal `PeriodGeometry` module.
 

@@ -4,27 +4,27 @@ namespace Chrono.TimeSeries;
 
 public static class TimeSeriesAggregation
 {
-    public static bool TryAggregateAsFixedSlotTimeSeries<TIn, TOut, TAggregator>(
+    public static bool TryAggregateAsSlotTimeSeries<TIn, TOut, TAggregator>(
         IReadOnlyTimeSeries<TIn> source,
         Period targetPeriod,
-        out FixedSlotTimeSeries<TOut>? result,
+        out SlotTimeSeries<TOut>? result,
         TAggregator aggregator = default)
         where TIn : struct, INumber<TIn>
         where TOut : struct, INumber<TOut>
         where TAggregator : struct, IAggregator<TIn, TOut>
-        => TryAggregateAsSparseTarget<TIn, TOut, TAggregator, FixedSlotTimeSeries<TOut>>(source, targetPeriod,
-            TimeSeriesResultTarget.FixedSlot, out result, aggregator);
+    {
+        if (!TimeSeriesOperationPolicy.DecideSpecialization(source, targetPeriod, TimeSeriesResultTarget.Slot).IsValid)
+        {
+            result = null;
+            return false;
+        }
 
-    public static bool TryAggregateAsDynamicSlotTimeSeries<TIn, TOut, TAggregator>(
-        IReadOnlyTimeSeries<TIn> source,
-        Period targetPeriod,
-        out DynamicSlotTimeSeries<TOut>? result,
-        TAggregator aggregator = default)
-        where TIn : struct, INumber<TIn>
-        where TOut : struct, INumber<TOut>
-        where TAggregator : struct, IAggregator<TIn, TOut>
-        => TryAggregateAsSparseTarget<TIn, TOut, TAggregator, DynamicSlotTimeSeries<TOut>>(source, targetPeriod,
-            TimeSeriesResultTarget.DynamicSlot, out result, aggregator);
+        result = source is SlotTimeSeries<TIn> slots
+            ? Aggregate<TIn, TOut, TAggregator>(slots, targetPeriod, aggregator)
+            : TimeSeriesOperationPolicy.ToSlotTimeSeries(Aggregate<TIn, TOut, TAggregator>(
+                (IReadOnlySparseTimeSeries<TIn>)source, targetPeriod, aggregator));
+        return true;
+    }
 
     public static bool TryAggregateAsBoundedStepwiseTimeSeries<TIn, TOut, TAggregator>(
         IReadOnlyTimeSeries<TIn> source,
@@ -45,19 +45,12 @@ public static class TimeSeriesAggregation
         return true;
     }
 
-    public static bool TryResampleAsFixedSlotTimeSeries<T>(
+    public static bool TryResampleAsSlotTimeSeries<T>(
         IReadOnlyTimeSeries<T> source,
         Period targetPeriod,
-        out FixedSlotTimeSeries<T>? result)
+        out SlotTimeSeries<T>? result)
         where T : struct, INumber<T>
-        => TryAggregateAsFixedSlotTimeSeries<T, T, IdentityAggregator<T>>(source, targetPeriod, out result);
-
-    public static bool TryResampleAsDynamicSlotTimeSeries<T>(
-        IReadOnlyTimeSeries<T> source,
-        Period targetPeriod,
-        out DynamicSlotTimeSeries<T>? result)
-        where T : struct, INumber<T>
-        => TryAggregateAsDynamicSlotTimeSeries<T, T, IdentityAggregator<T>>(source, targetPeriod, out result);
+        => TryAggregateAsSlotTimeSeries<T, T, IdentityAggregator<T>>(source, targetPeriod, out result);
 
     public static bool TryResampleAsBoundedStepwiseTimeSeries<T>(
         IReadOnlyTimeSeries<T> source,
@@ -146,54 +139,6 @@ public static class TimeSeriesAggregation
         where T : struct, INumber<T>
         => Aggregate<T, T, IdentityAggregator<T>>(source, targetPeriod);
 
-    public static FixedSlotTimeSeries<TOut> Aggregate<TIn, TOut, TAggregator>(
-        FixedSlotTimeSeries<TIn> source,
-        Period targetPeriod,
-        TAggregator aggregator = default)
-        where TIn : struct, INumber<TIn>
-        where TOut : struct, INumber<TOut>
-        where TAggregator : struct, IAggregator<TIn, TOut>
-    {
-        TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(source, targetPeriod, TimeSeriesResultAdapter.FixedSlot);
-        if (source.ExplicitPointCount == 0)
-            return new FixedSlotTimeSeries<TOut>(targetPeriod);
-
-        if (PeriodGeometry.TryGetFixedTicks(source.Period, out var sourceTicks) &&
-            PeriodGeometry.TryGetFixedTicks(targetPeriod, out var targetTicks) &&
-            targetTicks >= sourceTicks &&
-            targetTicks % sourceTicks == 0)
-        {
-            var factor = checked((int)(targetTicks / sourceTicks));
-            return source.AggregateSlots<TOut, TAggregator>(targetPeriod, factor, aggregator);
-        }
-
-        return AggregateCalendar<TIn, TOut, TAggregator>(source, targetPeriod, aggregator);
-    }
-
-    public static FixedSlotTimeSeries<T> Sum<T>(FixedSlotTimeSeries<T> source, Period targetPeriod)
-        where T : struct, INumber<T>
-        => Aggregate<T, T, SumAggregator<T>>(source, targetPeriod);
-
-    public static FixedSlotTimeSeries<T> Average<T>(FixedSlotTimeSeries<T> source, Period targetPeriod)
-        where T : struct, INumber<T>
-        => Aggregate<T, T, AverageAggregator<T>>(source, targetPeriod);
-
-    public static FixedSlotTimeSeries<T> Min<T>(FixedSlotTimeSeries<T> source, Period targetPeriod)
-        where T : struct, INumber<T>, IMinMaxValue<T>
-        => Aggregate<T, T, MinAggregator<T>>(source, targetPeriod);
-
-    public static FixedSlotTimeSeries<T> Max<T>(FixedSlotTimeSeries<T> source, Period targetPeriod)
-        where T : struct, INumber<T>, IMinMaxValue<T>
-        => Aggregate<T, T, MaxAggregator<T>>(source, targetPeriod);
-
-    public static FixedSlotTimeSeries<int> Count<T>(FixedSlotTimeSeries<T> source, Period targetPeriod)
-        where T : struct, INumber<T>
-        => Aggregate<T, int, CountAggregator<T>>(source, targetPeriod);
-
-    public static FixedSlotTimeSeries<T> Resample<T>(FixedSlotTimeSeries<T> source, Period targetPeriod)
-        where T : struct, INumber<T>
-        => Aggregate<T, T, IdentityAggregator<T>>(source, targetPeriod);
-
     public static SortedArrayTimeSeries<TOut> Aggregate<TIn, TOut, TAggregator>(
         SortedArrayTimeSeries<TIn> source,
         Period targetPeriod,
@@ -274,52 +219,46 @@ public static class TimeSeriesAggregation
         where T : struct, INumber<T>
         => Aggregate<T, T, IdentityAggregator<T>>(source, targetPeriod);
 
-    public static DynamicSlotTimeSeries<TOut> Aggregate<TIn, TOut, TAggregator>(
-        DynamicSlotTimeSeries<TIn> source,
+    public static SlotTimeSeries<TOut> Aggregate<TIn, TOut, TAggregator>(
+        SlotTimeSeries<TIn> source,
         Period targetPeriod,
         TAggregator aggregator = default)
         where TIn : struct, INumber<TIn>
         where TOut : struct, INumber<TOut>
         where TAggregator : struct, IAggregator<TIn, TOut>
     {
-        TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(source, targetPeriod, TimeSeriesResultAdapter.DynamicSlot);
+        TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(source, targetPeriod, TimeSeriesResultAdapter.Slot);
 
         if (source.ExplicitPointCount == 0)
-            return new DynamicSlotTimeSeries<TOut>(targetPeriod);
+            return new SlotTimeSeries<TOut>(targetPeriod);
 
-        if (PeriodGeometry.TryGetFixedTicks(source.Period, out var sourceTicks) &&
-            PeriodGeometry.TryGetFixedTicks(targetPeriod, out var targetTicks) &&
-            targetTicks >= sourceTicks &&
-            targetTicks % sourceTicks == 0)
-        {
-            var factor = checked((int)(targetTicks / sourceTicks));
-            return source.AggregateSlots<TOut, TAggregator>(targetPeriod, factor, aggregator);
-        }
+        if (PeriodGeometry.TryGetSlotGrouping(source.Period, targetPeriod, out var factor, out var targetOrigin))
+            return source.AggregateSlots<TOut, TAggregator>(targetPeriod, factor, targetOrigin, aggregator);
 
-        return AggregateCalendar<TIn, TOut, TAggregator>(source, targetPeriod, aggregator);
+        return AggregateByTimestamp<TIn, TOut, TAggregator>(source, targetPeriod, aggregator);
     }
 
-    public static DynamicSlotTimeSeries<T> Sum<T>(DynamicSlotTimeSeries<T> source, Period targetPeriod)
+    public static SlotTimeSeries<T> Sum<T>(SlotTimeSeries<T> source, Period targetPeriod)
         where T : struct, INumber<T>
         => Aggregate<T, T, SumAggregator<T>>(source, targetPeriod);
 
-    public static DynamicSlotTimeSeries<T> Average<T>(DynamicSlotTimeSeries<T> source, Period targetPeriod)
+    public static SlotTimeSeries<T> Average<T>(SlotTimeSeries<T> source, Period targetPeriod)
         where T : struct, INumber<T>
         => Aggregate<T, T, AverageAggregator<T>>(source, targetPeriod);
 
-    public static DynamicSlotTimeSeries<T> Min<T>(DynamicSlotTimeSeries<T> source, Period targetPeriod)
+    public static SlotTimeSeries<T> Min<T>(SlotTimeSeries<T> source, Period targetPeriod)
         where T : struct, INumber<T>, IMinMaxValue<T>
         => Aggregate<T, T, MinAggregator<T>>(source, targetPeriod);
 
-    public static DynamicSlotTimeSeries<T> Max<T>(DynamicSlotTimeSeries<T> source, Period targetPeriod)
+    public static SlotTimeSeries<T> Max<T>(SlotTimeSeries<T> source, Period targetPeriod)
         where T : struct, INumber<T>, IMinMaxValue<T>
         => Aggregate<T, T, MaxAggregator<T>>(source, targetPeriod);
 
-    public static DynamicSlotTimeSeries<int> Count<T>(DynamicSlotTimeSeries<T> source, Period targetPeriod)
+    public static SlotTimeSeries<int> Count<T>(SlotTimeSeries<T> source, Period targetPeriod)
         where T : struct, INumber<T>
         => Aggregate<T, int, CountAggregator<T>>(source, targetPeriod);
 
-    public static DynamicSlotTimeSeries<T> Resample<T>(DynamicSlotTimeSeries<T> source, Period targetPeriod)
+    public static SlotTimeSeries<T> Resample<T>(SlotTimeSeries<T> source, Period targetPeriod)
         where T : struct, INumber<T>
         => Aggregate<T, T, IdentityAggregator<T>>(source, targetPeriod);
 
@@ -358,30 +297,6 @@ public static class TimeSeriesAggregation
     public static StepwiseTimeSeries<T> Resample<T>(StepwiseTimeSeries<T> source, Period targetPeriod)
         where T : struct, INumber<T>
         => Aggregate<T, T, IdentityAggregator<T>>(source, targetPeriod);
-
-    private static bool TryAggregateAsSparseTarget<TIn, TOut, TAggregator, TResult>(
-        IReadOnlyTimeSeries<TIn> source,
-        Period targetPeriod,
-        TimeSeriesResultTarget target,
-        out TResult? result,
-        TAggregator aggregator = default)
-        where TIn : struct, INumber<TIn>
-        where TOut : struct, INumber<TOut>
-        where TAggregator : struct, IAggregator<TIn, TOut>
-        where TResult : class, IReadOnlyTimeSeries<TOut>
-    {
-        var decision = TimeSeriesOperationPolicy.DecideSpecialization(source, targetPeriod, target);
-        if (!decision.IsValid)
-        {
-            result = null;
-            return false;
-        }
-
-        var sparse = Aggregate<TIn, TOut, TAggregator>(
-            (IReadOnlySparseTimeSeries<TIn>)source, targetPeriod, aggregator);
-        result = (TResult)TimeSeriesOperationPolicy.AdaptSparse(sparse, decision);
-        return true;
-    }
 
     private static (long[] Keys, TOut[] Values) AggregateSparsePoints<TIn, TOut, TAggregator>(
         IEnumerable<TimeSeriesPoint<TIn>> points,
@@ -508,18 +423,19 @@ public static class TimeSeriesAggregation
         return result;
     }
 
-    private static FixedSlotTimeSeries<TOut> AggregateCalendar<TIn, TOut, TAggregator>(
-        FixedSlotTimeSeries<TIn> source,
+    private static SlotTimeSeries<TOut> AggregateByTimestamp<TIn, TOut, TAggregator>(
+        SlotTimeSeries<TIn> source,
         Period targetPeriod,
         TAggregator aggregator)
         where TIn : struct, INumber<TIn>
         where TOut : struct, INumber<TOut>
         where TAggregator : struct, IAggregator<TIn, TOut>
     {
+        var grid = new PeriodGeometry.SlotGrid(targetPeriod, AlignMode.Truncate);
         var temp = new SortedDictionary<long, (TAggregator Aggregator, int Count)>();
         foreach (var point in source)
         {
-            var bucket = PeriodGeometry.FloorToBucket(point.Timestamp, targetPeriod).UtcTicks;
+            var bucket = grid.ToSlot(point.Timestamp);
             if (!temp.TryGetValue(bucket, out var state))
             {
                 state = (aggregator, 0);
@@ -532,51 +448,13 @@ public static class TimeSeriesAggregation
         }
 
         if (temp.Count == 0)
-            return new FixedSlotTimeSeries<TOut>(targetPeriod);
-
-        var resultWindow = new SlotWindow<TOut>(temp.Count);
-
-        foreach (var kvp in temp)
-        {
-            var slot = PeriodGeometry.ToSlot(new DateTimeOffset(kvp.Key, TimeSpan.Zero), targetPeriod);
-            resultWindow.Set(slot, kvp.Value.Aggregator.Complete(kvp.Value.Count));
-        }
-
-        return new FixedSlotTimeSeries<TOut>(targetPeriod, resultWindow);
-    }
-
-    private static DynamicSlotTimeSeries<TOut> AggregateCalendar<TIn, TOut, TAggregator>(
-        DynamicSlotTimeSeries<TIn> source,
-        Period targetPeriod,
-        TAggregator aggregator)
-        where TIn : struct, INumber<TIn>
-        where TOut : struct, INumber<TOut>
-        where TAggregator : struct, IAggregator<TIn, TOut>
-    {
-        var temp = new SortedDictionary<long, (TAggregator Aggregator, int Count)>();
-        foreach (var point in source)
-        {
-            var bucket = PeriodGeometry.ToSlot(PeriodGeometry.FloorToBucket(point.Timestamp, targetPeriod), targetPeriod);
-            if (!temp.TryGetValue(bucket, out var state))
-            {
-                state = (aggregator, 0);
-                state.Aggregator.Reset();
-            }
-
-            state.Aggregator.Add(point.Value);
-            state.Count++;
-            temp[bucket] = state;
-        }
-
-        if (temp.Count == 0)
-            return new DynamicSlotTimeSeries<TOut>(targetPeriod);
+            return new SlotTimeSeries<TOut>(targetPeriod);
 
         var resultWindow = new SlotWindow<TOut>(temp.Count);
 
         foreach (var kvp in temp)
             resultWindow.Set(kvp.Key, kvp.Value.Aggregator.Complete(kvp.Value.Count));
 
-        return new DynamicSlotTimeSeries<TOut>(targetPeriod, AlignMode.Strict, resultWindow);
+        return new SlotTimeSeries<TOut>(targetPeriod, AlignMode.Strict, resultWindow);
     }
-
 }

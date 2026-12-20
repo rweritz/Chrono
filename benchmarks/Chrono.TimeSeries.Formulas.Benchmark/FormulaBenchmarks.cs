@@ -18,7 +18,7 @@ public class FormulaBenchmarks
     public void Setup()
     {
         var catalog = new SeriesCatalog<double>();
-        var demand = new FixedSlotTimeSeries<double>(Period.Hour);
+        var demand = new SlotTimeSeries<double>(Period.Hour);
         var generation = new SortedArrayTimeSeries<double>(Period.Hour);
         for (int i = 0; i < Hours; i++)
         {

@@ -145,20 +145,11 @@ public sealed class ConstantTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="FixedSlotTimeSeries{T}"/>.
+    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
     /// </summary>
-    public ConstantTimeSeriesGeneratorBuilder<T> AsFixedSlot()
+    public ConstantTimeSeriesGeneratorBuilder<T> AsSlot()
     {
-        _shape = ChronoSeriesShape.FixedSlot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes a <see cref="DynamicSlotTimeSeries{T}"/>.
-    /// </summary>
-    public ConstantTimeSeriesGeneratorBuilder<T> AsDynamicSlot()
-    {
-        _shape = ChronoSeriesShape.DynamicSlot;
+        _shape = ChronoSeriesShape.Slot;
         return this;
     }
 
@@ -257,20 +248,11 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="FixedSlotTimeSeries{T}"/>.
+    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
     /// </summary>
-    public RandomWalkTimeSeriesGeneratorBuilder<T> AsFixedSlot()
+    public RandomWalkTimeSeriesGeneratorBuilder<T> AsSlot()
     {
-        _shape = ChronoSeriesShape.FixedSlot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes a <see cref="DynamicSlotTimeSeries{T}"/>.
-    /// </summary>
-    public RandomWalkTimeSeriesGeneratorBuilder<T> AsDynamicSlot()
-    {
-        _shape = ChronoSeriesShape.DynamicSlot;
+        _shape = ChronoSeriesShape.Slot;
         return this;
     }
 
@@ -356,20 +338,11 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="FixedSlotTimeSeries{T}"/>.
+    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
     /// </summary>
-    public LinearTrendTimeSeriesGeneratorBuilder<T> AsFixedSlot()
+    public LinearTrendTimeSeriesGeneratorBuilder<T> AsSlot()
     {
-        _shape = ChronoSeriesShape.FixedSlot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes a <see cref="DynamicSlotTimeSeries{T}"/>.
-    /// </summary>
-    public LinearTrendTimeSeriesGeneratorBuilder<T> AsDynamicSlot()
-    {
-        _shape = ChronoSeriesShape.DynamicSlot;
+        _shape = ChronoSeriesShape.Slot;
         return this;
     }
 
@@ -461,20 +434,11 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="FixedSlotTimeSeries{T}"/>.
+    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
     /// </summary>
-    public StepFunctionTimeSeriesGeneratorBuilder<T> AsFixedSlot()
+    public StepFunctionTimeSeriesGeneratorBuilder<T> AsSlot()
     {
-        _shape = ChronoSeriesShape.FixedSlot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes a <see cref="DynamicSlotTimeSeries{T}"/>.
-    /// </summary>
-    public StepFunctionTimeSeriesGeneratorBuilder<T> AsDynamicSlot()
-    {
-        _shape = ChronoSeriesShape.DynamicSlot;
+        _shape = ChronoSeriesShape.Slot;
         return this;
     }
 
@@ -596,20 +560,11 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="FixedSlotTimeSeries{T}"/>.
+    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
     /// </summary>
-    public SeasonalTimeSeriesGeneratorBuilder<T> AsFixedSlot()
+    public SeasonalTimeSeriesGeneratorBuilder<T> AsSlot()
     {
-        _shape = ChronoSeriesShape.FixedSlot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes a <see cref="DynamicSlotTimeSeries{T}"/>.
-    /// </summary>
-    public SeasonalTimeSeriesGeneratorBuilder<T> AsDynamicSlot()
-    {
-        _shape = ChronoSeriesShape.DynamicSlot;
+        _shape = ChronoSeriesShape.Slot;
         return this;
     }
 
@@ -708,20 +663,11 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="FixedSlotTimeSeries{T}"/>.
+    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
     /// </summary>
-    public SawtoothTimeSeriesGeneratorBuilder<T> AsFixedSlot()
+    public SawtoothTimeSeriesGeneratorBuilder<T> AsSlot()
     {
-        _shape = ChronoSeriesShape.FixedSlot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes a <see cref="DynamicSlotTimeSeries{T}"/>.
-    /// </summary>
-    public SawtoothTimeSeriesGeneratorBuilder<T> AsDynamicSlot()
-    {
-        _shape = ChronoSeriesShape.DynamicSlot;
+        _shape = ChronoSeriesShape.Slot;
         return this;
     }
 
@@ -810,20 +756,11 @@ public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="FixedSlotTimeSeries{T}"/>.
+    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
     /// </summary>
-    public ImpulseTimeSeriesGeneratorBuilder<T> AsFixedSlot()
+    public ImpulseTimeSeriesGeneratorBuilder<T> AsSlot()
     {
-        _shape = ChronoSeriesShape.FixedSlot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes a <see cref="DynamicSlotTimeSeries{T}"/>.
-    /// </summary>
-    public ImpulseTimeSeriesGeneratorBuilder<T> AsDynamicSlot()
-    {
-        _shape = ChronoSeriesShape.DynamicSlot;
+        _shape = ChronoSeriesShape.Slot;
         return this;
     }
 
@@ -946,8 +883,7 @@ internal static class TimeSeriesGeneratorBuilderSupport
         shape switch
         {
             ChronoSeriesShape.SortedArray => new SortedArrayTimeSeries<T>(period, capacity),
-            ChronoSeriesShape.FixedSlot => new FixedSlotTimeSeries<T>(period, capacity),
-            ChronoSeriesShape.DynamicSlot => new DynamicSlotTimeSeries<T>(period, capacity: capacity),
+            ChronoSeriesShape.Slot => new SlotTimeSeries<T>(period, capacity: capacity),
             _ => throw new NotSupportedException($"Series shape {shape} is not supported."),
         };
 

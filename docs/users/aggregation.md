@@ -5,7 +5,7 @@ The `TimeSeriesAggregation` static class rolls up time series data from a finer 
 ## Quick Example
 
 ```csharp
-var series = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
+var series = new SlotTimeSeries<int>(Period.FiveMinutes);
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
 // 12 five-minute data points (one hour of data)
@@ -116,7 +116,11 @@ var hourly = TimeSeriesAggregation.Sum(fiveMinSeries, Period.Hour);
 var daily = TimeSeriesAggregation.Sum(hourlySeries, Period.Day);
 ```
 
-### Fixed-to-Calendar Aggregation
+Weeks begin at Monday 00:00 UTC. For example, a daily observation on Thursday, January 4, 2024 contributes to the week starting January 1. A partial week keeps its Monday timestamp, and empty weeks remain absent.
+
+### Calendar Aggregation
+
+For calendar grids with an integral ratio, such as month to year, slot series group by the number of source months in each target bucket.
 
 When aggregating a fixed-length period into a calendar period (e.g., hourly → monthly), the library iterates over the source and floors each timestamp to its calendar bucket:
 
@@ -145,26 +149,26 @@ The same sparse semantics are also available through `IReadOnlySparseTimeSeries<
 
 That family distinction also applies to `TimeSeriesAggregation.Count(...)`: sparse inputs count explicit points, while bounded stepwise inputs count logical slots inside the logical range.
 
-## FixedSlotTimeSeries vs SortedArrayTimeSeries Aggregation
+## SlotTimeSeries vs SortedArrayTimeSeries Aggregation
 
 Both series types have full aggregation support with the same method names:
 
 ```csharp
-// FixedSlotTimeSeries input → FixedSlotTimeSeries output
-FixedSlotTimeSeries<T> result = TimeSeriesAggregation.Sum(regularSeries, Period.Hour);
+// SlotTimeSeries input → SlotTimeSeries output
+SlotTimeSeries<T> result = TimeSeriesAggregation.Sum(regularSeries, Period.Hour);
 
 // SortedArrayTimeSeries input → SortedArrayTimeSeries output
-SortedArrayTimeSeries<T> result = TimeSeriesAggregation.Sum(sparseSeries, Period.Hour);
+SortedArrayTimeSeries<T> sparseResult = TimeSeriesAggregation.Sum(sparseSeries, Period.Hour);
 ```
 
-The return type matches the input type, so you stay in the same storage model throughout your pipeline.
+These concrete overloads preserve the storage type. Passing a series as `IReadOnlySparseTimeSeries<T>` yields a sorted array. Use `TryAggregateAsSlotTimeSeries` or `TryResampleAsSlotTimeSeries` to request slot storage for a standard target period.
 
 ## Empty Series
 
 Aggregating an empty series returns a new empty series of the target period:
 
 ```csharp
-var empty = new FixedSlotTimeSeries<double>(Period.FiveMinutes);
+var empty = new SlotTimeSeries<double>(Period.FiveMinutes);
 var result = TimeSeriesAggregation.Sum(empty, Period.Hour);
 Console.WriteLine(result.ExplicitPointCount); // 0
 ```
@@ -174,7 +178,7 @@ Console.WriteLine(result.ExplicitPointCount); // 0
 Aggregation only produces output buckets that contain at least one source data point. If a bucket has no source values (e.g., an hour with no 5-minute readings), it is simply absent from the result:
 
 ```csharp
-var series = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
+var series = new SlotTimeSeries<int>(Period.FiveMinutes);
 series[hour0.AddMinutes(0)] = 1;
 series[hour0.AddMinutes(5)] = 2;
 // hour1 has no data

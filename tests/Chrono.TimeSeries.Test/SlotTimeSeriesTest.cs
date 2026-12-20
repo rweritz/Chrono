@@ -2,8 +2,15 @@ using FluentAssertions;
 
 namespace Chrono.TimeSeries.Test;
 
-public class DynamicSlotTimeSeriesTest
+public class SlotTimeSeriesTest
 {
+    [Fact]
+    public void Constructor_ShouldRejectNonStandardPeriods()
+    {
+        var create = () => new SlotTimeSeries<int>(Period.NonStandard);
+        create.Should().Throw<NotSupportedException>();
+    }
+
     [Theory]
     [InlineData(Period.FiveMinutes)]
     [InlineData(Period.QuaterHour)]
@@ -20,7 +27,7 @@ public class DynamicSlotTimeSeriesTest
     {
         var t1 = Aligned(period);
         var t2 = Next(period, t1);
-        var series = new DynamicSlotTimeSeries<int>(period);
+        var series = new SlotTimeSeries<int>(period);
 
         series[t1] = 10;
         series[t2] = 20;
@@ -46,7 +53,7 @@ public class DynamicSlotTimeSeriesTest
     [InlineData(Period.Year)]
     public void StrictMode_MisalignedTimestamps_ShouldThrow(Period period)
     {
-        var series = new DynamicSlotTimeSeries<int>(period);
+        var series = new SlotTimeSeries<int>(period);
         var misaligned = Misaligned(period);
 
         var act = () => series[misaligned] = 1;
@@ -66,7 +73,7 @@ public class DynamicSlotTimeSeriesTest
     {
         var aligned = Aligned(period);
         var misaligned = Misaligned(period);
-        var series = new DynamicSlotTimeSeries<int>(period, AlignMode.Truncate);
+        var series = new SlotTimeSeries<int>(period, AlignMode.Truncate);
 
         series[misaligned] = 7;
 
@@ -84,7 +91,7 @@ public class DynamicSlotTimeSeriesTest
         DateTimeOffset endExclusive,
         DateTimeOffset[] expectedTimestamps)
     {
-        var series = new DynamicSlotTimeSeries<int>(period, AlignMode.Truncate);
+        var series = new SlotTimeSeries<int>(period, AlignMode.Truncate);
 
         series.SetSegment(startInclusive, endExclusive, 7);
 
@@ -97,7 +104,7 @@ public class DynamicSlotTimeSeriesTest
         var period = Period.Month;
         var t1 = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var t2 = new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = new DynamicSlotTimeSeries<decimal>(period);
+        var series = new SlotTimeSeries<decimal>(period);
         series[t1] = 1.5m;
         series[t2] = 2.5m;
 

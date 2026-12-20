@@ -4,8 +4,7 @@ namespace Chrono.TimeSeries.Benchmark;
 
 public enum DenseFixedStepImplementation
 {
-    FixedSlot,
-    DynamicSlot,
+    Slot,
     SortedArray
 }
 
@@ -18,19 +17,15 @@ public class DenseFixedStepBenchmarks
     private const Period ResampleTargetPeriod = Period.FiveMinutes;
 
     private DenseFixedStepBenchmarkData _data = null!;
-    private FixedSlotTimeSeries<double> _fixedSlotA = null!;
-    private FixedSlotTimeSeries<double> _fixedSlotB = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotA = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotB = null!;
+    private SlotTimeSeries<double> _slotA = null!;
+    private SlotTimeSeries<double> _slotB = null!;
     private SortedArrayTimeSeries<double> _sortedArrayA = null!;
     private SortedArrayTimeSeries<double> _sortedArrayB = null!;
-    private FixedSlotTimeSeries<double> _fixedSlotResample = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotResample = null!;
+    private SlotTimeSeries<double> _slotResample = null!;
     private SortedArrayTimeSeries<double> _sortedArrayResample = null!;
 
     [Params(
-        DenseFixedStepImplementation.FixedSlot,
-        DenseFixedStepImplementation.DynamicSlot,
+        DenseFixedStepImplementation.Slot,
         DenseFixedStepImplementation.SortedArray)]
     public DenseFixedStepImplementation Implementation { get; set; }
 
@@ -42,24 +37,18 @@ public class DenseFixedStepBenchmarks
     {
         _data = DenseFixedStepBenchmarkDataFactory.Create(PointCount);
 
-        _fixedSlotA = new FixedSlotTimeSeries<double>(DenseSourcePeriod, PointCount);
-        _fixedSlotB = new FixedSlotTimeSeries<double>(DenseSourcePeriod, PointCount);
-        _dynamicSlotA = new DynamicSlotTimeSeries<double>(DenseSourcePeriod, AlignMode.Strict, PointCount);
-        _dynamicSlotB = new DynamicSlotTimeSeries<double>(DenseSourcePeriod, AlignMode.Strict, PointCount);
+        _slotA = new SlotTimeSeries<double>(DenseSourcePeriod, AlignMode.Strict, PointCount);
+        _slotB = new SlotTimeSeries<double>(DenseSourcePeriod, AlignMode.Strict, PointCount);
         _sortedArrayA = new SortedArrayTimeSeries<double>(DenseSourcePeriod, PointCount);
         _sortedArrayB = new SortedArrayTimeSeries<double>(DenseSourcePeriod, PointCount);
-        _fixedSlotResample = new FixedSlotTimeSeries<double>(ResampleSourcePeriod, PointCount);
-        _dynamicSlotResample = new DynamicSlotTimeSeries<double>(ResampleSourcePeriod, AlignMode.Strict, PointCount);
+        _slotResample = new SlotTimeSeries<double>(ResampleSourcePeriod, AlignMode.Strict, PointCount);
         _sortedArrayResample = new SortedArrayTimeSeries<double>(ResampleSourcePeriod, PointCount);
 
-        FillSeries(_fixedSlotA, _data.OrderedTimestamps, _data.Values, 0d);
-        FillSeries(_fixedSlotB, _data.OrderedTimestamps, _data.Values, 1d);
-        FillSeries(_dynamicSlotA, _data.OrderedTimestamps, _data.Values, 0d);
-        FillSeries(_dynamicSlotB, _data.OrderedTimestamps, _data.Values, 1d);
+        FillSeries(_slotA, _data.OrderedTimestamps, _data.Values, 0d);
+        FillSeries(_slotB, _data.OrderedTimestamps, _data.Values, 1d);
         FillSeries(_sortedArrayA, _data.OrderedTimestamps, _data.Values, 0d);
         FillSeries(_sortedArrayB, _data.OrderedTimestamps, _data.Values, 1d);
-        FillSeries(_fixedSlotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
-        FillSeries(_dynamicSlotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
+        FillSeries(_slotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
         FillSeries(_sortedArrayResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
     }
 
@@ -85,14 +74,12 @@ public class DenseFixedStepBenchmarks
     [Benchmark]
     public double RandomLookup() => SumLookups(ActiveSeriesA(), _data.RandomLookupTimestamps);
 
-    // The FixedSlot cases exercise SlotWindow's optimized dense result construction.
     [Benchmark]
     [BenchmarkCategory("SlotWindowResultConstruction")]
     public object ScalarAdd() =>
         Implementation switch
         {
-            DenseFixedStepImplementation.FixedSlot => TimeSeriesMath.Add(_fixedSlotA, 5d),
-            DenseFixedStepImplementation.DynamicSlot => TimeSeriesMath.Add(_dynamicSlotA, 5d),
+            DenseFixedStepImplementation.Slot => TimeSeriesMath.Add(_slotA, 5d),
             DenseFixedStepImplementation.SortedArray => TimeSeriesMath.Add(_sortedArrayA, 5d),
             _ => throw new NotSupportedException()
         };
@@ -102,8 +89,7 @@ public class DenseFixedStepBenchmarks
     public object ScalarMultiply() =>
         Implementation switch
         {
-            DenseFixedStepImplementation.FixedSlot => TimeSeriesMath.Multiply(_fixedSlotA, 1.5d),
-            DenseFixedStepImplementation.DynamicSlot => TimeSeriesMath.Multiply(_dynamicSlotA, 1.5d),
+            DenseFixedStepImplementation.Slot => TimeSeriesMath.Multiply(_slotA, 1.5d),
             DenseFixedStepImplementation.SortedArray => TimeSeriesMath.Multiply(_sortedArrayA, 1.5d),
             _ => throw new NotSupportedException()
         };
@@ -113,8 +99,7 @@ public class DenseFixedStepBenchmarks
     public object BinaryAdd() =>
         Implementation switch
         {
-            DenseFixedStepImplementation.FixedSlot => TimeSeriesMath.Add(_fixedSlotA, _fixedSlotB),
-            DenseFixedStepImplementation.DynamicSlot => TimeSeriesMath.Add(_dynamicSlotA, _dynamicSlotB),
+            DenseFixedStepImplementation.Slot => TimeSeriesMath.Add(_slotA, _slotB),
             DenseFixedStepImplementation.SortedArray => TimeSeriesMath.Add(_sortedArrayA, _sortedArrayB),
             _ => throw new NotSupportedException()
         };
@@ -123,8 +108,7 @@ public class DenseFixedStepBenchmarks
     public object BinaryMultiply() =>
         Implementation switch
         {
-            DenseFixedStepImplementation.FixedSlot => TimeSeriesMath.Multiply(_fixedSlotA, _fixedSlotB),
-            DenseFixedStepImplementation.DynamicSlot => TimeSeriesMath.Multiply(_dynamicSlotA, _dynamicSlotB),
+            DenseFixedStepImplementation.Slot => TimeSeriesMath.Multiply(_slotA, _slotB),
             DenseFixedStepImplementation.SortedArray => TimeSeriesMath.Multiply(_sortedArrayA, _sortedArrayB),
             _ => throw new NotSupportedException()
         };
@@ -133,8 +117,7 @@ public class DenseFixedStepBenchmarks
     public object AggregateSum() =>
         Implementation switch
         {
-            DenseFixedStepImplementation.FixedSlot => TimeSeriesAggregation.Sum(_fixedSlotA, AggregationTargetPeriod),
-            DenseFixedStepImplementation.DynamicSlot => TimeSeriesAggregation.Sum(_dynamicSlotA, AggregationTargetPeriod),
+            DenseFixedStepImplementation.Slot => TimeSeriesAggregation.Sum(_slotA, AggregationTargetPeriod),
             DenseFixedStepImplementation.SortedArray => TimeSeriesAggregation.Sum(_sortedArrayA, AggregationTargetPeriod),
             _ => throw new NotSupportedException()
         };
@@ -143,8 +126,7 @@ public class DenseFixedStepBenchmarks
     public object AggregateAverage() =>
         Implementation switch
         {
-            DenseFixedStepImplementation.FixedSlot => TimeSeriesAggregation.Average(_fixedSlotA, AggregationTargetPeriod),
-            DenseFixedStepImplementation.DynamicSlot => TimeSeriesAggregation.Average(_dynamicSlotA, AggregationTargetPeriod),
+            DenseFixedStepImplementation.Slot => TimeSeriesAggregation.Average(_slotA, AggregationTargetPeriod),
             DenseFixedStepImplementation.SortedArray => TimeSeriesAggregation.Average(_sortedArrayA, AggregationTargetPeriod),
             _ => throw new NotSupportedException()
         };
@@ -153,8 +135,7 @@ public class DenseFixedStepBenchmarks
     public object Resample() =>
         Implementation switch
         {
-            DenseFixedStepImplementation.FixedSlot => TimeSeriesAggregation.Resample((IReadOnlySparseTimeSeries<double>)_fixedSlotResample, ResampleTargetPeriod),
-            DenseFixedStepImplementation.DynamicSlot => TimeSeriesAggregation.Resample(_dynamicSlotResample, ResampleTargetPeriod),
+            DenseFixedStepImplementation.Slot => TimeSeriesAggregation.Resample(_slotResample, ResampleTargetPeriod),
             DenseFixedStepImplementation.SortedArray => TimeSeriesAggregation.Resample(_sortedArrayResample, ResampleTargetPeriod),
             _ => throw new NotSupportedException()
         };
@@ -162,8 +143,7 @@ public class DenseFixedStepBenchmarks
     private ISparseTimeSeries<double> ActiveSeriesA() =>
         Implementation switch
         {
-            DenseFixedStepImplementation.FixedSlot => _fixedSlotA,
-            DenseFixedStepImplementation.DynamicSlot => _dynamicSlotA,
+            DenseFixedStepImplementation.Slot => _slotA,
             DenseFixedStepImplementation.SortedArray => _sortedArrayA,
             _ => throw new NotSupportedException()
         };
@@ -172,8 +152,7 @@ public class DenseFixedStepBenchmarks
     {
         ISparseTimeSeries<double> series = Implementation switch
         {
-            DenseFixedStepImplementation.FixedSlot => new FixedSlotTimeSeries<double>(DenseSourcePeriod, capacity),
-            DenseFixedStepImplementation.DynamicSlot => new DynamicSlotTimeSeries<double>(DenseSourcePeriod, AlignMode.Strict, capacity),
+            DenseFixedStepImplementation.Slot => new SlotTimeSeries<double>(DenseSourcePeriod, AlignMode.Strict, capacity),
             DenseFixedStepImplementation.SortedArray => new SortedArrayTimeSeries<double>(DenseSourcePeriod, capacity),
             _ => throw new NotSupportedException()
         };

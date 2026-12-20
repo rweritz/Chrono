@@ -8,13 +8,18 @@ At the shared read-only level, `IReadOnlyTimeSeries<T>` exposes `MinDate` and `M
 
 Sparse time series only contain explicitly stored points. They implement `ISparseTimeSeries<T>`, expose `ExplicitPointCount`, and enumerate stored points through `GetPoints()`.
 
-### FixedSlotTimeSeries\<T\>
+### SlotTimeSeries\<T\>
 
-Dense slot-indexed storage for fixed-length periods (`FiveMinutes` through `Week`).
+A contiguous array holds values and a bitset records which slots are present. All 11 standard periods support strict UTC alignment (the default) and `AlignMode.Truncate`.
 
-- O(1) reads/writes by absolute slot
-- Best raw performance for fixed cadence data
-- Not suitable for variable-length calendar periods
+- Reads and writes inside the allocated window use O(1) indexing by ticks or calendar months.
+- Expanding the window can reallocate storage. Memory scales with the span between observations, including gaps.
+- Truncation floors timestamps to the enclosing UTC bucket. Arithmetic and aggregation produce strictly aligned results.
+
+```csharp
+var samples = new SlotTimeSeries<double>(Period.FiveMinutes, capacity: 10_000);
+var invoices = new SlotTimeSeries<double>(Period.Month, AlignMode.Truncate);
+```
 
 ### SortedArrayTimeSeries\<T\>
 
@@ -23,14 +28,6 @@ Sorted parallel arrays (`long` ticks + values), with binary-search access.
 - Supports all periods, including `NonStandard`
 - Memory usage proportional to point count
 - Canonical UTC-grid validation for every standard period
-
-### DynamicSlotTimeSeries\<T\>
-
-Calendar-aware slot-indexed storage for all periods except `NonStandard`.
-
-- O(1) slot operations with calendar slot math
-- Supports `AlignMode.Strict` and `AlignMode.Truncate`
-- Best when you need fast access for calendar periods (`Month`, `QuaterYear`, etc.)
 
 ## Bounded stepwise time series
 
@@ -42,11 +39,11 @@ Calendar-aware slot-indexed storage for all periods except `NonStandard`.
 
 ## Quick Comparison
 
-| Criterion | FixedSlotTimeSeries | SortedArrayTimeSeries | DynamicSlotTimeSeries | StepwiseTimeSeries |
-|---|---|---|---|---|
-| Family | Sparse | Sparse | Sparse | Bounded stepwise |
-| Period support | Fixed only | All (incl. NonStandard) | All except NonStandard | All except NonStandard |
-| Read semantics | Explicit points only | Explicit points only | Explicit points only | Dense logical reads in logical range |
-| Count surface | `ExplicitPointCount` | `ExplicitPointCount` | `ExplicitPointCount` | `LogicalSlotCount` + `ChangePointCount` |
-| Enumeration surface | `GetPoints()` | `GetPoints()` | `GetPoints()` | `GetChangePoints()` |
-| Alignment mode | Strict canonical UTC grid | Strict canonical UTC grid | Canonical UTC grid, Strict/Truncate | Strict canonical UTC grid |
+| Criterion | SlotTimeSeries | SortedArrayTimeSeries | StepwiseTimeSeries |
+|---|---|---|---|
+| Family | Sparse | Sparse | Bounded stepwise |
+| Period support | All standard | All including NonStandard | All standard |
+| Read semantics | Explicit points only | Explicit points only | Dense logical reads in logical range |
+| Count surface | `ExplicitPointCount` | `ExplicitPointCount` | `LogicalSlotCount` + `ChangePointCount` |
+| Enumeration surface | `GetPoints()` | `GetPoints()` | `GetChangePoints()` |
+| UTC alignment | Strict or truncate | Strict for standard periods | Strict |

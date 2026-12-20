@@ -13,7 +13,7 @@ public sealed class InMemoryFormulaTest
     {
         var catalog = new SeriesCatalog<double>();
         var rate = new StepwiseTimeSeries<double>(Period.Hour, _start, _start.AddHours(3), 5);
-        var demand = new FixedSlotTimeSeries<double>(Period.Hour)
+        var demand = new SlotTimeSeries<double>(Period.Hour)
         {
             [_start] = 2,
             [_start.AddHours(2)] = 3,
@@ -41,7 +41,7 @@ public sealed class InMemoryFormulaTest
         var series = new SeriesDescriptor(Guid.NewGuid(), "sales", "Sales", "EUR", Period.Month);
         var engine = new FormulaEngine(new SeriesCatalog([series]));
         var compiled = engine.Compile("sum(sales, 1y)");
-        var data = new DynamicSlotTimeSeries<double>(Period.Month)
+        var data = new SlotTimeSeries<double>(Period.Month)
         {
             [_start] = 10, [_start.AddMonths(11)] = 20, [_start.AddMonths(12)] = 40
         };

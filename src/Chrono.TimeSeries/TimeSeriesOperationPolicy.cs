@@ -12,8 +12,7 @@ internal enum TimeSeriesSemanticFamily
 internal enum TimeSeriesResultTarget
 {
     Compatibility,
-    FixedSlot,
-    DynamicSlot,
+    Slot,
     BoundedStepwise
 }
 
@@ -21,8 +20,7 @@ internal enum TimeSeriesResultAdapter
 {
     None,
     SortedArray,
-    FixedSlot,
-    DynamicSlot,
+    Slot,
     BoundedStepwise
 }
 
@@ -54,12 +52,9 @@ internal static class TimeSeriesOperationPolicy
                 TimeSeriesSemanticFamily.Sparse or TimeSeriesSemanticFamily.Mixed => TimeSeriesResultAdapter.SortedArray,
                 _ => TimeSeriesResultAdapter.None
             },
-            TimeSeriesResultTarget.FixedSlot
+            TimeSeriesResultTarget.Slot
                 when semanticFamily is TimeSeriesSemanticFamily.Sparse or TimeSeriesSemanticFamily.Mixed &&
-                     PeriodGeometry.TryGetFixedTicks(resultPeriod, out _) => TimeSeriesResultAdapter.FixedSlot,
-            TimeSeriesResultTarget.DynamicSlot
-                when semanticFamily is TimeSeriesSemanticFamily.Sparse or TimeSeriesSemanticFamily.Mixed &&
-                     resultPeriod != Period.NonStandard => TimeSeriesResultAdapter.DynamicSlot,
+                     resultPeriod != Period.NonStandard => TimeSeriesResultAdapter.Slot,
             TimeSeriesResultTarget.BoundedStepwise
                 when semanticFamily == TimeSeriesSemanticFamily.BoundedStepwise &&
                      resultPeriod != Period.NonStandard => TimeSeriesResultAdapter.BoundedStepwise,
@@ -89,8 +84,7 @@ internal static class TimeSeriesOperationPolicy
     {
         var target = source switch
         {
-            FixedSlotTimeSeries<T> => TimeSeriesResultTarget.FixedSlot,
-            DynamicSlotTimeSeries<T> => TimeSeriesResultTarget.DynamicSlot,
+            SlotTimeSeries<T> => TimeSeriesResultTarget.Slot,
             SortedArrayTimeSeries<T> => TimeSeriesResultTarget.Compatibility,
             StepwiseTimeSeries<T> => TimeSeriesResultTarget.BoundedStepwise,
             _ => TimeSeriesResultTarget.Compatibility
@@ -184,8 +178,7 @@ internal static class TimeSeriesOperationPolicy
         => decision.Adapter switch
         {
             TimeSeriesResultAdapter.SortedArray => ToSortedArrayTimeSeries(source),
-            TimeSeriesResultAdapter.FixedSlot => ToFixedSlotTimeSeries(source),
-            TimeSeriesResultAdapter.DynamicSlot => ToDynamicSlotTimeSeries(source),
+            TimeSeriesResultAdapter.Slot => ToSlotTimeSeries(source),
             _ => throw new InvalidOperationException($"{decision.Target} does not select a sparse result adapter.")
         };
 
@@ -209,21 +202,13 @@ internal static class TimeSeriesOperationPolicy
         return new SortedArrayTimeSeries<T>(source.Period, keys, values, index);
     }
 
-    public static DynamicSlotTimeSeries<T> ToDynamicSlotTimeSeries<T>(IReadOnlySparseTimeSeries<T> source)
-        where T : struct, INumber<T>
-        => new(source.Period, AlignMode.Strict, ToSlotWindow(source));
-
-    public static FixedSlotTimeSeries<T> ToFixedSlotTimeSeries<T>(IReadOnlySparseTimeSeries<T> source)
-        where T : struct, INumber<T>
-        => new(source.Period, ToSlotWindow(source));
-
-    private static SlotWindow<T> ToSlotWindow<T>(IReadOnlySparseTimeSeries<T> source)
+    public static SlotTimeSeries<T> ToSlotTimeSeries<T>(IReadOnlySparseTimeSeries<T> source)
         where T : struct, INumber<T>
     {
-        var window = new SlotWindow<T>(source.ExplicitPointCount);
+        var result = new SlotTimeSeries<T>(source.Period, source.ExplicitPointCount);
         foreach (var point in source.GetPoints())
-            window.Set(PeriodGeometry.ToSlot(point.Timestamp, source.Period), point.Value);
+            result[point.Timestamp] = point.Value;
 
-        return window;
+        return result;
     }
 }

@@ -11,12 +11,7 @@ public enum ChronoSeriesShape
     SortedArray,
 
     /// <summary>
-    /// Materializes a <c>FixedSlotTimeSeries&lt;T&gt;</c>.
+    /// Materializes a <c>SlotTimeSeries&lt;T&gt;</c>.
     /// </summary>
-    FixedSlot,
-
-    /// <summary>
-    /// Materializes a <c>DynamicSlotTimeSeries&lt;T&gt;</c>.
-    /// </summary>
-    DynamicSlot,
+    Slot,
 }

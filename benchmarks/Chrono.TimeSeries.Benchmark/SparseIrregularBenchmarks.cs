@@ -5,7 +5,7 @@ namespace Chrono.TimeSeries.Benchmark;
 public enum SparseIrregularImplementation
 {
     SortedArray,
-    DynamicSlot
+    Slot
 }
 
 public enum SparseIrregularShape
@@ -248,18 +248,16 @@ public class SparseIrregularBenchmarks
     private SparseIrregularBenchmarkData _data = null!;
     private SortedArrayTimeSeries<double> _sortedArrayA = null!;
     private SortedArrayTimeSeries<double> _sortedArrayB = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotA = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotB = null!;
+    private SlotTimeSeries<double> _slotA = null!;
+    private SlotTimeSeries<double> _slotB = null!;
     private SortedArrayTimeSeries<double> _sortedArrayResample = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotResample = null!;
+    private SlotTimeSeries<double> _slotResample = null!;
 
     public IEnumerable<SparseIrregularCase> Cases =>
     [
-        // FixedSlotTimeSeries is intentionally excluded: this scenario models irregular sparse data,
-        // while FixedSlot is optimized for dense fixed-step windows and would pay for empty slots.
         new(SparseIrregularImplementation.SortedArray, SparseIrregularShape.Wide),
         new(SparseIrregularImplementation.SortedArray, SparseIrregularShape.Clustered),
-        new(SparseIrregularImplementation.DynamicSlot, SparseIrregularShape.Clustered)
+        new(SparseIrregularImplementation.Slot, SparseIrregularShape.Clustered)
     ];
 
     [ParamsSource(nameof(Cases))]
@@ -274,20 +272,20 @@ public class SparseIrregularBenchmarks
         _data = SparseIrregularBenchmarkDataFactory.Create(Case.Shape, PointCount);
         _sortedArrayA = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
         _sortedArrayB = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
-        _dynamicSlotA = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
-        _dynamicSlotB = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
+        _slotA = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
+        _slotB = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
         _sortedArrayResample = new SortedArrayTimeSeries<double>(ResampleSourcePeriod, PointCount);
-        _dynamicSlotResample = new DynamicSlotTimeSeries<double>(ResampleSourcePeriod, AlignMode.Strict, PointCount);
+        _slotResample = new SlotTimeSeries<double>(ResampleSourcePeriod, AlignMode.Strict, PointCount);
 
         FillSeries(_sortedArrayA, _data.OrderedTimestamps, _data.Values, 0d);
         FillSeries(_sortedArrayB, _data.BinaryRightTimestamps, _data.BinaryRightValues, 0d);
         FillSeries(_sortedArrayResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
 
-        if (Case.Implementation == SparseIrregularImplementation.DynamicSlot)
+        if (Case.Implementation == SparseIrregularImplementation.Slot)
         {
-            FillSeries(_dynamicSlotA, _data.OrderedTimestamps, _data.Values, 0d);
-            FillSeries(_dynamicSlotB, _data.BinaryRightTimestamps, _data.BinaryRightValues, 0d);
-            FillSeries(_dynamicSlotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
+            FillSeries(_slotA, _data.OrderedTimestamps, _data.Values, 0d);
+            FillSeries(_slotB, _data.BinaryRightTimestamps, _data.BinaryRightValues, 0d);
+            FillSeries(_slotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
         }
     }
 
@@ -302,7 +300,7 @@ public class SparseIrregularBenchmarks
     [Benchmark]
     public int RandomInsert()
     {
-        var series = CreateEmptySeries(preWindowDynamicSlot: true);
+        var series = CreateEmptySeries(preWindowSlot: true);
         FillSeries(series, _data.OrderedTimestamps, _data.Values, _data.RandomInsertIndices, 0d);
         return series.ExplicitPointCount;
     }
@@ -319,7 +317,7 @@ public class SparseIrregularBenchmarks
     [Benchmark]
     public int ClusteredContiguousSetSegment()
     {
-        var series = CreateEmptySeries(preWindowDynamicSlot: true);
+        var series = CreateEmptySeries(preWindowSlot: true);
         for (var i = 0; i < _data.SegmentStarts.Length; i++)
             series.SetSegment(_data.SegmentStarts[i], _data.SegmentEnds[i], i + 1d);
 
@@ -329,7 +327,7 @@ public class SparseIrregularBenchmarks
     [Benchmark]
     public int Remove()
     {
-        var series = CreateEmptySeries(preWindowDynamicSlot: true);
+        var series = CreateEmptySeries(preWindowSlot: true);
         FillSeries(series, _data.OrderedTimestamps, _data.Values, 0d);
 
         for (var i = 0; i < _data.RemoveIndices.Length; i++)
@@ -343,7 +341,7 @@ public class SparseIrregularBenchmarks
         Case.Implementation switch
         {
             SparseIrregularImplementation.SortedArray => TimeSeriesMath.Multiply(_sortedArrayA, 1.5d),
-            SparseIrregularImplementation.DynamicSlot => TimeSeriesMath.Multiply(_dynamicSlotA, 1.5d),
+            SparseIrregularImplementation.Slot => TimeSeriesMath.Multiply(_slotA, 1.5d),
             _ => throw new NotSupportedException()
         };
 
@@ -352,7 +350,7 @@ public class SparseIrregularBenchmarks
         Case.Implementation switch
         {
             SparseIrregularImplementation.SortedArray => TimeSeriesMath.Add(_sortedArrayA, _sortedArrayB, MissingValuePolicy.Intersection),
-            SparseIrregularImplementation.DynamicSlot => TimeSeriesMath.Add(_dynamicSlotA, _dynamicSlotB, MissingValuePolicy.Intersection),
+            SparseIrregularImplementation.Slot => TimeSeriesMath.Add(_slotA, _slotB, MissingValuePolicy.Intersection),
             _ => throw new NotSupportedException()
         };
 
@@ -361,7 +359,7 @@ public class SparseIrregularBenchmarks
         Case.Implementation switch
         {
             SparseIrregularImplementation.SortedArray => TimeSeriesMath.Add(_sortedArrayA, _sortedArrayB, MissingValuePolicy.UnionWithZero),
-            SparseIrregularImplementation.DynamicSlot => TimeSeriesMath.Add(_dynamicSlotA, _dynamicSlotB, MissingValuePolicy.UnionWithZero),
+            SparseIrregularImplementation.Slot => TimeSeriesMath.Add(_slotA, _slotB, MissingValuePolicy.UnionWithZero),
             _ => throw new NotSupportedException()
         };
 
@@ -370,7 +368,7 @@ public class SparseIrregularBenchmarks
         Case.Implementation switch
         {
             SparseIrregularImplementation.SortedArray => TimeSeriesAggregation.Sum(_sortedArrayA, AggregationTargetPeriod),
-            SparseIrregularImplementation.DynamicSlot => TimeSeriesAggregation.Sum(_dynamicSlotA, AggregationTargetPeriod),
+            SparseIrregularImplementation.Slot => TimeSeriesAggregation.Sum(_slotA, AggregationTargetPeriod),
             _ => throw new NotSupportedException()
         };
 
@@ -379,7 +377,7 @@ public class SparseIrregularBenchmarks
         Case.Implementation switch
         {
             SparseIrregularImplementation.SortedArray => TimeSeriesAggregation.Count(_sortedArrayA, AggregationTargetPeriod),
-            SparseIrregularImplementation.DynamicSlot => TimeSeriesAggregation.Count(_dynamicSlotA, AggregationTargetPeriod),
+            SparseIrregularImplementation.Slot => TimeSeriesAggregation.Count(_slotA, AggregationTargetPeriod),
             _ => throw new NotSupportedException()
         };
 
@@ -388,7 +386,7 @@ public class SparseIrregularBenchmarks
         Case.Implementation switch
         {
             SparseIrregularImplementation.SortedArray => TimeSeriesAggregation.Resample(_sortedArrayResample, ResampleTargetPeriod),
-            SparseIrregularImplementation.DynamicSlot => TimeSeriesAggregation.Resample(_dynamicSlotResample, ResampleTargetPeriod),
+            SparseIrregularImplementation.Slot => TimeSeriesAggregation.Resample(_slotResample, ResampleTargetPeriod),
             _ => throw new NotSupportedException()
         };
 
@@ -396,20 +394,20 @@ public class SparseIrregularBenchmarks
         Case.Implementation switch
         {
             SparseIrregularImplementation.SortedArray => _sortedArrayA,
-            SparseIrregularImplementation.DynamicSlot => _dynamicSlotA,
+            SparseIrregularImplementation.Slot => _slotA,
             _ => throw new NotSupportedException()
         };
 
-    private ISparseTimeSeries<double> CreateEmptySeries(bool preWindowDynamicSlot = false)
+    private ISparseTimeSeries<double> CreateEmptySeries(bool preWindowSlot = false)
     {
         ISparseTimeSeries<double> series = Case.Implementation switch
         {
             SparseIrregularImplementation.SortedArray => new SortedArrayTimeSeries<double>(SourcePeriod, PointCount),
-            SparseIrregularImplementation.DynamicSlot => new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount),
+            SparseIrregularImplementation.Slot => new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount),
             _ => throw new NotSupportedException()
         };
 
-        if (preWindowDynamicSlot && Case.Implementation == SparseIrregularImplementation.DynamicSlot)
+        if (preWindowSlot && Case.Implementation == SparseIrregularImplementation.Slot)
         {
             series[_data.OrderedTimestamps[0]] = 0d;
             series[_data.OrderedTimestamps[^1]] = 0d;

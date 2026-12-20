@@ -99,8 +99,7 @@ public class LeanReferenceTest
     private static ISparseTimeSeries<int>[] CreateBackends() =>
     [
         new SortedArrayTimeSeries<int>(Period.FiveMinutes),
-        new FixedSlotTimeSeries<int>(Period.FiveMinutes),
-        new DynamicSlotTimeSeries<int>(Period.FiveMinutes)
+        new SlotTimeSeries<int>(Period.FiveMinutes)
     ];
 
     private static void Replay(ISparseTimeSeries<int> series, Change[] changes)

@@ -17,8 +17,8 @@ public class StorageArithmeticTest
     [InlineData(300)]
     public void ShiftedWindows_ShouldMatchExplicitPointsAcrossWordBoundaries(int shift)
     {
-        var left = new FixedSlotTimeSeries<int>(Period.Hour, 512);
-        var right = new FixedSlotTimeSeries<int>(Period.Hour, 512);
+        var left = new SlotTimeSeries<int>(Period.Hour, 512);
+        var right = new SlotTimeSeries<int>(Period.Hour, 512);
         // Grow left first, then extend through several words within reserved capacity.
         left[Hour(1)] = 0;
         for (var i = 0; i <= 192; i++)
@@ -86,14 +86,14 @@ public class StorageArithmeticTest
     [Fact]
     public void SlotSpecialization_ShouldPreserveGapsAndReturnIndependentStorage()
     {
-        var a = new DynamicSlotTimeSeries<int>(Period.Hour, AlignMode.Truncate);
-        var b = new DynamicSlotTimeSeries<int>(Period.Hour);
+        var a = new SlotTimeSeries<int>(Period.Hour, AlignMode.Truncate);
+        var b = new SlotTimeSeries<int>(Period.Hour);
         a[Hour(-2)] = 12;
         a[Hour(70)] = 27;
         b[Hour(-2)] = 2;
         b[Hour(70)] = 3;
 
-        TimeSeriesMath.TryDivideAsFixedSlotTimeSeries(a, b, out var result).Should().BeTrue();
+        TimeSeriesMath.TryDivideAsSlotTimeSeries(a, b, out var result).Should().BeTrue();
         result!.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(Hour(-2), 6),
             new TimeSeriesPoint<int>(Hour(70), 9));
@@ -108,7 +108,7 @@ public class StorageArithmeticTest
     {
         var sorted = new SortedArrayTimeSeries<int>(Period.Hour);
         var shorter = new SortedArrayTimeSeries<int>(Period.Hour);
-        var slots = new FixedSlotTimeSeries<int>(Period.Hour);
+        var slots = new SlotTimeSeries<int>(Period.Hour);
         sorted[Hour(0)] = shorter[Hour(0)] = slots[Hour(0)] = 1;
         sorted[Hour(1)] = 2;
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(sorted, shorter, MissingValuePolicy.Throw));
@@ -120,12 +120,8 @@ public class StorageArithmeticTest
     [InlineData(Period.Month)]
     public void InterfaceArithmetic_ShouldWriteSortedKeysOnTheCorrectGrid(Period period)
     {
-        ISparseTimeSeries<int> a = period == Period.Week
-            ? new FixedSlotTimeSeries<int>(period, 256)
-            : new DynamicSlotTimeSeries<int>(period, capacity: 256);
-        ISparseTimeSeries<int> b = period == Period.Week
-            ? new FixedSlotTimeSeries<int>(period)
-            : new DynamicSlotTimeSeries<int>(period);
+        ISparseTimeSeries<int> a = new SlotTimeSeries<int>(period, 256);
+        ISparseTimeSeries<int> b = new SlotTimeSeries<int>(period);
         var start = new DateTimeOffset(1968, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var times = Enumerable.Range(0, 67).Select(i =>
             period == Period.Week ? start.AddDays(i * 7) : start.AddMonths(i)).ToArray();
@@ -143,8 +139,8 @@ public class StorageArithmeticTest
     [Fact]
     public void EmptyAndClearedWindows_ShouldContributeOnlyZeroInUnion()
     {
-        var a = new FixedSlotTimeSeries<int>(Period.Hour);
-        var b = new FixedSlotTimeSeries<int>(Period.Hour);
+        var a = new SlotTimeSeries<int>(Period.Hour);
+        var b = new SlotTimeSeries<int>(Period.Hour);
         b[Hour(-50)] = 2;
         b[Hour(73)] = 5;
         var expected = new[] { new TimeSeriesPoint<int>(Hour(-50), -2), new TimeSeriesPoint<int>(Hour(73), -5) };
@@ -159,8 +155,8 @@ public class StorageArithmeticTest
     [Fact]
     public void DenseOperations_ShouldHandleOffsetsAndVectorTails()
     {
-        var left = new FixedSlotTimeSeries<double>(Period.Hour);
-        var right = new FixedSlotTimeSeries<double>(Period.Hour);
+        var left = new SlotTimeSeries<double>(Period.Hour);
+        var right = new SlotTimeSeries<double>(Period.Hour);
         left[Hour(-1)] = 2;
         for (var i = 0; i < 67; i++)
         {

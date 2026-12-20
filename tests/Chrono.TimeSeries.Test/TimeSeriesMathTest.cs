@@ -73,8 +73,8 @@ public class TimeSeriesMathTest
     public void DenseIntersection_ShouldUseOnlyOverlappingSlotsAcrossBitsetWords()
     {
         var start = DateTimeOffset.UnixEpoch;
-        var left = new FixedSlotTimeSeries<int>(Period.Hour);
-        var right = new FixedSlotTimeSeries<int>(Period.Hour);
+        var left = new SlotTimeSeries<int>(Period.Hour);
+        var right = new SlotTimeSeries<int>(Period.Hour);
         for (var i = 0; i < 67; i++)
         {
             left[start.AddHours(i)] = i;
@@ -131,17 +131,13 @@ public class TimeSeriesMathTest
             .Where(method => method.Name.StartsWith("Try", StringComparison.Ordinal))
             .ToList();
 
-        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryAddAsFixedSlotTimeSeries", typeof(FixedSlotTimeSeries<>)));
-        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryAddAsDynamicSlotTimeSeries", typeof(DynamicSlotTimeSeries<>)));
+        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryAddAsSlotTimeSeries", typeof(SlotTimeSeries<>)));
         methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryAddAsBoundedStepwiseTimeSeries", typeof(StepwiseTimeSeries<>)));
-        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TrySubtractAsFixedSlotTimeSeries", typeof(FixedSlotTimeSeries<>)));
-        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TrySubtractAsDynamicSlotTimeSeries", typeof(DynamicSlotTimeSeries<>)));
+        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TrySubtractAsSlotTimeSeries", typeof(SlotTimeSeries<>)));
         methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TrySubtractAsBoundedStepwiseTimeSeries", typeof(StepwiseTimeSeries<>)));
-        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryMultiplyAsFixedSlotTimeSeries", typeof(FixedSlotTimeSeries<>)));
-        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryMultiplyAsDynamicSlotTimeSeries", typeof(DynamicSlotTimeSeries<>)));
+        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryMultiplyAsSlotTimeSeries", typeof(SlotTimeSeries<>)));
         methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryMultiplyAsBoundedStepwiseTimeSeries", typeof(StepwiseTimeSeries<>)));
-        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryDivideAsFixedSlotTimeSeries", typeof(FixedSlotTimeSeries<>)));
-        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryDivideAsDynamicSlotTimeSeries", typeof(DynamicSlotTimeSeries<>)));
+        methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryDivideAsSlotTimeSeries", typeof(SlotTimeSeries<>)));
         methods.Should().Contain(method => HasBinarySpecializationSignature(method, "TryDivideAsBoundedStepwiseTimeSeries", typeof(StepwiseTimeSeries<>)));
     }
 
@@ -157,22 +153,12 @@ public class TimeSeriesMathTest
 
         GetSparseBinaryOverload(methodName, typeof(SortedArrayTimeSeries<int>), typeof(SortedArrayTimeSeries<int>))
             .ReturnType.Should().Be(typeof(SortedArrayTimeSeries<int>));
-        GetSparseBinaryOverload(methodName, typeof(FixedSlotTimeSeries<int>), typeof(FixedSlotTimeSeries<int>))
-            .ReturnType.Should().Be(typeof(FixedSlotTimeSeries<int>));
-        GetSparseBinaryOverload(methodName, typeof(DynamicSlotTimeSeries<int>), typeof(DynamicSlotTimeSeries<int>))
-            .ReturnType.Should().Be(typeof(DynamicSlotTimeSeries<int>));
+        GetSparseBinaryOverload(methodName, typeof(SlotTimeSeries<int>), typeof(SlotTimeSeries<int>))
+            .ReturnType.Should().Be(typeof(SlotTimeSeries<int>));
 
-        GetSparseBinaryOverload(methodName, typeof(SortedArrayTimeSeries<int>), typeof(FixedSlotTimeSeries<int>))
+        GetSparseBinaryOverload(methodName, typeof(SortedArrayTimeSeries<int>), typeof(SlotTimeSeries<int>))
             .ReturnType.Should().Be(typeof(IReadOnlySparseTimeSeries<int>));
-        GetSparseBinaryOverload(methodName, typeof(SortedArrayTimeSeries<int>), typeof(DynamicSlotTimeSeries<int>))
-            .ReturnType.Should().Be(typeof(IReadOnlySparseTimeSeries<int>));
-        GetSparseBinaryOverload(methodName, typeof(FixedSlotTimeSeries<int>), typeof(DynamicSlotTimeSeries<int>))
-            .ReturnType.Should().Be(typeof(IReadOnlySparseTimeSeries<int>));
-        GetSparseBinaryOverload(methodName, typeof(FixedSlotTimeSeries<int>), typeof(SortedArrayTimeSeries<int>))
-            .ReturnType.Should().Be(typeof(IReadOnlySparseTimeSeries<int>));
-        GetSparseBinaryOverload(methodName, typeof(DynamicSlotTimeSeries<int>), typeof(SortedArrayTimeSeries<int>))
-            .ReturnType.Should().Be(typeof(IReadOnlySparseTimeSeries<int>));
-        GetSparseBinaryOverload(methodName, typeof(DynamicSlotTimeSeries<int>), typeof(FixedSlotTimeSeries<int>))
+        GetSparseBinaryOverload(methodName, typeof(SlotTimeSeries<int>), typeof(SortedArrayTimeSeries<int>))
             .ReturnType.Should().Be(typeof(IReadOnlySparseTimeSeries<int>));
         GetSparseBinaryOverload(methodName, typeof(IReadOnlySparseTimeSeries<int>), typeof(IBoundedStepwiseTimeSeries<int>))
             .ReturnType.Should().Be(typeof(IReadOnlySparseTimeSeries<int>));
@@ -251,8 +237,8 @@ public class TimeSeriesMathTest
     {
         var start = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
 
-        var a = new FixedSlotTimeSeries<double>(Period.FiveMinutes);
-        var b = new FixedSlotTimeSeries<double>(Period.FiveMinutes);
+        var a = new SlotTimeSeries<double>(Period.FiveMinutes);
+        var b = new SlotTimeSeries<double>(Period.FiveMinutes);
 
         a[start] = 1;
         a[start.AddMinutes(5)] = 2;
@@ -275,7 +261,7 @@ public class TimeSeriesMathTest
         var middle = start.AddMinutes(5);
         var end = start.AddMinutes(10);
 
-        IReadOnlySparseTimeSeries<int> left = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
+        IReadOnlySparseTimeSeries<int> left = new SlotTimeSeries<int>(Period.FiveMinutes);
         var rightSeries = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
         IReadOnlySparseTimeSeries<int> right = rightSeries;
 
@@ -299,8 +285,8 @@ public class TimeSeriesMathTest
         var start = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
         var middle = start.AddMinutes(5);
         var end = start.AddMinutes(10);
-        var left = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
-        var right = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
+        var left = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
+        var right = new SlotTimeSeries<int>(Period.FiveMinutes);
 
         left[start] = 2;
         left[middle] = 4;
@@ -325,7 +311,7 @@ public class TimeSeriesMathTest
         var middle = start.AddMinutes(5);
         var end = start.AddMinutes(10);
         var left = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
-        var right = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
+        var right = new SlotTimeSeries<int>(Period.FiveMinutes);
 
         left[start] = 7;
         left[middle] = 11;
@@ -344,24 +330,24 @@ public class TimeSeriesMathTest
     }
 
     [Fact]
-    public void TryAddAsDynamicSlotTimeSeries_ShouldSucceedForSemanticallySparseArithmetic()
+    public void TryAddAsSlotTimeSeries_ShouldSucceedForSemanticallySparseArithmetic()
     {
         var start = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
         var middle = start.AddMinutes(5);
         var end = start.AddMinutes(10);
         IReadOnlyTimeSeries<int> left = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
-        IReadOnlyTimeSeries<int> right = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
+        IReadOnlyTimeSeries<int> right = new SlotTimeSeries<int>(Period.FiveMinutes);
 
         ((ITimeSeries<int>)left)[start] = 2;
         ((ITimeSeries<int>)left)[middle] = 4;
         ((ITimeSeries<int>)right)[middle] = 10;
         ((ITimeSeries<int>)right)[end] = 20;
 
-        var success = TimeSeriesMath.TryAddAsDynamicSlotTimeSeries(left, right, out var result, MissingValuePolicy.UnionWithZero);
+        var success = TimeSeriesMath.TryAddAsSlotTimeSeries(left, right, out var result, MissingValuePolicy.UnionWithZero);
 
         success.Should().BeTrue();
         result.Should().NotBeNull();
-        result.Should().BeOfType<DynamicSlotTimeSeries<int>>();
+        result.Should().BeOfType<SlotTimeSeries<int>>();
         result!.ExplicitPointCount.Should().Be(3);
         result[start].Should().Be(2);
         result[middle].Should().Be(14);
@@ -369,24 +355,24 @@ public class TimeSeriesMathTest
     }
 
     [Fact]
-    public void TryAddAsFixedSlotTimeSeries_ShouldSucceedForFixedPeriodSparseArithmetic()
+    public void TryAddAsSlotTimeSeries_ShouldSucceedForCalendarPeriodSparseArithmetic()
     {
-        var start = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
-        var middle = start.AddMinutes(5);
-        var end = start.AddMinutes(10);
-        IReadOnlyTimeSeries<int> left = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
-        IReadOnlyTimeSeries<int> right = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
+        var start = new DateTimeOffset(2022, 2, 1, 0, 0, 0, TimeSpan.Zero);
+        var middle = start.AddMonths(1);
+        var end = start.AddMonths(2);
+        IReadOnlyTimeSeries<int> left = new SortedArrayTimeSeries<int>(Period.Month);
+        IReadOnlyTimeSeries<int> right = new SlotTimeSeries<int>(Period.Month);
 
         ((ITimeSeries<int>)left)[start] = 2;
         ((ITimeSeries<int>)left)[middle] = 4;
         ((ITimeSeries<int>)right)[middle] = 10;
         ((ITimeSeries<int>)right)[end] = 20;
 
-        var success = TimeSeriesMath.TryAddAsFixedSlotTimeSeries(left, right, out var result, MissingValuePolicy.UnionWithZero);
+        var success = TimeSeriesMath.TryAddAsSlotTimeSeries(left, right, out var result, MissingValuePolicy.UnionWithZero);
 
         success.Should().BeTrue();
         result.Should().NotBeNull();
-        result.Should().BeOfType<FixedSlotTimeSeries<int>>();
+        result.Should().BeOfType<SlotTimeSeries<int>>();
         result!.ExplicitPointCount.Should().Be(3);
         result[start].Should().Be(2);
         result[middle].Should().Be(14);
@@ -394,31 +380,27 @@ public class TimeSeriesMathTest
     }
 
     [Fact]
-    public void TryAddAsFixedSlotTimeSeries_ShouldFailWhenThePeriodCannotUseFixedSlots()
+    public void TryAddAsSlotTimeSeries_ShouldRejectNonStandardPeriods()
     {
         var january = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var february = january.AddMonths(1);
-        IReadOnlyTimeSeries<int> left = new SortedArrayTimeSeries<int>(Period.Month);
-        IReadOnlyTimeSeries<int> right = new DynamicSlotTimeSeries<int>(Period.Month);
+        IReadOnlyTimeSeries<int> left = new SortedArrayTimeSeries<int>(Period.NonStandard);
+        IReadOnlyTimeSeries<int> right = new SortedArrayTimeSeries<int>(Period.NonStandard);
 
         ((ITimeSeries<int>)left)[january] = 2;
         ((ITimeSeries<int>)right)[february] = 3;
 
-        var success = TimeSeriesMath.TryAddAsFixedSlotTimeSeries(left, right, out var result, MissingValuePolicy.UnionWithZero);
+        var success = TimeSeriesMath.TryAddAsSlotTimeSeries(left, right, out var result, MissingValuePolicy.UnionWithZero);
 
         success.Should().BeFalse();
         result.Should().BeNull();
     }
 
     [Theory]
-    [InlineData("TryAddAsFixedSlotTimeSeries")]
-    [InlineData("TryAddAsDynamicSlotTimeSeries")]
-    [InlineData("TrySubtractAsFixedSlotTimeSeries")]
-    [InlineData("TrySubtractAsDynamicSlotTimeSeries")]
-    [InlineData("TryMultiplyAsFixedSlotTimeSeries")]
-    [InlineData("TryMultiplyAsDynamicSlotTimeSeries")]
-    [InlineData("TryDivideAsFixedSlotTimeSeries")]
-    [InlineData("TryDivideAsDynamicSlotTimeSeries")]
+    [InlineData("TryAddAsSlotTimeSeries")]
+    [InlineData("TrySubtractAsSlotTimeSeries")]
+    [InlineData("TryMultiplyAsSlotTimeSeries")]
+    [InlineData("TryDivideAsSlotTimeSeries")]
     public void SparseTargetSpecialization_ShouldRejectBoundedStepwiseArithmeticSemanticsConsistently(string methodName)
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -442,7 +424,7 @@ public class TimeSeriesMathTest
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var next = start.AddMinutes(5);
         IReadOnlyTimeSeries<int> left = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
-        IReadOnlyTimeSeries<int> right = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
+        IReadOnlyTimeSeries<int> right = new SlotTimeSeries<int>(Period.FiveMinutes);
 
         ((ITimeSeries<int>)left)[start] = 12;
         ((ITimeSeries<int>)right)[next] = 3;
@@ -546,19 +528,13 @@ public class TimeSeriesMathTest
         sortedLeft[start] = 2;
         sortedRight[start] = 3;
 
-        var fixedLeft = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
-        var fixedRight = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
-        fixedLeft[start] = 5;
-        fixedRight[start] = 7;
-
-        var dynamicLeft = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
-        var dynamicRight = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
-        dynamicLeft[next] = 11;
-        dynamicRight[next] = 13;
+        var slotLeft = new SlotTimeSeries<int>(Period.FiveMinutes);
+        var slotRight = new SlotTimeSeries<int>(Period.FiveMinutes, AlignMode.Truncate);
+        slotLeft[next] = 11;
+        slotRight[next] = 13;
 
         TimeSeriesMath.Add(sortedLeft, sortedRight).Should().BeOfType<SortedArrayTimeSeries<int>>();
-        TimeSeriesMath.Add(fixedLeft, fixedRight).Should().BeOfType<FixedSlotTimeSeries<int>>();
-        TimeSeriesMath.Add(dynamicLeft, dynamicRight).Should().BeOfType<DynamicSlotTimeSeries<int>>();
+        TimeSeriesMath.Add(slotLeft, slotRight).Should().BeOfType<SlotTimeSeries<int>>();
     }
 
     [Fact]
@@ -568,36 +544,32 @@ public class TimeSeriesMathTest
         var gap = start.AddMinutes(5);
         var end = start.AddMinutes(10);
 
-        var fixedSlot = new FixedSlotTimeSeries<int>(Period.FiveMinutes, 256);
-        fixedSlot[start] = 2;
-        fixedSlot[end] = 6;
+        var slots = new SlotTimeSeries<int>(Period.FiveMinutes, 256);
+        slots[start] = 2;
+        slots[end] = 6;
 
-        var dynamicSlot = new DynamicSlotTimeSeries<int>(Period.FiveMinutes, AlignMode.Strict, 256);
-        dynamicSlot[start] = 3;
-        dynamicSlot[end] = 9;
+        var product = TimeSeriesMath.Multiply(slots, 2);
+        var sum = TimeSeriesMath.Add(slots, 4);
 
-        var fixedResult = TimeSeriesMath.Multiply(fixedSlot, 2);
-        var dynamicResult = TimeSeriesMath.Add(dynamicSlot, 4);
-
-        fixedResult.Should().BeOfType<FixedSlotTimeSeries<int>>();
-        fixedResult.GetPoints().Should().Equal(
+        product.Should().BeOfType<SlotTimeSeries<int>>();
+        product.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 4),
             new TimeSeriesPoint<int>(end, 12));
-        fixedResult.TryGetValue(gap, out _).Should().BeFalse();
+        product.TryGetValue(gap, out _).Should().BeFalse();
 
-        dynamicResult.Should().BeOfType<DynamicSlotTimeSeries<int>>();
-        dynamicResult.GetPoints().Should().Equal(
-            new TimeSeriesPoint<int>(start, 7),
-            new TimeSeriesPoint<int>(end, 13));
-        dynamicResult.TryGetValue(gap, out _).Should().BeFalse();
+        sum.Should().BeOfType<SlotTimeSeries<int>>();
+        sum.GetPoints().Should().Equal(
+            new TimeSeriesPoint<int>(start, 6),
+            new TimeSeriesPoint<int>(end, 10));
+        sum.TryGetValue(gap, out _).Should().BeFalse();
     }
 
     [Fact]
-    public void FixedSlotDenseAdd_ShouldConstructACompleteResultAcrossPresenceWords()
+    public void SlotDenseAdd_ShouldConstructACompleteResultAcrossPresenceWords()
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var left = new FixedSlotTimeSeries<int>(Period.FiveMinutes, 130);
-        var right = new FixedSlotTimeSeries<int>(Period.FiveMinutes, 130);
+        var left = new SlotTimeSeries<int>(Period.FiveMinutes, 130);
+        var right = new SlotTimeSeries<int>(Period.FiveMinutes, 130);
 
         for (var i = 0; i < 130; i++)
         {
@@ -608,7 +580,7 @@ public class TimeSeriesMathTest
 
         var result = TimeSeriesMath.Add(left, right);
 
-        result.Should().BeOfType<FixedSlotTimeSeries<int>>();
+        result.Should().BeOfType<SlotTimeSeries<int>>();
         result.ExplicitPointCount.Should().Be(130);
         result.GetPoints().Should().HaveCount(130);
         result[start.AddMinutes(129 * 5)].Should().Be(129 * 3);
@@ -627,14 +599,11 @@ public class TimeSeriesMathTest
             "MarkPresentAt"
         };
 
-        foreach (var type in new[] { typeof(FixedSlotTimeSeries<int>), typeof(DynamicSlotTimeSeries<int>) })
-        {
-            var memberNames = type
-                .GetMembers(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .Select(member => member.Name);
+        var memberNames = typeof(SlotTimeSeries<int>)
+            .GetMembers(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Select(member => member.Name);
 
-            memberNames.Should().NotContain(legacyMembers);
-        }
+        memberNames.Should().NotContain(legacyMembers);
     }
 
     private static MethodInfo GetSparseBinaryOverload(string methodName, Type leftType, Type rightType)

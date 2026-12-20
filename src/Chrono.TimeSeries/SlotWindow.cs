@@ -115,7 +115,7 @@ internal sealed class SlotWindow<T>
         throw new InvalidOperationException("Series is empty.");
     }
 
-    public SlotWindow<TOut> Aggregate<TOut, TAggregator>(int factor, TAggregator aggregator)
+    public SlotWindow<TOut> Aggregate<TOut, TAggregator>(int factor, long targetOrigin, TAggregator aggregator)
         where TOut : struct, INumber<TOut>
         where TAggregator : struct, IAggregator<T, TOut>
     {
@@ -125,11 +125,12 @@ internal sealed class SlotWindow<T>
         if (_length == 0)
             return new SlotWindow<TOut>();
 
-        var firstBucket = Math.DivRem(_startSlot, factor, out var firstRemainder);
+        var relativeStart = _startSlot - targetOrigin;
+        var firstBucket = Math.DivRem(relativeStart, factor, out var firstRemainder);
         if (firstRemainder < 0)
             firstBucket--;
 
-        var lastSourceSlot = _startSlot + _length - 1;
+        var lastSourceSlot = relativeStart + _length - 1;
         var lastBucket = Math.DivRem(lastSourceSlot, factor, out var lastRemainder);
         if (lastRemainder < 0)
             lastBucket--;
@@ -143,8 +144,8 @@ internal sealed class SlotWindow<T>
             var count = 0;
             var bucketStart = bucket * factor;
             var bucketEndExclusive = bucketStart + factor;
-            var localStart = (int)Math.Max(0, bucketStart - _startSlot);
-            var localEnd = (int)Math.Min(_length, bucketEndExclusive - _startSlot);
+            var localStart = (int)Math.Max(0, bucketStart - relativeStart);
+            var localEnd = (int)Math.Min(_length, bucketEndExclusive - relativeStart);
 
             for (var i = localStart; i < localEnd; i++)
             {

@@ -9,14 +9,14 @@ public enum Period
 {
     NonStandard,     // No validation, no alignment rules
     FiveMinutes,     // 5-minute intervals
-    QuarterHour,     // 15-minute intervals (note: spelled "QuaterHour" in code)
+    QuaterHour,     // 15-minute intervals
     HalfHour,        // 30-minute intervals
     Hour,            // 1-hour intervals
     HalfDay,         // 12-hour intervals
     Day,             // Daily intervals
     Week,            // Weekly intervals (Monday-aligned)
     Month,           // Calendar month
-    QuarterYear,     // Calendar quarter (note: spelled "QuaterYear" in code)
+    QuaterYear,     // Calendar quarter
     HalfYear,        // Calendar half-year
     Year,            // Calendar year
 }
@@ -33,14 +33,14 @@ These periods have a constant duration in ticks and support O(1) slot indexing:
 | Period | Duration |
 |---|---|
 | `FiveMinutes` | 5 minutes |
-| `QuarterHour` | 15 minutes |
+| `QuaterHour` | 15 minutes |
 | `HalfHour` | 30 minutes |
 | `Hour` | 1 hour |
 | `HalfDay` | 12 hours |
 | `Day` | 24 hours |
 | `Week` | 7 days |
 
-These are the only periods supported by `FixedSlotTimeSeries<T>`.
+`SlotTimeSeries<T>` caches the fixed duration and UTC anchor for these periods.
 
 ### Calendar-Length Periods
 
@@ -49,15 +49,15 @@ These periods have variable durations (e.g., months have 28–31 days) and are h
 | Period | Bucket Start |
 |---|---|
 | `Month` | 1st of the month, 00:00 UTC |
-| `QuarterYear` | Jan 1, Apr 1, Jul 1, or Oct 1 |
+| `QuaterYear` | Jan 1, Apr 1, Jul 1, or Oct 1 |
 | `HalfYear` | Jan 1 or Jul 1 |
 | `Year` | Jan 1 |
 
-Calendar periods are supported by `SortedArrayTimeSeries<T>`, `DynamicSlotTimeSeries<T>`, and `StepwiseTimeSeries<T>`, and as aggregation targets.
+Calendar periods are supported by `SortedArrayTimeSeries<T>`, `SlotTimeSeries<T>`, and `StepwiseTimeSeries<T>`, and as aggregation targets.
 
 ## Canonical UTC Alignment
 
-Every standard period uses the same canonical UTC grid in `SortedArrayTimeSeries`, `FixedSlotTimeSeries`, `DynamicSlotTimeSeries`, and `StepwiseTimeSeries`. Alignment is determined by the represented UTC instant, so a timestamp with a non-zero offset is accepted when its UTC instant lies on the grid. Stored and enumerated timestamps are returned in UTC.
+Every standard period uses the same canonical UTC grid in `SortedArrayTimeSeries`, `SlotTimeSeries`, and `StepwiseTimeSeries`. Alignment is determined by the represented UTC instant, so a timestamp with a non-zero offset is accepted when its UTC instant lies on the grid. Stored and enumerated timestamps are returned in UTC.
 
 Fixed-length periods compute an **absolute slot index** using:
 
@@ -70,14 +70,14 @@ Where `anchor` is the Unix epoch, except for `Week`, whose anchor is Monday, Jan
 | Period | Canonical UTC boundary |
 |---|---|
 | `FiveMinutes` | Minute divisible by 5, with seconds and smaller components zero |
-| `QuarterHour` | Minute divisible by 15, with seconds and smaller components zero |
+| `QuaterHour` | Minute divisible by 15, with seconds and smaller components zero |
 | `HalfHour` | Minute 0 or 30, with seconds and smaller components zero |
 | `Hour` | Top of the UTC hour |
 | `HalfDay` | 00:00 or 12:00 UTC |
 | `Day` | 00:00 UTC |
 | `Week` | Monday at 00:00 UTC |
 | `Month` | First day of the month at 00:00 UTC |
-| `QuarterYear` | January 1, April 1, July 1, or October 1 at 00:00 UTC |
+| `QuaterYear` | January 1, April 1, July 1, or October 1 at 00:00 UTC |
 | `HalfYear` | January 1 or July 1 at 00:00 UTC |
 | `Year` | January 1 at 00:00 UTC |
 
@@ -93,7 +93,7 @@ series[new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero)] = 1.0;
 series[new DateTimeOffset(2024, 1, 1, 12, 30, 0, TimeSpan.Zero)] = 2.0;
 ```
 
-`DynamicSlotTimeSeries` with `AlignMode.Truncate` is the exception to strict input validation: it floors point inputs and both `SetSegment` boundaries to canonical bucket boundaries before operating. The other families, and `DynamicSlotTimeSeries` with `AlignMode.Strict`, reject off-grid timestamps and segment boundaries.
+`SlotTimeSeries` with `AlignMode.Truncate` is the exception to strict input validation: it floors point inputs and both `SetSegment` boundaries to canonical bucket boundaries before operating. The other families, and `SlotTimeSeries` with `AlignMode.Strict`, reject off-grid timestamps and segment boundaries.
 
 `Period.NonStandard` has no grid and remains unrestricted. It is supported by `SortedArrayTimeSeries` for arbitrary timestamps.
 

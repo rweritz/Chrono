@@ -6,73 +6,44 @@ Chrono has several storage types because time-series workloads differ in more th
 
 | Workload | Recommended type | Why |
 |---|---|---|
-| Dense, fixed-step data with a known regular period | `FixedSlotTimeSeries<T>` | O(1) slot addressing and compact presence tracking make dense reads and arithmetic fast. |
-| Fixed-step data with gaps or misses | `FixedSlotTimeSeries<T>` when the grid is bounded and reasonably sized; otherwise `DynamicSlotTimeSeries<T>` | Both preserve the fixed grid. `FixedSlot` is strongest when the slot window is affordable; `DynamicSlot` avoids paying for a very wide window. |
+| Dense, fixed-step data with a known regular period | `SlotTimeSeries<T>` | O(1) slot addressing and compact presence tracking make dense reads and arithmetic fast. |
+| Fixed-step data with gaps or misses | `SlotTimeSeries<T>` for a compact window, `SortedArrayTimeSeries<T>` for wide gaps | A slot array reserves space for every position between the first and last observations. |
 | Irregular or very wide sparse timestamps | `SortedArrayTimeSeries<T>` | Stores explicit points without allocating the empty range. Ordered data is compact and predictable. |
-| Calendar periods such as month or year | `DynamicSlotTimeSeries<T>` | Calendar-aware slot addressing supports variable-length periods; `FixedSlotTimeSeries<T>` is for fixed-tick periods. |
+| Calendar periods such as month or year | `SlotTimeSeries<T>` | Calendar addressing uses whole months and supports strict or truncating alignment. |
 | A bounded range with long runs of the same value | `StepwiseTimeSeries<T>` | Stores change points instead of every logical slot and exposes the logical range explicitly. |
-| Operations mixing storage families | Keep the input types that match the data; use the specialized `Try*As...` APIs when the output shape matters | Chrono routes mixed-family operations safely, while explicit specialization lets callers request a result representation. |
+| Operations mixing storage families | Use `Try*As...` when the output shape matters | Chrono routes mixed-family operations safely, while explicit specialization lets callers request a result representation. |
 
 These are starting points, not guarantees. Run the benchmark scenario that matches your data shape with your own point counts, value type, and operation mix before making a production choice.
 
-## What The New Benchmarks Measure
+## Storage and performance
 
-The benchmark suite is organized by workload shape:
+For example, one day of five-minute readings spans 288 slots. A slot series can address each reading directly. Two readings a year apart span more than 100,000 slots on the same grid. A sorted array stores just the two timestamps and values, with O(log n) lookup.
 
-- `DenseFixedStepBenchmarks`: contiguous five-minute data across `FixedSlot`, `DynamicSlot`, and `SortedArray`.
-- `GappedFixedStepBenchmarks`: the same fixed grid at 1%, 10%, 50%, and 90% occupancy.
-- `SparseIrregularBenchmarks`: wide and clustered irregular explicit-point data.
-- `CalendarPeriodBenchmarks`: month-period insert, lookup, arithmetic, aggregation, and resampling.
-- `StepwiseBenchmarks`: bounded logical reads, change-point writes, arithmetic, aggregation, and materialized comparisons.
-- `MixedFamilyOperationBenchmarks` and `MixedFamilySpecializationBenchmarks`: cross-family operations and explicit result specialization.
+Use `Period.NonStandard` with sorted arrays for arbitrary timestamps. Use a stepwise series when a value persists until the next change. Missing slots in either sparse implementation stay absent.
 
-All benchmark data is deterministic. The numbers below come from a Release `ShortRun` on .NET 10, x64, AVX2, using three warmups and three measured iterations. They are directional measurements for this machine, not API promises.
+See the [arithmetic measurements](../../benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticResults.md) and [benchmark guide](benchmarks.md) for timings and workload definitions.
 
-## Representative Results
+### Dense ordered lookup
 
-### Dense Ordered Lookup
+Mean time in microseconds to read every observation in a five-minute series of `double` values. The uncertainty is the half-width of BenchmarkDotNet's 99.9% confidence interval. Neither implementation allocated managed memory during lookup.
 
-Mean time per benchmark invocation, lower is better:
-
-| Implementation | 1,000 points | 10,000 points | 100,000 points |
+| Storage | 1,000 points | 10,000 points | 100,000 points |
 |---|---:|---:|---:|
-| `FixedSlotTimeSeries<double>` | 3.254 us | 33.564 us | 349.413 us |
-| `DynamicSlotTimeSeries<double>` | 7.873 us | 67.532 us | 653.075 us |
-| `SortedArrayTimeSeries<double>` | 26.428 us | 349.249 us | 3,917.718 us |
+| `SlotTimeSeries<double>` | 3.39 ± 0.08 | 35.97 ± 3.93 | 344.57 ± 12.87 |
+| `SortedArrayTimeSeries<double>` | 21.43 ± 1.87 | 454.82 ± 40.17 | 4,668.12 ± 73.40 |
 
-For a dense fixed-step timeline, `FixedSlotTimeSeries<T>` is the clear first candidate. `SortedArrayTimeSeries<T>` remains useful when the timeline is not actually dense, but its lookup cost grows with the number of explicit points and binary-search work.
+Measured on an AMD EPYC 9V74 running Debian 13, .NET SDK 10.0.104 and BenchmarkDotNet 0.13.12. This workload measures a dense scan by timestamp. For sparse data, also measure the memory needed to store the full window.
 
-### Other Representative Rows
-
-These rows use 10,000 points and the named scenario parameter shown in the table:
-
-| Scenario and operation | Case | Mean |
-|---|---|---:|
-| Gapped mixed lookup, 50% occupancy | `FixedSlot` | 87.322 us |
-| Gapped mixed lookup, 50% occupancy | `DynamicSlot` | 124.473 us |
-| Gapped mixed lookup, 50% occupancy | `SortedArray` | 720.492 us |
-| Irregular mixed lookup, clustered shape | `DynamicSlot` | 125.030 us |
-| Irregular mixed lookup, clustered shape | `SortedArray` | 626.203 us |
-| Irregular mixed lookup, wide shape | `SortedArray` | 595.008 us |
-| Stepwise random logical lookup, 1% change points | `StepwiseTimeSeries` | 389.01 us |
-| Mixed-family binary intersection | `SortedArray + DynamicSlot` | 162.77 us |
-| Mixed-family binary intersection | `FixedSlot + SortedArray` | 179.28 us |
-| Mixed-family binary intersection | `Stepwise + Stepwise` | 382.61 us |
-
-The gapped results show why occupancy alone is not enough to choose a type: a bounded fixed grid keeps lookup cheap even when many slots are absent, while a sorted explicit-point representation pays for searching the explicit collection. The irregular results show the opposite tradeoff: `SortedArrayTimeSeries<T>` avoids the cost of a very wide grid and is the natural choice when the empty range is part of the data shape.
-
-### Scenario Interpretation
-
-The benchmark families are intended to answer different questions:
+## Choosing a benchmark
 
 | Question | Run | What to compare |
 |---|---|---|
-| Is a regular dense grid worth a slot array? | `*DenseFixedStepBenchmarks*` | `FixedSlot` versus `DynamicSlot` and `SortedArray` for your dominant operation. |
-| How do misses affect a fixed grid? | `*GappedFixedStepBenchmarks*` | Change `Occupancy`; compare hit/miss/mixed lookup, aggregation, and resampling. |
+| Is a regular dense grid worth a slot array? | `*DenseFixedStepBenchmarks*` | `Slot` versus `SortedArray` for your dominant operation. |
+| How do misses affect a fixed grid? | `*GappedFixedStepBenchmarks*` | Vary `Occupancy` and compare hit/miss/mixed lookup, aggregation, and resampling. |
 | Does the empty range dominate memory or setup? | `*SparseIrregularBenchmarks*` | Compare wide and clustered shapes; include insert, remove, lookup, and aggregate operations. |
-| Are month/year boundaries the bottleneck? | `*CalendarPeriodBenchmarks*` | Compare `DynamicSlot` and `SortedArray`; use truncate-mode cases only when that is your alignment policy. |
+| Are month/year boundaries the bottleneck? | `*CalendarPeriodBenchmarks*` | Compare `Slot` and `SortedArray`. Use truncate-mode cases only when that is your alignment policy. |
 | Is the data mostly runs rather than observations? | `*StepwiseBenchmarks*` | Compare logical lookup and change-point writes against the materialized sparse equivalents. |
-| What happens when inputs use different families? | `*MixedFamily*` | Compare default routing with explicit `Try...AsFixedSlotTimeSeries`, `Try...AsDynamicSlotTimeSeries`, and `Try...AsBoundedStepwiseTimeSeries` results. |
+| What happens when inputs use different families? | `*MixedFamily*` | Compare default routing with explicit `Try...AsSlotTimeSeries` and `Try...AsBoundedStepwiseTimeSeries` results. |
 
 ## Running The Suite
 
@@ -82,18 +53,10 @@ Run all discovered scenarios with the standard BenchmarkDotNet job. This is a la
 dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --filter "*Benchmarks*"
 ```
 
-For a faster representative run, use the `ShortRun` job and filter the operation you care about:
+To reproduce the ordered lookup comparison, run the filtered benchmark.
 
 ```bash
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --filter "*DenseFixedStepBenchmarks.OrderedLookup*" --job short
+dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --filter "*DenseFixedStepBenchmarks.OrderedLookup*" --inProcess --warmupCount 3 --iterationCount 6 --iterationTime 120
 ```
 
 BenchmarkDotNet writes reports below `BenchmarkDotNet.Artifacts/`. Do not compare results across machines without recording the runtime, CPU features, operating system, job, point counts, and scenario parameters.
-
-## Practical Rules
-
-1. Use `FixedSlotTimeSeries<T>` when timestamps are aligned to a fixed-tick period and the slot window is not excessively wider than the data.
-2. Use `DynamicSlotTimeSeries<T>` when you still need fixed-period semantics but the window can expand, the period is calendar-based, or alignment mode matters.
-3. Use `SortedArrayTimeSeries<T>` when explicit points are sparse or irregular and allocating the complete slot window would be wasteful.
-4. Use `StepwiseTimeSeries<T>` when a bounded logical range and change points describe the data better than explicit observations.
-5. Preserve the input representation through ordinary operations unless measurements show that an explicit specialized result is worth the conversion cost.

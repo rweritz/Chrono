@@ -4,12 +4,10 @@ namespace Chrono.TimeSeries.Benchmark;
 
 public enum MixedFamilyPairing
 {
-    FixedSorted,
-    FixedDynamic,
-    SortedDynamic,
-    FixedStepwise,
+    SlotSorted,
+    SortedSlot,
     SortedStepwise,
-    DynamicStepwise,
+    SlotStepwise,
     StepwiseStepwise
 }
 
@@ -17,12 +15,10 @@ public sealed record MixedFamilyOperationCase(MixedFamilyPairing Pairing)
 {
     public override string ToString() => Pairing switch
     {
-        MixedFamilyPairing.FixedSorted => "Fixed+Sorted",
-        MixedFamilyPairing.FixedDynamic => "Fixed+Dynamic",
-        MixedFamilyPairing.SortedDynamic => "Sorted+Dynamic",
-        MixedFamilyPairing.FixedStepwise => "Fixed+Stepwise",
+        MixedFamilyPairing.SlotSorted => "Slot+Sorted",
+        MixedFamilyPairing.SortedSlot => "Sorted+Slot",
         MixedFamilyPairing.SortedStepwise => "Sorted+Stepwise",
-        MixedFamilyPairing.DynamicStepwise => "Dynamic+Stepwise",
+        MixedFamilyPairing.SlotStepwise => "Slot+Stepwise",
         MixedFamilyPairing.StepwiseStepwise => "Stepwise+Stepwise",
         _ => Pairing.ToString()
     };
@@ -194,22 +190,19 @@ public class MixedFamilyOperationBenchmarks
     private const Period SourcePeriod = Period.FiveMinutes;
 
     private MixedFamilyOperationBenchmarkData _data = null!;
-    private FixedSlotTimeSeries<double> _fixedSlotSparse = null!;
     private SortedArrayTimeSeries<double> _sortedArraySparse = null!;
     private SortedArrayTimeSeries<double> _sortedArrayRight = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotSparse = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotRight = null!;
+    private SlotTimeSeries<double> _slotSparse = null!;
+    private SlotTimeSeries<double> _slotRight = null!;
     private StepwiseTimeSeries<double> _stepwiseA = null!;
     private StepwiseTimeSeries<double> _stepwiseB = null!;
 
     public IEnumerable<MixedFamilyOperationCase> Cases =>
     [
-        new(MixedFamilyPairing.FixedSorted),
-        new(MixedFamilyPairing.FixedDynamic),
-        new(MixedFamilyPairing.SortedDynamic),
-        new(MixedFamilyPairing.FixedStepwise),
+        new(MixedFamilyPairing.SlotSorted),
+        new(MixedFamilyPairing.SortedSlot),
         new(MixedFamilyPairing.SortedStepwise),
-        new(MixedFamilyPairing.DynamicStepwise),
+        new(MixedFamilyPairing.SlotStepwise),
         new(MixedFamilyPairing.StepwiseStepwise)
     ];
 
@@ -223,17 +216,15 @@ public class MixedFamilyOperationBenchmarks
     public void GlobalSetup()
     {
         _data = MixedFamilyOperationBenchmarkDataFactory.Create(PointCount);
-        _fixedSlotSparse = new FixedSlotTimeSeries<double>(SourcePeriod, PointCount);
         _sortedArraySparse = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
         _sortedArrayRight = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
-        _dynamicSlotSparse = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
-        _dynamicSlotRight = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
+        _slotSparse = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
+        _slotRight = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
 
-        MixedFamilyBenchmarkHelpers.FillSeries(_fixedSlotSparse, _data.SparseTimestamps, _data.SparseValues);
         MixedFamilyBenchmarkHelpers.FillSeries(_sortedArraySparse, _data.SparseTimestamps, _data.SparseValues);
         MixedFamilyBenchmarkHelpers.FillSeries(_sortedArrayRight, _data.SparseRightTimestamps, _data.SparseRightValues);
-        MixedFamilyBenchmarkHelpers.FillSeries(_dynamicSlotSparse, _data.SparseTimestamps, _data.SparseValues);
-        MixedFamilyBenchmarkHelpers.FillSeries(_dynamicSlotRight, _data.SparseRightTimestamps, _data.SparseRightValues);
+        MixedFamilyBenchmarkHelpers.FillSeries(_slotSparse, _data.SparseTimestamps, _data.SparseValues);
+        MixedFamilyBenchmarkHelpers.FillSeries(_slotRight, _data.SparseRightTimestamps, _data.SparseRightValues);
 
         _stepwiseA = MixedFamilyBenchmarkHelpers.CreateStepwise(
             _data.StepwiseInitialValueA,
@@ -255,12 +246,10 @@ public class MixedFamilyOperationBenchmarks
     public object BinaryAddIntersection() =>
         Case.Pairing switch
         {
-            MixedFamilyPairing.FixedSorted => TimeSeriesMath.Add(_fixedSlotSparse, _sortedArrayRight, MissingValuePolicy.Intersection),
-            MixedFamilyPairing.FixedDynamic => TimeSeriesMath.Add(_fixedSlotSparse, _dynamicSlotRight, MissingValuePolicy.Intersection),
-            MixedFamilyPairing.SortedDynamic => TimeSeriesMath.Add(_sortedArraySparse, _dynamicSlotRight, MissingValuePolicy.Intersection),
-            MixedFamilyPairing.FixedStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Sparse(_fixedSlotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.Intersection),
+            MixedFamilyPairing.SlotSorted => TimeSeriesMath.Add(_slotSparse, _sortedArrayRight, MissingValuePolicy.Intersection),
+            MixedFamilyPairing.SortedSlot => TimeSeriesMath.Add(_sortedArraySparse, _slotRight, MissingValuePolicy.Intersection),
             MixedFamilyPairing.SortedStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Sparse(_sortedArraySparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.Intersection),
-            MixedFamilyPairing.DynamicStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Sparse(_dynamicSlotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.Intersection),
+            MixedFamilyPairing.SlotStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Sparse(_slotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.Intersection),
             MixedFamilyPairing.StepwiseStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseB), MissingValuePolicy.Intersection),
             _ => throw new NotSupportedException()
         };
@@ -269,12 +258,10 @@ public class MixedFamilyOperationBenchmarks
     public object BinaryAddUnionWithZero() =>
         Case.Pairing switch
         {
-            MixedFamilyPairing.FixedSorted => TimeSeriesMath.Add(_fixedSlotSparse, _sortedArrayRight, MissingValuePolicy.UnionWithZero),
-            MixedFamilyPairing.FixedDynamic => TimeSeriesMath.Add(_fixedSlotSparse, _dynamicSlotRight, MissingValuePolicy.UnionWithZero),
-            MixedFamilyPairing.SortedDynamic => TimeSeriesMath.Add(_sortedArraySparse, _dynamicSlotRight, MissingValuePolicy.UnionWithZero),
-            MixedFamilyPairing.FixedStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Sparse(_fixedSlotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.UnionWithZero),
+            MixedFamilyPairing.SlotSorted => TimeSeriesMath.Add(_slotSparse, _sortedArrayRight, MissingValuePolicy.UnionWithZero),
+            MixedFamilyPairing.SortedSlot => TimeSeriesMath.Add(_sortedArraySparse, _slotRight, MissingValuePolicy.UnionWithZero),
             MixedFamilyPairing.SortedStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Sparse(_sortedArraySparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.UnionWithZero),
-            MixedFamilyPairing.DynamicStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Sparse(_dynamicSlotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.UnionWithZero),
+            MixedFamilyPairing.SlotStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Sparse(_slotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.UnionWithZero),
             MixedFamilyPairing.StepwiseStepwise => TimeSeriesMath.Add(MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseB), MissingValuePolicy.UnionWithZero),
             _ => throw new NotSupportedException()
         };
@@ -283,12 +270,10 @@ public class MixedFamilyOperationBenchmarks
     public object BinaryMultiplyIntersection() =>
         Case.Pairing switch
         {
-            MixedFamilyPairing.FixedSorted => TimeSeriesMath.Multiply(_fixedSlotSparse, _sortedArrayRight, MissingValuePolicy.Intersection),
-            MixedFamilyPairing.FixedDynamic => TimeSeriesMath.Multiply(_fixedSlotSparse, _dynamicSlotRight, MissingValuePolicy.Intersection),
-            MixedFamilyPairing.SortedDynamic => TimeSeriesMath.Multiply(_sortedArraySparse, _dynamicSlotRight, MissingValuePolicy.Intersection),
-            MixedFamilyPairing.FixedStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Sparse(_fixedSlotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.Intersection),
+            MixedFamilyPairing.SlotSorted => TimeSeriesMath.Multiply(_slotSparse, _sortedArrayRight, MissingValuePolicy.Intersection),
+            MixedFamilyPairing.SortedSlot => TimeSeriesMath.Multiply(_sortedArraySparse, _slotRight, MissingValuePolicy.Intersection),
             MixedFamilyPairing.SortedStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Sparse(_sortedArraySparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.Intersection),
-            MixedFamilyPairing.DynamicStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Sparse(_dynamicSlotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.Intersection),
+            MixedFamilyPairing.SlotStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Sparse(_slotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.Intersection),
             MixedFamilyPairing.StepwiseStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseB), MissingValuePolicy.Intersection),
             _ => throw new NotSupportedException()
         };
@@ -297,12 +282,10 @@ public class MixedFamilyOperationBenchmarks
     public object BinaryMultiplyUnionWithZero() =>
         Case.Pairing switch
         {
-            MixedFamilyPairing.FixedSorted => TimeSeriesMath.Multiply(_fixedSlotSparse, _sortedArrayRight, MissingValuePolicy.UnionWithZero),
-            MixedFamilyPairing.FixedDynamic => TimeSeriesMath.Multiply(_fixedSlotSparse, _dynamicSlotRight, MissingValuePolicy.UnionWithZero),
-            MixedFamilyPairing.SortedDynamic => TimeSeriesMath.Multiply(_sortedArraySparse, _dynamicSlotRight, MissingValuePolicy.UnionWithZero),
-            MixedFamilyPairing.FixedStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Sparse(_fixedSlotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.UnionWithZero),
+            MixedFamilyPairing.SlotSorted => TimeSeriesMath.Multiply(_slotSparse, _sortedArrayRight, MissingValuePolicy.UnionWithZero),
+            MixedFamilyPairing.SortedSlot => TimeSeriesMath.Multiply(_sortedArraySparse, _slotRight, MissingValuePolicy.UnionWithZero),
             MixedFamilyPairing.SortedStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Sparse(_sortedArraySparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.UnionWithZero),
-            MixedFamilyPairing.DynamicStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Sparse(_dynamicSlotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.UnionWithZero),
+            MixedFamilyPairing.SlotStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Sparse(_slotSparse), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MissingValuePolicy.UnionWithZero),
             MixedFamilyPairing.StepwiseStepwise => TimeSeriesMath.Multiply(MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseA), MixedFamilyBenchmarkHelpers.Stepwise(_stepwiseB), MissingValuePolicy.UnionWithZero),
             _ => throw new NotSupportedException()
         };
@@ -317,14 +300,11 @@ public class MixedFamilySpecializationBenchmarks
     private const Period ResampleTargetPeriod = Period.FiveMinutes;
 
     private MixedFamilyOperationBenchmarkData _data = null!;
-    private FixedSlotTimeSeries<double> _fixedSlotSparse = null!;
     private SortedArrayTimeSeries<double> _sortedArraySparse = null!;
-    private SortedArrayTimeSeries<double> _sortedArrayRight = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotRight = null!;
+    private SlotTimeSeries<double> _slotRight = null!;
     private StepwiseTimeSeries<double> _stepwiseA = null!;
     private StepwiseTimeSeries<double> _stepwiseB = null!;
     private SortedArrayTimeSeries<double> _sortedArrayResample = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotResample = null!;
     private StepwiseTimeSeries<double> _stepwiseResample = null!;
 
     [Params(1_000, 10_000)]
@@ -334,19 +314,13 @@ public class MixedFamilySpecializationBenchmarks
     public void GlobalSetup()
     {
         _data = MixedFamilyOperationBenchmarkDataFactory.Create(PointCount);
-        _fixedSlotSparse = new FixedSlotTimeSeries<double>(SourcePeriod, PointCount);
         _sortedArraySparse = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
-        _sortedArrayRight = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
-        _dynamicSlotRight = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
+        _slotRight = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
         _sortedArrayResample = new SortedArrayTimeSeries<double>(ResampleSourcePeriod, PointCount);
-        _dynamicSlotResample = new DynamicSlotTimeSeries<double>(ResampleSourcePeriod, AlignMode.Strict, PointCount);
 
-        MixedFamilyBenchmarkHelpers.FillSeries(_fixedSlotSparse, _data.SparseTimestamps, _data.SparseValues);
         MixedFamilyBenchmarkHelpers.FillSeries(_sortedArraySparse, _data.SparseTimestamps, _data.SparseValues);
-        MixedFamilyBenchmarkHelpers.FillSeries(_sortedArrayRight, _data.SparseRightTimestamps, _data.SparseRightValues);
-        MixedFamilyBenchmarkHelpers.FillSeries(_dynamicSlotRight, _data.SparseRightTimestamps, _data.SparseRightValues);
+        MixedFamilyBenchmarkHelpers.FillSeries(_slotRight, _data.SparseRightTimestamps, _data.SparseRightValues);
         MixedFamilyBenchmarkHelpers.FillSeries(_sortedArrayResample, _data.ResampleSourceTimestamps, _data.ResampleValues);
-        MixedFamilyBenchmarkHelpers.FillSeries(_dynamicSlotResample, _data.ResampleSourceTimestamps, _data.ResampleValues);
 
         _stepwiseA = MixedFamilyBenchmarkHelpers.CreateStepwise(
             _data.StepwiseInitialValueA,
@@ -372,30 +346,15 @@ public class MixedFamilySpecializationBenchmarks
     }
 
     [Benchmark]
-    public FixedSlotTimeSeries<double> TryAddAsFixedSlotTimeSeries()
+    public SlotTimeSeries<double> TryAddAsSlotTimeSeries()
     {
-        if (!TimeSeriesMath.TryAddAsFixedSlotTimeSeries(
+        if (!TimeSeriesMath.TryAddAsSlotTimeSeries(
             _sortedArraySparse,
-            _dynamicSlotRight,
+            _slotRight,
             out var result,
             MissingValuePolicy.UnionWithZero))
         {
-            throw new InvalidOperationException("Expected fixed-slot add specialization to succeed.");
-        }
-
-        return result!;
-    }
-
-    [Benchmark]
-    public DynamicSlotTimeSeries<double> TryAddAsDynamicSlotTimeSeries()
-    {
-        if (!TimeSeriesMath.TryAddAsDynamicSlotTimeSeries(
-            _fixedSlotSparse,
-            _sortedArrayRight,
-            out var result,
-            MissingValuePolicy.UnionWithZero))
-        {
-            throw new InvalidOperationException("Expected dynamic-slot add specialization to succeed.");
+            throw new InvalidOperationException("Expected slot add specialization to succeed.");
         }
 
         return result!;
@@ -417,28 +376,14 @@ public class MixedFamilySpecializationBenchmarks
     }
 
     [Benchmark]
-    public FixedSlotTimeSeries<double> TryAggregateAsFixedSlotTimeSeries()
+    public SlotTimeSeries<double> TryAggregateAsSlotTimeSeries()
     {
-        if (!TimeSeriesAggregation.TryAggregateAsFixedSlotTimeSeries<double, double, SumAggregator<double>>(
+        if (!TimeSeriesAggregation.TryAggregateAsSlotTimeSeries<double, double, SumAggregator<double>>(
             _sortedArraySparse,
             AggregationTargetPeriod,
             out var result))
         {
-            throw new InvalidOperationException("Expected fixed-slot aggregate specialization to succeed.");
-        }
-
-        return result!;
-    }
-
-    [Benchmark]
-    public DynamicSlotTimeSeries<double> TryAggregateAsDynamicSlotTimeSeries()
-    {
-        if (!TimeSeriesAggregation.TryAggregateAsDynamicSlotTimeSeries<double, double, SumAggregator<double>>(
-            _fixedSlotSparse,
-            AggregationTargetPeriod,
-            out var result))
-        {
-            throw new InvalidOperationException("Expected dynamic-slot aggregate specialization to succeed.");
+            throw new InvalidOperationException("Expected slot aggregate specialization to succeed.");
         }
 
         return result!;
@@ -459,28 +404,14 @@ public class MixedFamilySpecializationBenchmarks
     }
 
     [Benchmark]
-    public FixedSlotTimeSeries<double> TryResampleAsFixedSlotTimeSeries()
+    public SlotTimeSeries<double> TryResampleAsSlotTimeSeries()
     {
-        if (!TimeSeriesAggregation.TryResampleAsFixedSlotTimeSeries(
+        if (!TimeSeriesAggregation.TryResampleAsSlotTimeSeries(
             _sortedArrayResample,
             ResampleTargetPeriod,
             out var result))
         {
-            throw new InvalidOperationException("Expected fixed-slot resample specialization to succeed.");
-        }
-
-        return result!;
-    }
-
-    [Benchmark]
-    public DynamicSlotTimeSeries<double> TryResampleAsDynamicSlotTimeSeries()
-    {
-        if (!TimeSeriesAggregation.TryResampleAsDynamicSlotTimeSeries(
-            _dynamicSlotResample,
-            ResampleTargetPeriod,
-            out var result))
-        {
-            throw new InvalidOperationException("Expected dynamic-slot resample specialization to succeed.");
+            throw new InvalidOperationException("Expected slot resample specialization to succeed.");
         }
 
         return result!;
@@ -508,15 +439,15 @@ public class MixedFamilySpecializationBenchmarks
             MissingValuePolicy.UnionWithZero);
 
     [Benchmark]
-    public FixedSlotTimeSeries<double> SparseStepwiseUnionWithZeroExplicitFixedSlotResult()
+    public SlotTimeSeries<double> SparseStepwiseUnionWithZeroExplicitSlotResult()
     {
-        if (!TimeSeriesMath.TryAddAsFixedSlotTimeSeries(
+        if (!TimeSeriesMath.TryAddAsSlotTimeSeries(
             _sortedArraySparse,
             _stepwiseA,
             out var result,
             MissingValuePolicy.UnionWithZero))
         {
-            throw new InvalidOperationException("Expected sparse + stepwise fixed-slot specialization to succeed.");
+            throw new InvalidOperationException("Expected sparse + stepwise slot specialization to succeed.");
         }
 
         return result!;

@@ -4,9 +4,9 @@ namespace Chrono.TimeSeries.Benchmark;
 
 public enum CalendarPeriodImplementation
 {
-    DynamicSlot,
+    Slot,
     SortedArray,
-    DynamicSlotTruncate
+    SlotTruncate
 }
 
 public enum CalendarPeriodOperation
@@ -130,19 +130,17 @@ public class CalendarPeriodBenchmarks
     private const Period SourcePeriod = Period.Month;
     private const Period TargetPeriod = Period.Year;
 
-    // FixedSlotTimeSeries is intentionally excluded: it only supports fixed-tick periods,
-    // while this scenario exercises variable-length calendar month/year slot math.
     private static readonly CalendarPeriodBenchmarkCase[] AllCases =
     [
-        new(CalendarPeriodImplementation.DynamicSlot, CalendarPeriodOperation.MonthOrderedInsert),
-        new(CalendarPeriodImplementation.DynamicSlot, CalendarPeriodOperation.MonthRandomInsert),
-        new(CalendarPeriodImplementation.DynamicSlot, CalendarPeriodOperation.MonthOrderedLookup),
-        new(CalendarPeriodImplementation.DynamicSlot, CalendarPeriodOperation.MonthRandomLookup),
-        new(CalendarPeriodImplementation.DynamicSlot, CalendarPeriodOperation.ScalarMultiply),
-        new(CalendarPeriodImplementation.DynamicSlot, CalendarPeriodOperation.BinaryAdd),
-        new(CalendarPeriodImplementation.DynamicSlot, CalendarPeriodOperation.AggregateSumMonthToYear),
-        new(CalendarPeriodImplementation.DynamicSlot, CalendarPeriodOperation.AggregateCountMonthToYear),
-        new(CalendarPeriodImplementation.DynamicSlot, CalendarPeriodOperation.ResampleMonthToYear),
+        new(CalendarPeriodImplementation.Slot, CalendarPeriodOperation.MonthOrderedInsert),
+        new(CalendarPeriodImplementation.Slot, CalendarPeriodOperation.MonthRandomInsert),
+        new(CalendarPeriodImplementation.Slot, CalendarPeriodOperation.MonthOrderedLookup),
+        new(CalendarPeriodImplementation.Slot, CalendarPeriodOperation.MonthRandomLookup),
+        new(CalendarPeriodImplementation.Slot, CalendarPeriodOperation.ScalarMultiply),
+        new(CalendarPeriodImplementation.Slot, CalendarPeriodOperation.BinaryAdd),
+        new(CalendarPeriodImplementation.Slot, CalendarPeriodOperation.AggregateSumMonthToYear),
+        new(CalendarPeriodImplementation.Slot, CalendarPeriodOperation.AggregateCountMonthToYear),
+        new(CalendarPeriodImplementation.Slot, CalendarPeriodOperation.ResampleMonthToYear),
         new(CalendarPeriodImplementation.SortedArray, CalendarPeriodOperation.MonthOrderedInsert),
         new(CalendarPeriodImplementation.SortedArray, CalendarPeriodOperation.MonthRandomInsert),
         new(CalendarPeriodImplementation.SortedArray, CalendarPeriodOperation.MonthOrderedLookup),
@@ -152,15 +150,15 @@ public class CalendarPeriodBenchmarks
         new(CalendarPeriodImplementation.SortedArray, CalendarPeriodOperation.AggregateSumMonthToYear),
         new(CalendarPeriodImplementation.SortedArray, CalendarPeriodOperation.AggregateCountMonthToYear),
         new(CalendarPeriodImplementation.SortedArray, CalendarPeriodOperation.ResampleMonthToYear),
-        new(CalendarPeriodImplementation.DynamicSlotTruncate, CalendarPeriodOperation.MisalignedInsert),
-        new(CalendarPeriodImplementation.DynamicSlotTruncate, CalendarPeriodOperation.MisalignedLookup)
+        new(CalendarPeriodImplementation.SlotTruncate, CalendarPeriodOperation.MisalignedInsert),
+        new(CalendarPeriodImplementation.SlotTruncate, CalendarPeriodOperation.MisalignedLookup)
     ];
 
     private CalendarPeriodBenchmarkData _data = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotA = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotB = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotTruncate = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotResample = null!;
+    private SlotTimeSeries<double> _slotA = null!;
+    private SlotTimeSeries<double> _slotB = null!;
+    private SlotTimeSeries<double> _slotTruncate = null!;
+    private SlotTimeSeries<double> _slotResample = null!;
     private SortedArrayTimeSeries<double> _sortedArrayA = null!;
     private SortedArrayTimeSeries<double> _sortedArrayB = null!;
     private SortedArrayTimeSeries<double> _sortedArrayResample = null!;
@@ -178,18 +176,18 @@ public class CalendarPeriodBenchmarks
     {
         _data = CalendarPeriodBenchmarkDataFactory.Create(PointCount);
 
-        _dynamicSlotA = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
-        _dynamicSlotB = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
-        _dynamicSlotTruncate = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Truncate, PointCount);
-        _dynamicSlotResample = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
+        _slotA = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
+        _slotB = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
+        _slotTruncate = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Truncate, PointCount);
+        _slotResample = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, PointCount);
         _sortedArrayA = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
         _sortedArrayB = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
         _sortedArrayResample = new SortedArrayTimeSeries<double>(SourcePeriod, PointCount);
 
-        FillSeries(_dynamicSlotA, _data.OrderedTimestamps, _data.Values, 0d);
-        FillSeries(_dynamicSlotB, _data.OrderedTimestamps, _data.Values, 1d);
-        FillSeries(_dynamicSlotTruncate, _data.OrderedTimestamps, _data.Values, 0d);
-        FillSeries(_dynamicSlotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
+        FillSeries(_slotA, _data.OrderedTimestamps, _data.Values, 0d);
+        FillSeries(_slotB, _data.OrderedTimestamps, _data.Values, 1d);
+        FillSeries(_slotTruncate, _data.OrderedTimestamps, _data.Values, 0d);
+        FillSeries(_slotResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
         FillSeries(_sortedArrayA, _data.OrderedTimestamps, _data.Values, 0d);
         FillSeries(_sortedArrayB, _data.OrderedTimestamps, _data.Values, 1d);
         FillSeries(_sortedArrayResample, _data.ResampleSourceTimestamps, _data.ResampleSourceValues, 0d);
@@ -234,7 +232,7 @@ public class CalendarPeriodBenchmarks
     private object ScalarMultiply() =>
         Case.Implementation switch
         {
-            CalendarPeriodImplementation.DynamicSlot => TimeSeriesMath.Multiply(_dynamicSlotA, 1.5d),
+            CalendarPeriodImplementation.Slot => TimeSeriesMath.Multiply(_slotA, 1.5d),
             CalendarPeriodImplementation.SortedArray => TimeSeriesMath.Multiply(_sortedArrayA, 1.5d),
             _ => throw new NotSupportedException()
         };
@@ -242,7 +240,7 @@ public class CalendarPeriodBenchmarks
     private object BinaryAdd() =>
         Case.Implementation switch
         {
-            CalendarPeriodImplementation.DynamicSlot => TimeSeriesMath.Add(_dynamicSlotA, _dynamicSlotB),
+            CalendarPeriodImplementation.Slot => TimeSeriesMath.Add(_slotA, _slotB),
             CalendarPeriodImplementation.SortedArray => TimeSeriesMath.Add(_sortedArrayA, _sortedArrayB),
             _ => throw new NotSupportedException()
         };
@@ -250,7 +248,7 @@ public class CalendarPeriodBenchmarks
     private object AggregateSumMonthToYear() =>
         Case.Implementation switch
         {
-            CalendarPeriodImplementation.DynamicSlot => TimeSeriesAggregation.Sum(_dynamicSlotA, TargetPeriod),
+            CalendarPeriodImplementation.Slot => TimeSeriesAggregation.Sum(_slotA, TargetPeriod),
             CalendarPeriodImplementation.SortedArray => TimeSeriesAggregation.Sum(_sortedArrayA, TargetPeriod),
             _ => throw new NotSupportedException()
         };
@@ -258,7 +256,7 @@ public class CalendarPeriodBenchmarks
     private object AggregateCountMonthToYear() =>
         Case.Implementation switch
         {
-            CalendarPeriodImplementation.DynamicSlot => TimeSeriesAggregation.Count(_dynamicSlotA, TargetPeriod),
+            CalendarPeriodImplementation.Slot => TimeSeriesAggregation.Count(_slotA, TargetPeriod),
             CalendarPeriodImplementation.SortedArray => TimeSeriesAggregation.Count(_sortedArrayA, TargetPeriod),
             _ => throw new NotSupportedException()
         };
@@ -266,25 +264,25 @@ public class CalendarPeriodBenchmarks
     private object ResampleMonthToYear() =>
         Case.Implementation switch
         {
-            CalendarPeriodImplementation.DynamicSlot => TimeSeriesAggregation.Resample(_dynamicSlotResample, TargetPeriod),
+            CalendarPeriodImplementation.Slot => TimeSeriesAggregation.Resample(_slotResample, TargetPeriod),
             CalendarPeriodImplementation.SortedArray => TimeSeriesAggregation.Resample(_sortedArrayResample, TargetPeriod),
             _ => throw new NotSupportedException()
         };
 
     private int MisalignedInsert()
     {
-        var series = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Truncate, PointCount);
+        var series = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Truncate, PointCount);
         FillSeries(series, _data.MisalignedTimestamps, _data.Values, 0d);
         return series.ExplicitPointCount;
     }
 
     private double MisalignedLookup() =>
-        SumLookups(_dynamicSlotTruncate, _data.MisalignedRandomLookupTimestamps);
+        SumLookups(_slotTruncate, _data.MisalignedRandomLookupTimestamps);
 
     private ISparseTimeSeries<double> ActiveSeriesA() =>
         Case.Implementation switch
         {
-            CalendarPeriodImplementation.DynamicSlot => _dynamicSlotA,
+            CalendarPeriodImplementation.Slot => _slotA,
             CalendarPeriodImplementation.SortedArray => _sortedArrayA,
             _ => throw new NotSupportedException()
         };
@@ -293,12 +291,12 @@ public class CalendarPeriodBenchmarks
     {
         ISparseTimeSeries<double> series = Case.Implementation switch
         {
-            CalendarPeriodImplementation.DynamicSlot => new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, capacity),
+            CalendarPeriodImplementation.Slot => new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, capacity),
             CalendarPeriodImplementation.SortedArray => new SortedArrayTimeSeries<double>(SourcePeriod, capacity),
             _ => throw new NotSupportedException()
         };
 
-        if (preWindowSlotSeries && Case.Implementation == CalendarPeriodImplementation.DynamicSlot)
+        if (preWindowSlotSeries && Case.Implementation == CalendarPeriodImplementation.Slot)
         {
             series[_data.OrderedTimestamps[0]] = 0d;
             series[_data.OrderedTimestamps[^1]] = 0d;

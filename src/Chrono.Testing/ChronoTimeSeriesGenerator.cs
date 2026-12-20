@@ -102,14 +102,9 @@ public sealed class ChronoTimeSeriesGeneratorBuilder<T>
     public ChronoTimeSeriesGeneratorBuilder<T> AsSortedArray() => As(ChronoSeriesShape.SortedArray);
 
     /// <summary>
-    /// Materializes a <c>FixedSlotTimeSeries&lt;T&gt;</c>.
+    /// Materializes a <c>SlotTimeSeries&lt;T&gt;</c>.
     /// </summary>
-    public ChronoTimeSeriesGeneratorBuilder<T> AsFixedSlot() => As(ChronoSeriesShape.FixedSlot);
-
-    /// <summary>
-    /// Materializes a <c>DynamicSlotTimeSeries&lt;T&gt;</c>.
-    /// </summary>
-    public ChronoTimeSeriesGeneratorBuilder<T> AsDynamicSlot() => As(ChronoSeriesShape.DynamicSlot);
+    public ChronoTimeSeriesGeneratorBuilder<T> AsSlot() => As(ChronoSeriesShape.Slot);
 
     /// <summary>
     /// Selects constant value generation.

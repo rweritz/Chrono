@@ -9,12 +9,9 @@ public class TimeSeriesOperationPolicyTest
         new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.Compatibility, Period.Hour, TimeSeriesResultAdapter.SortedArray),
         new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.Compatibility, Period.Month, TimeSeriesResultAdapter.SortedArray),
         new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.Compatibility, Period.NonStandard, TimeSeriesResultAdapter.SortedArray),
-        new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.FixedSlot, Period.Hour, TimeSeriesResultAdapter.FixedSlot),
-        new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.FixedSlot, Period.Month, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.FixedSlot, Period.NonStandard, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.DynamicSlot, Period.Hour, TimeSeriesResultAdapter.DynamicSlot),
-        new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.DynamicSlot, Period.Month, TimeSeriesResultAdapter.DynamicSlot),
-        new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.DynamicSlot, Period.NonStandard, TimeSeriesResultAdapter.None),
+        new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.Slot, Period.Hour, TimeSeriesResultAdapter.Slot),
+        new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.Slot, Period.Month, TimeSeriesResultAdapter.Slot),
+        new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.Slot, Period.NonStandard, TimeSeriesResultAdapter.None),
         new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.BoundedStepwise, Period.Hour, TimeSeriesResultAdapter.None),
         new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.BoundedStepwise, Period.Month, TimeSeriesResultAdapter.None),
         new(TimeSeriesSemanticFamily.Sparse, TimeSeriesResultTarget.BoundedStepwise, Period.NonStandard, TimeSeriesResultAdapter.None),
@@ -22,12 +19,9 @@ public class TimeSeriesOperationPolicyTest
         new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.Compatibility, Period.Hour, TimeSeriesResultAdapter.BoundedStepwise),
         new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.Compatibility, Period.Month, TimeSeriesResultAdapter.BoundedStepwise),
         new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.Compatibility, Period.NonStandard, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.FixedSlot, Period.Hour, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.FixedSlot, Period.Month, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.FixedSlot, Period.NonStandard, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.DynamicSlot, Period.Hour, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.DynamicSlot, Period.Month, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.DynamicSlot, Period.NonStandard, TimeSeriesResultAdapter.None),
+        new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.Slot, Period.Hour, TimeSeriesResultAdapter.None),
+        new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.Slot, Period.Month, TimeSeriesResultAdapter.None),
+        new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.Slot, Period.NonStandard, TimeSeriesResultAdapter.None),
         new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.BoundedStepwise, Period.Hour, TimeSeriesResultAdapter.BoundedStepwise),
         new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.BoundedStepwise, Period.Month, TimeSeriesResultAdapter.BoundedStepwise),
         new(TimeSeriesSemanticFamily.BoundedStepwise, TimeSeriesResultTarget.BoundedStepwise, Period.NonStandard, TimeSeriesResultAdapter.None),
@@ -35,12 +29,9 @@ public class TimeSeriesOperationPolicyTest
         new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.Compatibility, Period.Hour, TimeSeriesResultAdapter.SortedArray),
         new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.Compatibility, Period.Month, TimeSeriesResultAdapter.SortedArray),
         new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.Compatibility, Period.NonStandard, TimeSeriesResultAdapter.SortedArray),
-        new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.FixedSlot, Period.Hour, TimeSeriesResultAdapter.FixedSlot),
-        new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.FixedSlot, Period.Month, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.FixedSlot, Period.NonStandard, TimeSeriesResultAdapter.None),
-        new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.DynamicSlot, Period.Hour, TimeSeriesResultAdapter.DynamicSlot),
-        new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.DynamicSlot, Period.Month, TimeSeriesResultAdapter.DynamicSlot),
-        new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.DynamicSlot, Period.NonStandard, TimeSeriesResultAdapter.None),
+        new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.Slot, Period.Hour, TimeSeriesResultAdapter.Slot),
+        new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.Slot, Period.Month, TimeSeriesResultAdapter.Slot),
+        new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.Slot, Period.NonStandard, TimeSeriesResultAdapter.None),
         new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.BoundedStepwise, Period.Hour, TimeSeriesResultAdapter.None),
         new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.BoundedStepwise, Period.Month, TimeSeriesResultAdapter.None),
         new(TimeSeriesSemanticFamily.Mixed, TimeSeriesResultTarget.BoundedStepwise, Period.NonStandard, TimeSeriesResultAdapter.None)
@@ -76,14 +67,13 @@ public class TimeSeriesOperationPolicyTest
     public void ExactConcreteSelection_ShouldIncludeResultPeriodRepresentability()
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        IReadOnlyTimeSeries<int> fixedSlot = new FixedSlotTimeSeries<int>(Period.Hour);
-        IReadOnlyTimeSeries<int> dynamicSlot = new DynamicSlotTimeSeries<int>(Period.Hour);
+        IReadOnlyTimeSeries<int> slots = new SlotTimeSeries<int>(Period.Hour);
         IReadOnlyTimeSeries<int> sortedArray = new SortedArrayTimeSeries<int>(Period.Hour);
         IReadOnlyTimeSeries<int> stepwise = new StepwiseTimeSeries<int>(Period.Hour, start, start, 1);
 
-        TimeSeriesOperationPolicy.SelectExactConcreteAdapter(fixedSlot, Period.Month)
-            .Should().Be(TimeSeriesResultAdapter.None);
-        TimeSeriesOperationPolicy.SelectExactConcreteAdapter(dynamicSlot, Period.NonStandard)
+        TimeSeriesOperationPolicy.SelectExactConcreteAdapter(slots, Period.Month)
+            .Should().Be(TimeSeriesResultAdapter.Slot);
+        TimeSeriesOperationPolicy.SelectExactConcreteAdapter(slots, Period.NonStandard)
             .Should().Be(TimeSeriesResultAdapter.None);
         TimeSeriesOperationPolicy.SelectExactConcreteAdapter(sortedArray, Period.NonStandard)
             .Should().Be(TimeSeriesResultAdapter.SortedArray);
@@ -99,10 +89,10 @@ public class TimeSeriesOperationPolicyTest
         IReadOnlyTimeSeries<int> stepwise = new StepwiseTimeSeries<int>(Period.Hour, start, start, 3);
         ((ITimeSeries<int>)sparse)[start] = 2;
 
-        var success = TimeSeriesMath.TryAddAsDynamicSlotTimeSeries(sparse, stepwise, out var result);
+        var success = TimeSeriesMath.TryAddAsSlotTimeSeries(sparse, stepwise, out var result);
 
         success.Should().BeTrue();
-        result.Should().BeOfType<DynamicSlotTimeSeries<int>>();
+        result.Should().BeOfType<SlotTimeSeries<int>>();
         result![start].Should().Be(5);
     }
 
@@ -122,16 +112,16 @@ public class TimeSeriesOperationPolicyTest
     public void AggregationAdapters_ShouldRouteSuccessfulExplicitAndCompatibilityResults()
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        IReadOnlySparseTimeSeries<int> source = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
+        IReadOnlySparseTimeSeries<int> source = new SlotTimeSeries<int>(Period.FiveMinutes);
         ((ITimeSeries<int>)source)[start] = 2;
         ((ITimeSeries<int>)source)[start.AddMinutes(5)] = 4;
 
-        var success = TimeSeriesAggregation.TryAggregateAsFixedSlotTimeSeries<int, int, SumAggregator<int>>(
+        var success = TimeSeriesAggregation.TryAggregateAsSlotTimeSeries<int, int, SumAggregator<int>>(
             source, Period.Hour, out var explicitResult);
         var compatibilityResult = TimeSeriesAggregation.Sum(source, Period.Hour);
 
         success.Should().BeTrue();
-        explicitResult.Should().BeOfType<FixedSlotTimeSeries<int>>()
+        explicitResult.Should().BeOfType<SlotTimeSeries<int>>()
             .Which.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 6));
         compatibilityResult.Should().BeOfType<SortedArrayTimeSeries<int>>()
             .Which.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 6));
@@ -145,11 +135,11 @@ public class TimeSeriesOperationPolicyTest
         ((ITimeSeries<int>)source)[start] = 2;
         ((ITimeSeries<int>)source)[start.AddMinutes(5)] = 4;
 
-        var success = TimeSeriesAggregation.TryResampleAsDynamicSlotTimeSeries(
+        var success = TimeSeriesAggregation.TryResampleAsSlotTimeSeries(
             source, Period.FiveMinutes, out var result);
 
         success.Should().BeTrue();
-        result.Should().BeOfType<DynamicSlotTimeSeries<int>>()
+        result.Should().BeOfType<SlotTimeSeries<int>>()
             .Which.GetPoints().Should().Equal(
                 new TimeSeriesPoint<int>(start, 2),
                 new TimeSeriesPoint<int>(start.AddMinutes(5), 4));
@@ -173,11 +163,11 @@ public class TimeSeriesOperationPolicyTest
     }
 
     [Fact]
-    public void ResamplingAdapter_ShouldRejectAFixedSlotTargetForCalendarGeometry()
+    public void ResamplingAdapter_ShouldRejectASlotTargetForNonStandardGeometry()
     {
-        IReadOnlyTimeSeries<int> sparse = new SortedArrayTimeSeries<int>(Period.Month);
+        IReadOnlyTimeSeries<int> sparse = new SortedArrayTimeSeries<int>(Period.NonStandard);
 
-        var success = TimeSeriesAggregation.TryResampleAsFixedSlotTimeSeries(sparse, Period.Month, out var result);
+        var success = TimeSeriesAggregation.TryResampleAsSlotTimeSeries(sparse, Period.NonStandard, out var result);
 
         success.Should().BeFalse();
         result.Should().BeNull();

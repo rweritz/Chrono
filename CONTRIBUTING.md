@@ -63,7 +63,7 @@ For breaking changes, add `!` after the type/scope or include `BREAKING CHANGE:`
 ```
 feat!: redesign storage API
 
-BREAKING CHANGE: FixedSlotTimeSeries constructor now requires a TimeZoneInfo parameter.
+BREAKING CHANGE: SlotTimeSeries constructor now requires a TimeZoneInfo parameter.
 ```
 
 Breaking changes trigger a **major** version bump (or minor bump while version is < 1.0.0).

@@ -7,9 +7,9 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 ## Features
 
 - **Generic numeric types** — works with `int`, `double`, `decimal`, and any `INumber<T>` type
-- **Three sparse storage strategies** — `FixedSlotTimeSeries<T>`, `SortedArrayTimeSeries<T>`, `DynamicSlotTimeSeries<T>`
+- **Two sparse storage strategies** — `SlotTimeSeries<T>`, `SortedArrayTimeSeries<T>`
 - **Bounded stepwise series** — `StepwiseTimeSeries<T>` for dense logical reads with compressed change-points
-- **Calendar-aware storage** — `DynamicSlotTimeSeries<T>` with calendar-smart slot math for months, quarters, and years
+- **Calendar-aware storage** — `SlotTimeSeries<T>` supports fixed and calendar periods with strict alignment or truncation
 - **Period alignment** — one canonical UTC grid from 5 minutes to yearly, with Monday weeks and optional truncation (`AlignMode`)
 - **Arithmetic operations** — element-wise Add, Subtract, Multiply, Divide between series, plus scalar operations
 - **SIMD-accelerated math** — vectorized fast paths for `double` and `int` operations
@@ -26,7 +26,7 @@ dotnet add package Chrono.TimeSeries
 using Chrono.TimeSeries;
 
 // Create a 5-minute interval time series
-var series = new FixedSlotTimeSeries<double>(Period.FiveMinutes);
+var series = new SlotTimeSeries<double>(Period.FiveMinutes);
 
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 for (int i = 0; i < 12; i++)
