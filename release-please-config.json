@@ -12,6 +12,16 @@
           "type": "xml",
           "path": "src/Chrono.TimeSeries/Chrono.TimeSeries.csproj",
           "xpath": "//Project/PropertyGroup/Version"
+        },
+        {
+          "type": "xml",
+          "path": "src/Chrono.TimeSeries.Named/Chrono.TimeSeries.Named.csproj",
+          "xpath": "//Project/PropertyGroup/Version"
+        },
+        {
+          "type": "xml",
+          "path": "src/Chrono.TimeSeries.Formulas/Chrono.TimeSeries.Formulas.csproj",
+          "xpath": "//Project/PropertyGroup/Version"
         }
       ]
     }

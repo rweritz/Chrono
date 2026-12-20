@@ -140,7 +140,7 @@ Maintainers should ensure the following branch protection rules are enabled on `
 
 ## Workbench checks
 
-See [Workbench setup](docs/users/workbench.md) for .NET, Docker and Node.js prerequisites. Run `npm ci --prefix src/Chrono.Workbench.Web` before the Aspire startup tests. The startup tests use their own PostgreSQL containers and disposable named volumes.
+See [Workbench setup](docs/users/workbench.md) for .NET, Docker and Node.js prerequisites. Run `npm ci --prefix examples/Workbench/Chrono.Workbench.Web` before the Aspire startup tests. The startup tests use their own PostgreSQL containers and disposable named volumes.
 
 ```sh
 dotnet test tests/Chrono.Workbench.StartupTest -c Release
@@ -156,15 +156,23 @@ dotnet test tests/Chrono.Workbench.Test -c Release
 The browser tests write data. Use a fresh, disposable database and point `ConnectionStrings__workbench` at it. Run the migrations and leave the API running in one terminal.
 
 ```sh
-dotnet run --project src/Chrono.Workbench.Migrations
-dotnet run --project src/Chrono.Workbench.Api --no-launch-profile -- --urls http://127.0.0.1:5187
+dotnet run --project examples/Workbench/Chrono.Workbench.Migrations
+dotnet run --project examples/Workbench/Chrono.Workbench.Api --no-launch-profile -- --urls http://127.0.0.1:5187
 ```
 
-Start the worker in a second terminal with the same database setting using `dotnet run --project src/Chrono.Workbench.Worker`. In a third terminal, start Playwright. It launches the Angular server and exercises the same-origin proxy.
+Start the worker in a second terminal with the same database setting using `dotnet run --project examples/Workbench/Chrono.Workbench.Worker`. In a third terminal, start Playwright. It launches the Angular server and exercises the same-origin proxy.
 
 ```sh
-cd src/Chrono.Workbench.Web
+cd examples/Workbench/Chrono.Workbench.Web
 npm run build
 npx playwright install --with-deps chromium
 API_URL=http://127.0.0.1:5187 npm run e2e
+```
+
+## Formula benchmarks
+
+Run the standalone compilation, streaming and in-memory benchmarks in Release mode.
+
+```sh
+dotnet run -c Release --project benchmarks/Chrono.TimeSeries.Formulas.Benchmark -- --filter '*'
 ```

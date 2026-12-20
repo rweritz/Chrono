@@ -12,7 +12,9 @@ Welcome to the Chrono time series library documentation. Chrono provides high-pe
 6. [Testing Chrono Code](testing.md) — deterministic test data generators and assertion helpers from `Chrono.Testing`
 7. [Benchmarks](benchmarks.md) — performance characteristics, results, and guidance
 8. [Choosing a Time-Series Type](choosing-a-time-series.md) — benchmark-informed storage selection by workload shape
-9. [Chrono Workbench](workbench.md) — import CSV data, compare versions and save formulas in a local workspace
+9. [Named series](../../src/Chrono.TimeSeries.Named/README.md) — register numeric data and look up metadata by name or ID
+10. [Formulas](../../src/Chrono.TimeSeries.Formulas/README.md) — evaluate expressions and plan dependent calculations
+11. [Chrono Workbench](workbench.md) — import CSV data, compare versions and save formulas in a local workspace
 
 ## Overview
 

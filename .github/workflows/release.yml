@@ -39,7 +39,13 @@ jobs:
           global-json-file: global.json
 
       - name: Pack
-        run: dotnet pack src/Chrono.TimeSeries/Chrono.TimeSeries.csproj -c Release --output nupkgs
+        run: |
+          for project in Chrono.TimeSeries Chrono.TimeSeries.Named Chrono.TimeSeries.Formulas; do
+            dotnet pack "src/$project" -c Release --output nupkgs
+          done
 
       - name: Push to NuGet
-        run: dotnet nuget push nupkgs/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: |
+          for package in nupkgs/*.nupkg; do
+            dotnet nuget push "$package" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>Chrono.TimeSeries.Named</PackageId>
+        <Version>0.3.0</Version>
+        <Authors>rweritz</Authors>
+        <Description>Named time series, metadata catalogs and streaming input contracts for Chrono.TimeSeries.</Description>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageProjectUrl>https://github.com/rweritz/Chrono</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/rweritz/Chrono</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageTags>timeseries;time-series;numeric;catalog;dotnet</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Chrono.TimeSeries/Chrono.TimeSeries.csproj" />
+        <None Update="README.md" Pack="true" PackagePath="/" />
+    </ItemGroup>
+
+</Project>

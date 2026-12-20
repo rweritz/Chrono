@@ -1,15 +1,16 @@
 using System.Globalization;
-using Chrono.TimeSeries;
+using Chrono.TimeSeries.Named;
 using Parlot;
 using Parlot.Fluent;
 
-namespace Chrono.Workbench.Persistence;
+namespace Chrono.TimeSeries.Formulas;
+
+internal sealed record FormulaShape(string Unit, Period Period, string Alignment);
 
 // An iterative precedence parser over Parlot's scanner. Explicit stacks keep
 // even thousands of unclosed parentheses or unary signs off the call stack.
-internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInput> series, string? outputUnit)
+internal sealed class FormulaParser(string text, ISeriesCatalog catalog, string? outputUnit)
 {
-    private readonly Dictionary<string, FormulaInput> _names = series.ToDictionary(x => x.FormulaName, StringComparer.Ordinal);
     private readonly HashSet<Guid> _dependencies = [];
     private readonly List<Expression> _nodes = [];
     private readonly List<int> _offsets = [];
@@ -17,13 +18,13 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
     private readonly Stack<Term> _terms = new();
     private int _tokens;
 
-    private readonly record struct Term(int Index, int Depth, FormulaInput? Shape);
+    private readonly record struct Term(int Index, int Depth, FormulaShape? Shape);
     private readonly record struct Operator(char Symbol, int Offset, bool Unary = false, string? Function = null)
     {
         public int Precedence => Unary ? 3 : Symbol switch { '(' => 0, '+' or '-' => 1, _ => 2 };
     }
 
-    public (FormulaTree Tree, FormulaInput Output, Guid[] Dependencies) Parse()
+    public (FormulaTree Tree, FormulaShape Output, Guid[] Dependencies) Parse()
     {
         var scanner = new Scanner(text);
         bool needOperand = true;
@@ -91,7 +92,7 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
 
     private void Token(int start)
     {
-        if (++_tokens > 2048)
+        if (++_tokens > FormulaTree.MaxTokens)
             throw Error("Limit the expression to 2,048 tokens.", start);
     }
 
@@ -103,17 +104,17 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
             scanner.SkipWhiteSpaceOrNewLine();
             if (scanner.ReadChar('('))
             {
-                if (!Rollup.IsFunction(name.ToString()))
+                if (FormulaRollups.ParseFunction(name.ToString()) is null)
                     throw Error("Unknown function.", start, name.Length);
                 Token(scanner.Cursor.Offset - 1);
                 _operators.Push(new Operator('(', start, Function: name.ToString()));
                 return false;
             }
-            if (!_names.TryGetValue(name.ToString(), out var series))
+            if (!catalog.TryGet(name.ToString(), out var series))
                 throw Error("Unknown formula name.", start, name.Length);
-            if (_dependencies.Add(series.SeriesId) && _dependencies.Count > 100)
+            if (_dependencies.Add(series.Id) && _dependencies.Count > FormulaTree.MaxDependencies)
                 throw Error("Limit the formula to 100 distinct series.", start, name.Length);
-            Push(new Reference(series.SeriesId), start, series, 1);
+            Push(new Reference(series.Id), start, new FormulaShape(series.Unit, series.Period, series.Alignment), 1);
             return true;
         }
 
@@ -133,7 +134,7 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
         int start = scanner.Cursor.Offset;
         Token(start);
         scanner.ReadWhile(char.IsAsciiLetterOrDigit, out var literal);
-        var target = Rollup.TargetPeriod(literal.ToString());
+        var target = FormulaRollups.TargetPeriod(literal.ToString());
         if (target == Period.NonStandard)
             throw Error("Expected a supported target period, such as 1h or 1mo.", start, literal.Length);
         scanner.SkipWhiteSpaceOrNewLine();
@@ -144,9 +145,9 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
         var input = _terms.Pop();
         if (input.Shape is not { } shape)
             throw Error("A roll-up requires a time series.", offset, function.Length);
-        if (!Rollup.Supports(shape.Period, shape.Alignment, target))
+        if (!FormulaRollups.Supports(shape.Period, target))
             throw Error("Choose a strictly coarser period on the same UTC grid.", start, literal.Length);
-        var result = shape with { Period = target.ToString(), Unit = function == "count" ? "count" : shape.Unit };
+        var result = shape with { Period = target, Unit = function == "count" ? "count" : shape.Unit };
         Push(new Rollup(function, input.Index, target), offset, result, input.Depth + 1);
     }
 
@@ -164,7 +165,7 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
         Push(new Binary(op.Symbol, left.Index, right.Index), op.Offset, shape, Math.Max(left.Depth, right.Depth) + 1);
     }
 
-    private FormulaInput? ResolveShape(FormulaInput? left, FormulaInput? right, Operator op)
+    private FormulaShape? ResolveShape(FormulaShape? left, FormulaShape? right, Operator op)
     {
         if (right == null)
             return left;
@@ -187,9 +188,9 @@ internal sealed class FormulaParser(string text, IReadOnlyCollection<FormulaInpu
         return left with { Unit = outputUnit };
     }
 
-    private void Push(Expression node, int start, FormulaInput? shape, int depth)
+    private void Push(Expression node, int start, FormulaShape? shape, int depth)
     {
-        if (depth > 64)
+        if (depth > FormulaTree.MaxDepth)
             throw Error("Limit the expression tree to 64 levels.", start);
         _terms.Push(new Term(_nodes.Count, depth, shape));
         _nodes.Add(node);

@@ -1,0 +1,98 @@
+using FluentAssertions;
+using Xunit;
+
+namespace Chrono.TimeSeries.Named.Test;
+
+public class SeriesCatalogTest
+{
+    [Fact]
+    public void MetadataCatalogResolvesStableIdsAndNamesIndependentlyOfLabels()
+    {
+        var meter = new SeriesDescriptor(Guid.NewGuid(), "meter_1", "Load", "kW", Period.Hour);
+        var other = new SeriesDescriptor(Guid.NewGuid(), "meter_2", "Load", "kW", Period.NonStandard);
+        ISeriesCatalog catalog = new SeriesCatalog([meter, other]);
+
+        catalog.Get(meter.Id).Should().Be(meter);
+        catalog.Get(other.Name).Should().Be(other);
+        catalog.TryGet(meter.Name, out var found).Should().BeTrue();
+        found.Should().Be(meter);
+        catalog.TryGet("Meter_1", out _).Should().BeFalse();
+        catalog.GetAll().Should().BeEquivalentTo([meter, other]);
+        meter.Alignment.Should().Be("UTC");
+        other.Alignment.Should().Be("Unrestricted");
+    }
+
+    [Fact]
+    public void MissingSeriesDoesNotCreateAnEntry()
+    {
+        var catalog = new SeriesCatalog<double>();
+        var id = Guid.NewGuid();
+
+        catalog.Invoking(c => c.Get(id)).Should().Throw<KeyNotFoundException>();
+        catalog.Invoking(c => c.Get("missing")).Should().Throw<KeyNotFoundException>();
+        catalog.Invoking(c => c.GetData(id)).Should().Throw<KeyNotFoundException>();
+        catalog.GetAll().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void InMemoryCatalogInfersPeriodAndKeepsLiveData()
+    {
+        var data = new SortedArrayTimeSeries<decimal>(Period.Day);
+        var catalog = new SeriesCatalog<decimal>();
+
+        var descriptor = catalog.Add("price", "Daily price", "EUR", data);
+        data[DateTimeOffset.UnixEpoch] = 2.5m;
+
+        descriptor.Id.Should().NotBeEmpty();
+        descriptor.Period.Should().Be(Period.Day);
+        catalog.Get("price").Should().Be(descriptor);
+        catalog.GetData(descriptor.Id)[DateTimeOffset.UnixEpoch].Should().Be(2.5m);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DuplicateIdOrNameLeavesBothIndexesAndDataIntact(bool repeatId)
+    {
+        var original = new SeriesDescriptor(Guid.NewGuid(), "a", "One", "", Period.Day);
+        var duplicate = new SeriesDescriptor(repeatId ? original.Id : Guid.NewGuid(),
+            repeatId ? "b" : original.Name, "Two", "", Period.Day);
+        var data = new SortedArrayTimeSeries<int>(Period.Day);
+        var catalog = new SeriesCatalog<int>();
+        catalog.Add(new NamedTimeSeries<int>(original, data));
+
+        var conflict = new NamedTimeSeries<int>(duplicate, new SortedArrayTimeSeries<int>(Period.Day));
+        catalog.Invoking(c => c.Add(conflict)).Should().Throw<ArgumentException>();
+
+        catalog.GetAll().Should().ContainSingle().Which.Should().Be(original);
+        catalog.Get("a").Should().Be(original);
+        catalog.TryGet("b", out _).Should().BeFalse();
+        catalog.GetData(original.Id).Should().BeSameAs(data);
+        if (!repeatId)
+            catalog.Invoking(c => c.GetData(duplicate.Id)).Should().Throw<KeyNotFoundException>();
+    }
+
+    [Fact]
+    public void RequiresMatchingPeriods()
+    {
+        var descriptor = new SeriesDescriptor(Guid.NewGuid(), "a", "One", "", Period.Day);
+        var data = new SortedArrayTimeSeries<int>(Period.Hour);
+
+        Action create = () => new NamedTimeSeries<int>(descriptor, data);
+        create.Should().Throw<ArgumentException>();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Rate")]
+    [InlineData("_rate")]
+    [InlineData("1rate")]
+    [InlineData("rate-1")]
+    [InlineData("raté")]
+    [InlineData("rate\n")]
+    public void RejectsInvalidNames(string name)
+    {
+        Action create = () => new SeriesDescriptor(Guid.NewGuid(), name, "Rate", "", Period.Day);
+        create.Should().Throw<ArgumentException>();
+    }
+}

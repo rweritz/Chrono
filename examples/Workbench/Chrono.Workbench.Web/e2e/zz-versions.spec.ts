@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { expect, Page, test } from '@playwright/test';
 
 const dialog = (page: Page) => page.getByRole('dialog');
-const header = (page: Page, name: string) => page.getByRole('columnheader', { name });
+// A derived column's status can also mention the name of its source.
+const header = (page: Page, name: string) => page.getByRole('columnheader').filter({
+  has: page.getByRole('button', { name: 'Options for ' + name, exact: true })
+});
 const refresh = (page: Page) => page.getByRole('button', { name: 'Refresh to latest' });
 const publish = (page: Page) => dialog(page).getByRole('button', { name: 'Publish version' });
 const save = (page: Page) => dialog(page).getByRole('button', { name: 'Save formula' });

@@ -7,8 +7,8 @@ Workbench runs locally for one user. Import sparse CSV measurements, arrange the
 Use the .NET 10 SDK selected by `global.json`, Node.js 24 with npm, and a running Docker engine with Linux containers. From the repository root, run
 
 ```sh
-npm ci --prefix src/Chrono.Workbench.Web
-dotnet run --project src/Chrono.Workbench.AppHost
+npm ci --prefix examples/Workbench/Chrono.Workbench.Web
+dotnet run --project examples/Workbench/Chrono.Workbench.AppHost
 ```
 
 Open the dashboard link printed by Aspire and follow the **web** endpoint. The Angular development server proxies `/api/v1` to the API. Workbench has no authentication. Keep the services on the local machine.

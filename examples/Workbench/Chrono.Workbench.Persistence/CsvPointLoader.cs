@@ -42,7 +42,7 @@ public static class CsvPointLoader
                 if (!WorkbenchTimestamp.TryParse(csv.GetField(timestamp), out var at))
                     throw new ImportValidationException(
                         $"Row {row}: use an ISO 8601 timestamp with Z or an explicit offset and microsecond precision.");
-                if (!PeriodGeometry.IsAligned(at, period))
+                if (!PeriodGrid.IsAligned(at, period))
                     throw new ImportValidationException($"Row {row}: timestamp must align to the UTC {period} grid.");
                 if (appendAfter.HasValue && at.UtcDateTime <= appendAfter.Value)
                     throw new ImportValidationException($"Row {row}: append timestamps must be after the last point.");

@@ -3,6 +3,6 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Chrono.Workbench.Persistence/Chrono.Workbench.Persistence.csproj" />
+    <ProjectReference Include="../../examples/Workbench/Chrono.Workbench.Persistence/Chrono.Workbench.Persistence.csproj" />
   </ItemGroup>
 </Project>

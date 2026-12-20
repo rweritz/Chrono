@@ -1,3 +1,4 @@
+using Chrono.TimeSeries.Formulas;
 using System.Net;
 using System.Net.Http.Json;
 using Chrono.Workbench.Persistence;
@@ -78,7 +79,8 @@ public sealed partial class FormulaApiTest
         partial.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         var versions = new[] { a, b }.ToDictionary(s => s.Id, s => s.CurrentVersionId!.Value);
-        await using var batches = FormulaData.ReadBatchesAsync(Database, versions, null, null, default, inputLimit: 1)
+        await using var batches = new FormulaData(Database, versions, inputLimit: 1)
+            .ReadAsync(versions.Keys.ToArray(), null, null, default)
             .GetAsyncEnumerator();
         var error = await Assert.ThrowsAsync<FormulaException>(() => batches.MoveNextAsync().AsTask());
         error.Message.Should().Contain("smaller window");

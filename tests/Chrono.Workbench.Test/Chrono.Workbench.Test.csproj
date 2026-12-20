@@ -9,7 +9,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
-    <ProjectReference Include="../../src/Chrono.Workbench.Api/Chrono.Workbench.Api.csproj" />
-    <ProjectReference Include="../../src/Chrono.Workbench.Worker/Chrono.Workbench.Worker.csproj" />
+    <ProjectReference Include="../../examples/Workbench/Chrono.Workbench.Api/Chrono.Workbench.Api.csproj" />
+    <ProjectReference Include="../../examples/Workbench/Chrono.Workbench.Worker/Chrono.Workbench.Worker.csproj" />
   </ItemGroup>
 </Project>

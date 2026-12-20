@@ -19,7 +19,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Chrono.Workbench.Persistence" />
         <None Include="..\..\README.md" Pack="true" PackagePath="\"/>
     </ItemGroup>
 

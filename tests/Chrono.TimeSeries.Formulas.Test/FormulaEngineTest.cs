@@ -1,26 +1,29 @@
-using Chrono.Workbench.Persistence;
+using Chrono.TimeSeries.Named;
+using FormulaPoint = Chrono.TimeSeries.TimeSeriesPoint<double>;
 using FluentAssertions;
 using Xunit;
 
-namespace Chrono.Workbench.Test;
+namespace Chrono.TimeSeries.Formulas.Test;
 
 public sealed class FormulaEngineTest
 {
-    private static readonly FormulaInput _load = new(Guid.NewGuid(), "load_1", "kW", "Hour", "UTC");
-    private static readonly FormulaInput _solar = _load with { SeriesId = Guid.NewGuid(), FormulaName = "solar" };
+    private static readonly SeriesDescriptor _load = new(Guid.NewGuid(), "load_1", "Load", "kW", Period.Hour);
+    private static readonly SeriesDescriptor _solar = new(Guid.NewGuid(), "solar", "Solar", "kW", Period.Hour);
 
-    private static BoundFormula Bind(string text, string? unit = null) =>
-        FormulaEngine.Bind(text, [_load, _solar], unit);
+    private static readonly FormulaEngine _engine = new(new SeriesCatalog([_load, _solar]));
+
+    private static CompiledFormula Bind(string text, string? unit = null) =>
+        _engine.Compile(text, new FormulaOptions(OutputUnit: unit));
 
     private static FormulaPoint Point(int hour, double value) => new(DateTime.UnixEpoch.AddHours(hour), value);
 
-    private static IEnumerable<FormulaPoint> Evaluate(BoundFormula formula, IEnumerable<FormulaPoint> load,
+    private static IEnumerable<FormulaPoint> Evaluate(CompiledFormula formula, IEnumerable<FormulaPoint> load,
         IEnumerable<FormulaPoint>? solar = null, CancellationToken token = default) =>
-        FormulaEngine.Evaluate(formula.CanonicalJson, new Dictionary<Guid, IEnumerable<FormulaPoint>>
+        FormulaEngine.Evaluate(formula, new Dictionary<Guid, IEnumerable<FormulaPoint>>
         {
-            [_load.SeriesId] = load,
-            [_solar.SeriesId] = solar ?? []
-        }, "Intersection", token);
+            [_load.Id] = load,
+            [_solar.Id] = solar ?? []
+        }, token);
 
     [Theory]
     [InlineData("load_1 - 2 * 3", 6)]
@@ -34,7 +37,7 @@ public sealed class FormulaEngineTest
     public void EvaluatesScalarAndSeriesArithmeticInOrder(string expression, double expected)
     {
         var formula = Bind(expression);
-        formula.Unit.Should().Be("kW");
+        formula.OutputUnit.Should().Be("kW");
         Evaluate(formula, [Point(0, 12)]).Should().Equal(Point(0, expected));
     }
 
@@ -42,7 +45,7 @@ public sealed class FormulaEngineTest
     public void IntersectionDistinguishesZeroFromAbsenceAndSkipsMissingDivisions()
     {
         var formula = Bind("(load_1 / solar) + 1", "ratio");
-        formula.Unit.Should().Be("ratio");
+        formula.OutputUnit.Should().Be("ratio");
         Evaluate(formula, [Point(0, 5), Point(2, 0), Point(4, 8)],
                 [Point(1, 0), Point(2, 2), Point(3, 0), Point(4, 2)])
             .Should().Equal(Point(2, 1), Point(4, 5));
@@ -53,13 +56,14 @@ public sealed class FormulaEngineTest
     public void CanonicalIdentityIgnoresPresentationButRetainsStructureDependenciesAndContract()
     {
         var formula = Bind("load_1 + solar * 0");
-        formula.Dependencies.Should().BeEquivalentTo([_load.SeriesId, _solar.SeriesId]);
-        formula.CanonicalJson.Should().Contain(_solar.SeriesId.ToString()).And.NotContain("solar");
+        formula.Dependencies.Should().BeEquivalentTo([_load.Id, _solar.Id]);
+        formula.CanonicalJson.Should().Contain(_solar.Id.ToString()).And.NotContain("solar");
         formula.Hash.Should().Equal(Bind("  (load_1)\n+ (solar*0.0e3) ", "kW").Hash);
         formula.Hash.Should().NotEqual(Bind("load_1").Hash);
         formula.Hash.Should().NotEqual(Bind("solar * 0 + load_1").Hash);
-        formula.Hash.Should().NotEqual(FormulaEngine.Bind("load_1 + solar * 0",
-            [_load, _solar with { SeriesId = Guid.NewGuid() }], null).Hash);
+        var replacement = new SeriesDescriptor(Guid.NewGuid(), "solar", "Solar", "kW", Period.Hour);
+        var engine = new FormulaEngine(new SeriesCatalog([_load, replacement]));
+        formula.Hash.Should().NotEqual(engine.Compile("load_1 + solar * 0").Hash);
         Bind("load_1 * solar", "a").Hash.Should().NotEqual(Bind("load_1 * solar", "b").Hash);
     }
 
@@ -107,16 +111,18 @@ public sealed class FormulaEngineTest
     {
         foreach (var other in new[]
         {
-            _solar with { Unit = "MW" }, _solar with { Period = "Day" }, _solar with { Alignment = "Other" }
+            new SeriesDescriptor(_solar.Id, "solar", "Solar", "MW", Period.Hour),
+            new SeriesDescriptor(_solar.Id, "solar", "Solar", "kW", Period.Day),
+            new SeriesDescriptor(_solar.Id, "solar", "Solar", "kW", Period.NonStandard)
         })
         {
             var error = Assert.Throws<FormulaException>(() =>
-                FormulaEngine.Bind("(load_1 - solar) * 2", [_load, other], "kW")).Diagnostic;
+                new FormulaEngine(new SeriesCatalog([_load, other])).Compile("(load_1 - solar) * 2")).Diagnostic;
             error.Start.Should().Be(8);
         }
         Assert.Throws<FormulaException>(() => Bind("load_1 + solar", "MW"));
         Assert.Throws<FormulaException>(() => Bind("load_1 * solar", new string('u', 65)));
-        Assert.Throws<FormulaException>(() => FormulaEngine.Bind("load_1", [_load], null, "Unknown"));
+        Assert.Throws<FormulaException>(() => _engine.Compile("load_1", new FormulaOptions((MissingValuePolicy)42)));
     }
 
     [Fact]
@@ -137,11 +143,12 @@ public sealed class FormulaEngineTest
     public void AllowsOneHundredDistinctSeriesInABalancedExpression()
     {
         var series = Enumerable.Range(0, 101).Select(i =>
-            _load with { SeriesId = Guid.NewGuid(), FormulaName = $"load_{i}" }).ToArray();
+            new SeriesDescriptor(Guid.NewGuid(), $"load_{i}", "Load", "kW", Period.Hour)).ToArray();
+        var engine = new FormulaEngine(new SeriesCatalog(series));
         string expression = string.Join("+", series.Take(100).Chunk(10)
-            .Select(chunk => "(" + string.Join("+", chunk.Select(x => x.FormulaName)) + ")"));
-        FormulaEngine.Bind(expression + "+load_0", series, null).Dependencies.Should().HaveCount(100);
-        Assert.Throws<FormulaException>(() => FormulaEngine.Bind(expression + "+load_100", series, null))
+            .Select(chunk => "(" + string.Join("+", chunk.Select(x => x.Name)) + ")"));
+        engine.Compile(expression + "+load_0").Dependencies.Should().HaveCount(100);
+        Assert.Throws<FormulaException>(() => engine.Compile(expression + "+load_100"))
             .Message.Should().Contain("100 distinct");
     }
 
@@ -151,11 +158,27 @@ public sealed class FormulaEngineTest
         var result = Evaluate(Bind("load_1 / solar", "ratio"),
             [Point(1, 7), Point(2, 2), Point(3, 1)], [Point(1, 7), Point(2, 0), Point(3, 0)]);
         Assert.Throws<FormulaException>(() => result.ToArray()).Diagnostic.Should().Be(
-            new FormulaDiagnostic("Division by zero.", 7, 1, Point(2, 0).At));
+            new FormulaDiagnostic("Division by zero.", 7, 1, Point(2, 0).Timestamp.UtcDateTime));
         var overflow = Evaluate(Bind("load_1 * 2"), [Point(1, double.MaxValue)]);
-        Assert.Throws<FormulaException>(() => overflow.ToArray()).Diagnostic.At.Should().Be(Point(1, 0).At);
+        Assert.Throws<FormulaException>(() => overflow.ToArray()).Diagnostic.At.Should().Be(Point(1, 0).Timestamp.UtcDateTime);
         double zero = Evaluate(Bind("-load_1 / 2"), [Point(0, double.Epsilon)]).Single().Value;
         BitConverter.DoubleToInt64Bits(zero).Should().Be(0);
+    }
+
+    [Fact]
+    public void PreservesIrregularInstantsAndReportsNonFiniteInputsInUtc()
+    {
+        var irregular = new SeriesDescriptor(_load.Id, "load_1", "Load", "kW", Period.NonStandard);
+        var formula = new FormulaEngine(new SeriesCatalog([irregular])).Compile("load_1 + 1");
+        (formula.OutputPeriod, formula.Alignment).Should().Be((Period.NonStandard, "Unrestricted"));
+
+        var time = DateTimeOffset.UnixEpoch.AddTicks(3).ToOffset(TimeSpan.FromHours(5));
+        var result = Evaluate(formula, [new(time, 3)]).Single();
+        result.Timestamp.Offset.Should().Be(TimeSpan.Zero);
+        result.Should().Be(new FormulaPoint(time, 4));
+        var invalid = Evaluate(formula, [new(time, double.NaN)]);
+        Assert.Throws<FormulaException>(() => invalid.ToArray()).Diagnostic.Should().Be(
+            new FormulaDiagnostic("Non-finite input value.", 0, 0, time.UtcDateTime));
     }
 
     [Fact]

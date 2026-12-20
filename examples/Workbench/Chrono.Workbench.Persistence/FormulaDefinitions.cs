@@ -1,3 +1,5 @@
+using Chrono.TimeSeries.Named;
+using Chrono.TimeSeries.Formulas;
 using Chrono.TimeSeries;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -12,6 +14,9 @@ public sealed record DerivedIdentity(string DisplayName, string FormulaName, Gui
 
 public sealed record FormulaInputVersion(Guid SeriesId, Guid VersionId, string FormulaName);
 
+// Preserve the HTTP field names and UTC timestamps used by the Angular client.
+public readonly record struct FormulaPoint(DateTime At, double Value);
+
 public sealed record FormulaPreview(FormulaDiagnostic[] Diagnostics, List<FormulaPoint> Points,
     FormulaInputVersion[] Inputs, string? Unit, string? Period, string? Alignment);
 
@@ -25,7 +30,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
     private const int MaxPreviewPoints = 500;
     private const int MaxPreviewInputPoints = 500_000;
 
-    private sealed record Series(FormulaInput Input, Guid? CurrentVersionId, Guid? DesiredRevisionId,
+    private sealed record Series(SeriesDescriptor Input, Guid? CurrentVersionId, Guid? DesiredRevisionId,
         int RevisionNumber, byte[]? Hash, Guid[] Dependencies, bool Archived);
 
     // One snapshot of the workspace's identity metadata, desired graph and current
@@ -35,7 +40,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         NpgsqlConnection connection, CancellationToken token)
     {
         await using var query = new NpgsqlCommand("""
-            SELECT s.id, s.formula_name, s.unit, s.period, s.alignment, s.current_version_id,
+            SELECT s.id, s.formula_name, s.display_name, s.unit, s.period, s.current_version_id,
                    f.id, coalesce(f.revision_number, 0), f.canonical_hash,
                    ARRAY(SELECT input_series_id FROM formula_dependency WHERE formula_revision_id = f.id),
                    s.archived
@@ -46,9 +51,9 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         var series = new Dictionary<Guid, Series>();
         while (await reader.ReadAsync(token))
         {
-            var input = new FormulaInput(reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
-                reader.GetString(3), reader.GetString(4));
-            series.Add(input.SeriesId, new Series(input,
+            var input = new SeriesDescriptor(reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
+                reader.GetString(3), Enum.Parse<Period>(reader.GetString(4)));
+            series.Add(input.Id, new Series(input,
                 reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.IsDBNull(6) ? null : reader.GetGuid(6),
                 reader.GetInt32(7), reader.IsDBNull(8) ? null : reader.GetFieldValue<byte[]>(8),
                 reader.GetFieldValue<Guid[]>(9), reader.GetBoolean(10)));
@@ -56,35 +61,23 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         return series;
     }
 
-    private static BoundFormula Bind(FormulaDraft draft, Dictionary<Guid, Series> catalog, Series? target)
+    private static CompiledFormula Bind(FormulaDraft draft, Dictionary<Guid, Series> catalog, Series? target)
     {
-        FormulaInput? identity = target?.Input;
-        var active = catalog.Values.Where(s => !s.Archived).Select(s => s.Input).ToArray();
-        var bound = FormulaEngine.Bind(draft.Expression, active,
-            draft.Unit ?? identity?.Unit, draft.MissingValuePolicy);
+        SeriesDescriptor? identity = target?.Input;
+        var active = new SeriesCatalog(catalog.Values.Where(s => !s.Archived).Select(s => s.Input));
+        var options = new FormulaOptions(FormulaData.ParsePolicy(draft.MissingValuePolicy), draft.Unit ?? identity?.Unit);
+        var bound = new FormulaEngine(active).Compile(draft.Expression, options);
 
-        if ((draft.Period is not null && draft.Period != bound.Period)
+        if ((draft.Period is not null && draft.Period != bound.OutputPeriod.ToString())
             || (draft.Alignment is not null && draft.Alignment != bound.Alignment)
-            || (identity is not null && (identity.Unit != bound.Unit || identity.Period != bound.Period
+            || (identity is not null && (identity.Unit != bound.OutputUnit || identity.Period != bound.OutputPeriod
                 || identity.Alignment != bound.Alignment)))
             throw Invalid(draft, "The result must match the series unit, period and alignment.");
 
-        if (identity is not null)
-        {
-            // Only desired revisions contribute edges. Older published definitions
-            // can still be inspected but must never constrain subsequent edits.
-            var pending = new Stack<Guid>(bound.Dependencies);
-            var visited = new HashSet<Guid>();
-            while (pending.TryPop(out Guid id))
-            {
-                if (id == identity.SeriesId)
-                    throw Invalid(draft, "This definition creates a dependency cycle.");
-                if (!visited.Add(id))
-                    continue;
-                foreach (Guid dependency in catalog[id].Dependencies)
-                    pending.Push(dependency);
-            }
-        }
+        // Only desired revisions constrain edits. Historical definitions have no graph edges here.
+        if (identity is not null && CalculationGraph.WouldCreateCycle(
+            identity.Id, bound.Dependencies, id => catalog[id].Dependencies))
+            throw Invalid(draft, "This definition creates a dependency cycle.");
         return bound;
     }
 
@@ -102,40 +95,40 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
             return null;
 
         FormulaInputVersion[] inputs = [];
-        BoundFormula? bound = null;
+        CompiledFormula? bound = null;
         try
         {
             bound = Bind(draft, catalog, target);
             if (from is null || to is null)
-                return new FormulaPreview([], [], [], bound.Unit, bound.Period, bound.Alignment);
+                return new FormulaPreview([], [], [], bound.OutputUnit, bound.OutputPeriod.ToString(), bound.Alignment);
 
             inputs = bound.Dependencies.Select(inputId =>
             {
                 Series series = catalog[inputId];
                 if (series.CurrentVersionId is not Guid versionId)
-                    throw Invalid(draft, $"No published version is available for {series.Input.FormulaName}.");
-                return new FormulaInputVersion(inputId, versionId, series.Input.FormulaName);
+                    throw Invalid(draft, $"No published version is available for {series.Input.Name}.");
+                return new FormulaInputVersion(inputId, versionId, series.Input.Name);
             }).ToArray();
 
             var points = new List<FormulaPoint>();
             var versions = inputs.ToDictionary(i => i.SeriesId, i => i.VersionId);
-            var period = Enum.Parse<Period>(bound.Period);
-            if (Rollup.Boundary(from, period) is { } start)
+            var period = bound.OutputPeriod;
+            if (FormulaRollups.Boundary(from, period) is { } start)
             {
-                var stop = Rollup.Boundary(to, period);
-                await foreach (var point in FormulaData.EvaluateAsync(database, versions, bound.CanonicalJson,
-                    draft.MissingValuePolicy, token, start, stop, MaxPreviewInputPoints))
+                var stop = FormulaRollups.Boundary(to, period);
+                await foreach (var point in FormulaEngine.EvaluateAsync(bound,
+                    new FormulaData(database, versions, MaxPreviewInputPoints), start, stop, token))
                 {
-                    points.Add(point);
+                    points.Add(new FormulaPoint(point.Timestamp.UtcDateTime, point.Value));
                     if (points.Count == MaxPreviewPoints)
                         break;
                 }
             }
-            return new FormulaPreview([], points, inputs, bound.Unit, bound.Period, bound.Alignment);
+            return new FormulaPreview([], points, inputs, bound.OutputUnit, bound.OutputPeriod.ToString(), bound.Alignment);
         }
         catch (FormulaException error)
         {
-            return new FormulaPreview([error.Diagnostic], [], inputs, bound?.Unit, bound?.Period, bound?.Alignment);
+            return new FormulaPreview([error.Diagnostic], [], inputs, bound?.OutputUnit, bound?.OutputPeriod.ToString(), bound?.Alignment);
         }
     }
 
@@ -164,7 +157,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
                 return new FormulaSave(FormulaSaveOutcome.Stale);
         }
 
-        BoundFormula bound = Bind(draft, catalog, target);
+        CompiledFormula bound = Bind(draft, catalog, target);
         if (creation is not null)
         {
             var existing = await CreateIdentityAsync(connection, seriesId, creation, bound, token);
@@ -210,7 +203,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
     // A replay returns the original identity, even after an edit or publication.
     // Only the request that inserted a new row may append the first revision.
     private static async Task<FormulaSave?> CreateIdentityAsync(NpgsqlConnection connection,
-        Guid seriesId, DerivedIdentity creation, BoundFormula bound, CancellationToken token)
+        Guid seriesId, DerivedIdentity creation, CompiledFormula bound, CancellationToken token)
     {
         await using var replay = new NpgsqlCommand("""
             SELECT f.series_id, s.creation_display_name = $2 AND s.formula_name = $3 AND f.canonical_hash = $4
@@ -243,8 +236,8 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         create.Parameters.AddWithValue(seriesId);
         create.Parameters.AddWithValue(creation.DisplayName);
         create.Parameters.AddWithValue(creation.FormulaName);
-        create.Parameters.AddWithValue(bound.Unit);
-        create.Parameters.AddWithValue(bound.Period);
+        create.Parameters.AddWithValue(bound.OutputUnit);
+        create.Parameters.AddWithValue(bound.OutputPeriod.ToString());
         create.Parameters.AddWithValue(bound.Alignment);
         if (await create.ExecuteNonQueryAsync(token) == 0)
             return new FormulaSave(FormulaSaveOutcome.NameConflict);

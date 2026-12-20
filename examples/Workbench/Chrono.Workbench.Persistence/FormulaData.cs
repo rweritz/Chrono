@@ -1,36 +1,34 @@
+using Chrono.TimeSeries;
+using Chrono.TimeSeries.Formulas;
+using Chrono.TimeSeries.Named;
 using System.Runtime.CompilerServices;
 using Npgsql;
 using NpgsqlTypes;
 
 namespace Chrono.Workbench.Persistence;
 
-public static class FormulaData
+// A calculation reads exactly the immutable versions chosen by its preview or worker claim.
+public sealed class FormulaData(NpgsqlDataSource database, IReadOnlyDictionary<Guid, Guid> versions,
+    int? inputLimit = null) : ISeriesDataSource<double>
 {
-    internal static async IAsyncEnumerable<FormulaPoint> EvaluateAsync(NpgsqlDataSource database,
-        IReadOnlyDictionary<Guid, Guid> versions, string canonicalJson, string policy,
-        [EnumeratorCancellation] CancellationToken token, DateTime? from = null, DateTime? to = null,
-        int? inputLimit = null)
+    internal static MissingValuePolicy ParsePolicy(string policy) => policy switch
     {
-        var evaluator = FormulaEngine.Start(canonicalJson, policy);
-        await foreach (var inputs in ReadBatchesAsync(database, versions, from, to, token, inputLimit))
-        {
-            foreach (var point in evaluator.Run(inputs, token))
-                yield return point;
-        }
-        token.ThrowIfCancellationRequested();
-        if (evaluator.Finish() is { } last)
-            yield return last;
-    }
+        "Intersection" => MissingValuePolicy.Intersection,
+        "UnionWithZero" => MissingValuePolicy.UnionWithZero,
+        "Throw" => MissingValuePolicy.Throw,
+        _ => throw new FormulaException(new("Select Intersection, UnionWithZero or Throw.", 0, 0))
+    };
 
-    // Page immutable inputs together. A timestamp must be wholly in one batch
-    // even if many series overlap there or one of them is much denser.
-    public static async IAsyncEnumerable<Dictionary<Guid, IEnumerable<FormulaPoint>>> ReadBatchesAsync(
-        NpgsqlDataSource database, IReadOnlyDictionary<Guid, Guid> versions, DateTime? from, DateTime? to,
-        [EnumeratorCancellation] CancellationToken token, int? inputLimit = null)
+    public async IAsyncEnumerable<SeriesBatch<double>> ReadAsync(IReadOnlyCollection<Guid> seriesIds,
+        DateTimeOffset? from, DateTimeOffset? to, [EnumeratorCancellation] CancellationToken token)
     {
-        if (versions.Count == 0)
+        if (seriesIds.Count == 0)
             yield break;
 
+        var ids = seriesIds.ToArray();
+        var versionIds = ids.Select(id => versions[id]).ToArray();
+        int? remaining = inputLimit;
+        // A timestamp must be wholly in one page even if many series overlap there.
         const int pageSize = 4096;
         DateTime? after = null;
         while (true)
@@ -49,35 +47,35 @@ public static class FormulaData
                 ) p
                 GROUP BY p.observed_at ORDER BY p.observed_at LIMIT $6
                 """);
-            query.Parameters.AddWithValue(versions.Keys.ToArray());
-            query.Parameters.AddWithValue(versions.Values.ToArray());
-            query.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)from ?? DBNull.Value);
-            query.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)to ?? DBNull.Value);
+            query.Parameters.AddWithValue(ids);
+            query.Parameters.AddWithValue(versionIds);
+            query.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)from?.UtcDateTime ?? DBNull.Value);
+            query.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)to?.UtcDateTime ?? DBNull.Value);
             query.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)after ?? DBNull.Value);
             query.Parameters.AddWithValue(pageSize);
 
-            var inputs = versions.Keys.ToDictionary(id => id, _ => new List<FormulaPoint>());
+            var inputs = ids.ToDictionary(id => id, _ => new List<TimeSeriesPoint<double>>());
             int count = 0;
             await using (var reader = await query.ExecuteReaderAsync(token))
             {
                 while (await reader.ReadAsync(token))
                 {
                     var at = reader.GetDateTime(0);
-                    var ids = reader.GetFieldValue<Guid[]>(1);
+                    var rowIds = reader.GetFieldValue<Guid[]>(1);
                     // A disjoint Intersection may never reach the preview output limit.
                     // Enforce its separate input budget before buffering the row.
-                    if (inputLimit.HasValue && (inputLimit -= ids.Length) < 0)
+                    if (remaining.HasValue && (remaining -= rowIds.Length) < 0)
                         throw new FormulaException(new("Too many input points for a preview. Select a smaller window.", 0, 0));
                     var values = reader.GetFieldValue<double[]>(2);
-                    for (int i = 0; i < ids.Length; i++)
-                        inputs[ids[i]].Add(new FormulaPoint(at, values[i]));
+                    for (int i = 0; i < rowIds.Length; i++)
+                        inputs[rowIds[i]].Add(new(at, values[i]));
                     after = at;
                     count++;
                 }
             }
 
             if (count != 0)
-                yield return inputs.ToDictionary(pair => pair.Key, pair => pair.Value.AsEnumerable());
+                yield return new SeriesBatch<double>(inputs.ToDictionary(pair => pair.Key, pair => pair.Value.AsEnumerable()));
             if (count < pageSize)
                 yield break;
         }

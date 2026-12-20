@@ -51,7 +51,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: src/Chrono.Workbench.Web/package-lock.json
+          cache-dependency-path: examples/Workbench/Chrono.Workbench.Web/package-lock.json
 
       - name: Restore
         run: dotnet restore Chrono.slnx
@@ -60,7 +60,7 @@ jobs:
         run: dotnet build Chrono.slnx --no-restore -c Release
 
       - name: Build Angular
-        working-directory: src/Chrono.Workbench.Web
+        working-directory: examples/Workbench/Chrono.Workbench.Web
         run: |
           npm ci
           npm run build
@@ -69,7 +69,7 @@ jobs:
         env:
           WORKBENCH_TEST_POSTGRES: Host=127.0.0.1;Database=postgres;Username=postgres;Password=local-test
         run: |
-          for project in Chrono.TimeSeries.Test Chrono.Testing.Test Chrono.Workbench.Test; do
+          for project in Chrono.TimeSeries.Test Chrono.TimeSeries.Named.Test Chrono.TimeSeries.Formulas.Test Chrono.Testing.Test Chrono.Workbench.Test; do
             dotnet test tests/"$project" --no-build -c Release --logger trx --results-directory TestResults
           done
 
@@ -81,14 +81,14 @@ jobs:
           ConnectionStrings__workbench: Host=127.0.0.1;Database=browser_test;Username=postgres;Password=local-test
           API_URL: http://127.0.0.1:5187
         run: |
-          dotnet run --project src/Chrono.Workbench.Migrations --no-build -c Release
-          dotnet run --project src/Chrono.Workbench.Api --no-build -c Release --no-launch-profile -- --urls "$API_URL" &
+          dotnet run --project examples/Workbench/Chrono.Workbench.Migrations --no-build -c Release
+          dotnet run --project examples/Workbench/Chrono.Workbench.Api --no-build -c Release --no-launch-profile -- --urls "$API_URL" &
           api_pid=$!
-          dotnet run --project src/Chrono.Workbench.Worker --no-build -c Release &
+          dotnet run --project examples/Workbench/Chrono.Workbench.Worker --no-build -c Release &
           worker_pid=$!
           trap 'kill "$api_pid" "$worker_pid" || true' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused --fail "$API_URL/api/v1/health"
-          cd src/Chrono.Workbench.Web
+          cd examples/Workbench/Chrono.Workbench.Web
           npx playwright install --with-deps chromium
           npm run e2e
 
