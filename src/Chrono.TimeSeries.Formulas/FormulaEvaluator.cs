@@ -1,4 +1,5 @@
 using Point = Chrono.TimeSeries.TimeSeriesPoint<double>;
+using Series = Chrono.TimeSeries.SortedArrayTimeSeries<double>;
 
 namespace Chrono.TimeSeries.Formulas;
 
@@ -7,16 +8,24 @@ namespace Chrono.TimeSeries.Formulas;
 // Children precede their parents so a boundary closes inside out, even at EOF.
 internal sealed class FormulaEvaluator
 {
+    private const int BatchSize = 4096;
+
     private sealed class Frame(RollupAccumulator? destination)
     {
         public readonly List<int> Nodes = [];
         public readonly RollupAccumulator? Destination = destination;
         public Period? Period;
         public DateTime? At;
+        public Series? Results;
+        public int Position;
     }
 
     private readonly FormulaTree _tree;
     private readonly MissingValuePolicy _policy;
+    private readonly FormulaBatch _batch;
+    private readonly Dictionary<Guid, Cursor> _inputs = [];
+    private readonly Cursor[] _cursors;
+    private readonly DateTime[] _times = new DateTime[BatchSize];
     private readonly List<Frame> _frames = [];
     private readonly double?[] _values;
     private readonly bool[] _series;
@@ -33,13 +42,19 @@ internal sealed class FormulaEvaluator
         var root = new Frame(null);
         Compile(tree.Nodes.Length - 1, root);
         _frames.Add(root);
+        _cursors = _inputs.Values.ToArray();
+        _batch = new FormulaBatch(tree, _policy, _series,
+            _inputs.ToDictionary(p => p.Key, p => p.Value.Column),
+            _frames.Where(f => f.Period == null).Select(f => f.Nodes));
     }
 
     private void Compile(int index, Frame frame)
     {
         switch (_tree.Nodes[index])
         {
-            case Reference:
+            case Reference reference:
+                if (!_inputs.ContainsKey(reference.SeriesId))
+                    _inputs.Add(reference.SeriesId, new Cursor());
                 _series[index] = true;
                 break;
             case Unary unary:
@@ -64,69 +79,44 @@ internal sealed class FormulaEvaluator
         frame.Nodes.Add(index);
     }
 
-    // Repeated references share one ordered cursor. Only unfinished buckets
-    // survive the end of an input batch, regardless of the total point count.
     public IEnumerable<Point> Run(IReadOnlyDictionary<Guid, IEnumerable<Point>> inputs,
-        CancellationToken token, bool final = false)
+        CancellationToken token, bool final = false, bool inMemory = false)
     {
-        var cursors = new Dictionary<Guid, Cursor>();
         try
         {
-            foreach (var reference in _tree.Nodes.OfType<Reference>())
+            // Database pages and arrays are already buffered. Never read ahead
+            // on a lazy source, even if a formula references it more than once.
+            int capacity = _times.Length;
+            foreach (var (id, cursor) in _inputs)
             {
-                if (cursors.ContainsKey(reference.SeriesId))
-                    continue;
                 token.ThrowIfCancellationRequested();
-                var cursor = new Cursor(inputs[reference.SeriesId].GetEnumerator());
-                cursors.Add(reference.SeriesId, cursor);
-                cursor.Advance();
+                if (!inMemory && inputs[id] is not (List<Point> or Point[]))
+                    capacity = 1;
+                cursor.Open(inputs[id]);
             }
 
-            while (true)
+            int count;
+            while ((count = ReadBatch(capacity, token)) != 0)
             {
-                token.ThrowIfCancellationRequested();
-                DateTime? next = null;
-                foreach (var cursor in cursors.Values)
-                {
-                    if (cursor.Point is { } point && (next == null || point.Timestamp.UtcDateTime < next))
-                        next = point.Timestamp.UtcDateTime;
-                }
-                if (next is not DateTime at)
-                    break;
-
-                _remaining -= _tree.Nodes.Length;
-                if (_remaining < 0)
-                    throw new FormulaException(new("The calculation exceeded its execution budget.", 0, 0, at));
-
-                // Close all old buckets before feeding any new timestamp.
-                if (_frames.Count > 1 && CloseBefore(at) is { } closed)
-                {
-                    yield return closed;
-                    token.ThrowIfCancellationRequested();
-                }
-
                 foreach (var frame in _frames)
                 {
-                    if (frame.At != null)
-                        continue;
-
-                    // A plain reference alongside a roll-up is aligned to the
-                    // same bucket start. It can only occur on this first row.
-                    foreach (int i in frame.Nodes)
-                        if (_tree.Nodes[i] is Reference reference)
-                            _values[i] = cursors[reference.SeriesId].ValueAt(at);
-
-                    if (frame.Period is { } period)
-                        frame.At = PeriodGrid.FloorToBucket(at, period).UtcDateTime;
-                    else if (Calculate(frame, at) is { } result)
-                        yield return result;
+                    frame.Position = 0;
+                    frame.Results = frame.Period == null && capacity > 1
+                        ? _batch.Evaluate(frame.Nodes, token) : null;
                 }
 
-                token.ThrowIfCancellationRequested();
-                foreach (var cursor in cursors.Values)
+                for (int row = 0; row < count; row++)
                 {
-                    if (cursor.Point?.Timestamp.UtcDateTime == at)
-                        cursor.Advance();
+                    token.ThrowIfCancellationRequested();
+                    DateTime at = _times[row];
+                    if (_frames.Count > 1 && CloseBefore(at) is { } closed)
+                    {
+                        yield return closed;
+                        token.ThrowIfCancellationRequested();
+                    }
+                    foreach (var frame in _frames)
+                        if (frame.At == null && Feed(frame, at) is { } result)
+                            yield return result;
                 }
             }
 
@@ -135,9 +125,73 @@ internal sealed class FormulaEvaluator
         }
         finally
         {
-            foreach (var cursor in cursors.Values)
+            foreach (var cursor in _cursors)
                 cursor.Dispose();
         }
+    }
+
+    private int ReadBatch(int capacity, CancellationToken token)
+    {
+        foreach (var cursor in _cursors)
+            cursor.ResetBatch();
+        int count = 0;
+        while (count < capacity)
+        {
+            token.ThrowIfCancellationRequested();
+            DateTime? next = null;
+            foreach (var cursor in _cursors)
+            {
+                if (cursor.Peek() is not { } point)
+                    continue;
+                if (!double.IsFinite(point.Value))
+                {
+                    if (count != 0)
+                        return count;
+                    throw new FormulaException(new("Non-finite input value.", 0, 0, point.Timestamp.UtcDateTime));
+                }
+                if (next == null || point.Timestamp.UtcDateTime < next)
+                    next = point.Timestamp.UtcDateTime;
+            }
+            if (next is not DateTime at)
+                break;
+            if (count != 0 && at <= _times[count - 1])
+                break;
+
+            if (_remaining < _tree.Nodes.Length)
+            {
+                if (count != 0)
+                    return count;
+                throw new FormulaException(new("The calculation exceeded its execution budget.", 0, 0, at));
+            }
+            _remaining -= _tree.Nodes.Length;
+            _times[count++] = at;
+            foreach (var cursor in _cursors)
+                cursor.Buffer(at);
+        }
+        return count;
+    }
+
+    private Point? Feed(Frame frame, DateTime at)
+    {
+        if (frame.Results is { } results)
+        {
+            int i = frame.Position;
+            if (i == results.ExplicitPointCount || results.TickKeys[i] != at.Ticks)
+                return null;
+            frame.Position++;
+            return Emit(frame, at, results.Values[i]);
+        }
+
+        // Completed buckets, lazy inputs and diagnostic replay are evaluated
+        // in order. A reference paired with a roll-up is read at bucket start.
+        foreach (int i in frame.Nodes)
+            if (_tree.Nodes[i] is Reference reference)
+                _values[i] = _inputs[reference.SeriesId].ValueAt(at);
+
+        if (frame.Period is not { } period)
+            return Calculate(frame, at);
+        frame.At = PeriodGrid.FloorToBucket(at, period).UtcDateTime;
+        return null;
     }
 
     public Point? Finish() => CloseBefore(null);
@@ -171,8 +225,11 @@ internal sealed class FormulaEvaluator
             };
         }
 
-        if (_values[frame.Nodes[^1]] is not double result)
-            return null;
+        return _values[frame.Nodes[^1]] is double result ? Emit(frame, at, result) : null;
+    }
+
+    private static Point? Emit(Frame frame, DateTime at, double result)
+    {
         if (frame.Destination == null)
             return new Point(at, result == 0 ? 0 : result);
         frame.Destination.Add(result, at);
@@ -193,33 +250,67 @@ internal sealed class FormulaEvaluator
         }
 
         double a = left ?? 0, b = right ?? 0;
-        double result = binary.Operator switch
-        {
-            '+' => a + b,
-            '-' => a - b,
-            '*' => a * b,
-            '/' when b == 0 => throw new FormulaException(new("Division by zero.", offset, 1, at)),
-            '/' => a / b,
-            _ => throw new InvalidOperationException()
-        };
+        if (binary.Operator == '/' && b == 0)
+            throw new FormulaException(new("Division by zero.", offset, 1, at));
+        double result = FormulaBatch.Scalar(binary.Operator, a, b);
         if (!double.IsFinite(result))
             throw new FormulaException(new("Arithmetic produced a non-finite value.", offset, 1, at));
         return result;
     }
 
-    private sealed class Cursor(IEnumerator<Point> source) : IDisposable
+    private sealed class Cursor : IDisposable
     {
-        public Point? Point { get; private set; }
+        // Bind already checked the grid. Batch keys are exact UTC ticks, including
+        // irregular timestamps, and are never rounded to a storage period.
+        public readonly Series Column = new(Period.NonStandard);
+        private IEnumerator<Point>? _source;
+        private Point? _point;
+        private bool _advance;
+        private int _position;
 
-        public void Advance()
+        public void Open(IEnumerable<Point> source)
         {
-            Point = source.MoveNext() ? source.Current : null;
-            if (Point is { } point && !double.IsFinite(point.Value))
-                throw new FormulaException(new("Non-finite input value.", 0, 0, point.Timestamp.UtcDateTime));
+            _source = source.GetEnumerator();
+            _advance = true;
         }
 
-        public double? ValueAt(DateTime at) => Point is { } point && point.Timestamp.UtcDateTime == at ? point.Value : null;
+        public Point? Peek()
+        {
+            if (_advance)
+            {
+                _point = _source!.MoveNext() ? _source.Current : null;
+                _advance = false;
+            }
+            return _point;
+        }
 
-        public void Dispose() => source.Dispose();
+        public void ResetBatch()
+        {
+            Column.Clear();
+            _position = 0;
+        }
+
+        public void Buffer(DateTime at)
+        {
+            if (_point is { } point && point.Timestamp.UtcDateTime == at)
+            {
+                Column.Set(point.Timestamp, point.Value);
+                _advance = true;
+            }
+        }
+
+        public double? ValueAt(DateTime at)
+        {
+            var ticks = Column.TickKeys;
+            while (_position < ticks.Length && ticks[_position] < at.Ticks)
+                _position++;
+            return _position < ticks.Length && ticks[_position] == at.Ticks ? Column.Values[_position] : null;
+        }
+
+        public void Dispose()
+        {
+            _source?.Dispose();
+            _source = null;
+        }
     }
 }

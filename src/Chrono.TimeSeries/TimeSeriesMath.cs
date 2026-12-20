@@ -650,9 +650,15 @@ public static class TimeSeriesMath
         SortedArrayTimeSeries<T> right,
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
+        => Add(left, right, policy, null);
+
+    internal static SortedArrayTimeSeries<T> Add<T>(
+        SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T> right,
+        MissingValuePolicy policy, SortedArrayTimeSeries<T>? destination)
+        where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a + b, NumericSpanOperations<T>.Add);
+        return MergeSparse(left, right, policy, static (a, b) => a + b, destination, NumericSpanOperations<T>.Add);
     }
 
     public static SortedArrayTimeSeries<T> Subtract<T>(
@@ -660,9 +666,15 @@ public static class TimeSeriesMath
         SortedArrayTimeSeries<T> right,
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
+        => Subtract(left, right, policy, null);
+
+    internal static SortedArrayTimeSeries<T> Subtract<T>(
+        SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T> right,
+        MissingValuePolicy policy, SortedArrayTimeSeries<T>? destination)
+        where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a - b);
+        return MergeSparse(left, right, policy, static (a, b) => a - b, destination);
     }
 
     public static SortedArrayTimeSeries<T> Multiply<T>(
@@ -670,9 +682,15 @@ public static class TimeSeriesMath
         SortedArrayTimeSeries<T> right,
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
+        => Multiply(left, right, policy, null);
+
+    internal static SortedArrayTimeSeries<T> Multiply<T>(
+        SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T> right,
+        MissingValuePolicy policy, SortedArrayTimeSeries<T>? destination)
+        where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a * b, NumericSpanOperations<T>.MultiplyPairs);
+        return MergeSparse(left, right, policy, static (a, b) => a * b, destination, NumericSpanOperations<T>.MultiplyPairs);
     }
 
     public static SortedArrayTimeSeries<T> Divide<T>(
@@ -680,22 +698,43 @@ public static class TimeSeriesMath
         SortedArrayTimeSeries<T> right,
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
+        => Divide(left, right, policy, null);
+
+    internal static SortedArrayTimeSeries<T> Divide<T>(
+        SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T> right,
+        MissingValuePolicy policy, SortedArrayTimeSeries<T>? destination)
+        where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a / b);
+        return MergeSparse(left, right, policy, static (a, b) => a / b, destination);
     }
 
     public static SortedArrayTimeSeries<T> Multiply<T>(SortedArrayTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
-        => TransformExactScalar(source, scalar, NumericSpanOperations<T>.Multiply);
+        => Multiply(source, scalar, null);
+
+    internal static SortedArrayTimeSeries<T> Multiply<T>(
+        SortedArrayTimeSeries<T> source, T scalar, SortedArrayTimeSeries<T>? destination)
+        where T : struct, INumber<T>
+        => TransformExactScalar(source, scalar, NumericSpanOperations<T>.Multiply, destination);
 
     public static SortedArrayTimeSeries<T> Add<T>(SortedArrayTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
-        => TransformExactScalar(source, scalar, NumericSpanOperations<T>.AddScalar);
+        => Add(source, scalar, null);
+
+    internal static SortedArrayTimeSeries<T> Add<T>(
+        SortedArrayTimeSeries<T> source, T scalar, SortedArrayTimeSeries<T>? destination)
+        where T : struct, INumber<T>
+        => TransformExactScalar(source, scalar, NumericSpanOperations<T>.AddScalar, destination);
 
     public static SortedArrayTimeSeries<T> Divide<T>(SortedArrayTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
-        => TransformExactScalar(source, scalar, NumericSpanOperations<T>.Divide);
+        => Divide(source, scalar, null);
+
+    internal static SortedArrayTimeSeries<T> Divide<T>(
+        SortedArrayTimeSeries<T> source, T scalar, SortedArrayTimeSeries<T>? destination)
+        where T : struct, INumber<T>
+        => TransformExactScalar(source, scalar, NumericSpanOperations<T>.Divide, destination);
 
     private static FixedSlotTimeSeries<T> TransformExactScalar<T>(
         FixedSlotTimeSeries<T> source,
@@ -724,17 +763,19 @@ public static class TimeSeriesMath
     private static SortedArrayTimeSeries<T> TransformExactScalar<T>(
         SortedArrayTimeSeries<T> source,
         T scalar,
-        SpanScalarTransform<T> transform)
+        SpanScalarTransform<T> transform, SortedArrayTimeSeries<T>? destination)
         where T : struct, INumber<T>
     {
         TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(
             source, source.Period, TimeSeriesResultAdapter.SortedArray);
 
         var values = source.Values;
-        var outValues = new T[values.Length];
-        transform(values, scalar, outValues);
-
-        return new SortedArrayTimeSeries<T>(source.Period, source.TickKeys.ToArray(), outValues, values.Length);
+        destination ??= new SortedArrayTimeSeries<T>(source.Period, values.Length);
+        destination.PrepareOutput(source, null, values.Length, out var keys, out var output);
+        source.TickKeys.CopyTo(keys);
+        transform(values, scalar, output);
+        destination.SetCount(values.Length);
+        return destination;
     }
 
     private static FixedSlotTimeSeries<T> MergeRegular<T>(
@@ -826,6 +867,7 @@ public static class TimeSeriesMath
         SortedArrayTimeSeries<T> right,
         MissingValuePolicy policy,
         Func<T, T, T> op,
+        SortedArrayTimeSeries<T>? destination,
         Action<ReadOnlySpan<T>, ReadOnlySpan<T>, Span<T>>? combineAligned = null)
         where T : struct, INumber<T>
     {
@@ -834,28 +876,26 @@ public static class TimeSeriesMath
         var rk = right.TickKeys;
         var rv = right.Values;
 
-        if (lk.SequenceEqual(rk))
-        {
-            var values = new T[lv.Length];
-            if (combineAligned is not null)
-            {
-                combineAligned(lv, rv, values);
-            }
-            else
-            {
-                for (var i = 0; i < values.Length; i++)
-                    values[i] = op(lv[i], rv[i]);
-            }
-
-            return new SortedArrayTimeSeries<T>(left.Period, lk.ToArray(), values, values.Length);
-        }
-
-        var maxLen = policy == MissingValuePolicy.Intersection
+        bool aligned = lk.SequenceEqual(rk);
+        int capacity = aligned ? lk.Length : policy == MissingValuePolicy.Intersection
             ? Math.Min(lk.Length, rk.Length)
             : lk.Length + rk.Length;
+        bool reuse = destination != null;
+        destination ??= new SortedArrayTimeSeries<T>(left.Period, capacity);
+        destination.PrepareOutput(left, right, capacity, out var outK, out var outV);
+        if (aligned)
+        {
+            lk.CopyTo(outK);
+            if (combineAligned is not null)
+                combineAligned(lv, rv, outV);
+            else
+                for (var i = 0; i < lv.Length; i++)
+                    outV[i] = op(lv[i], rv[i]);
 
-        var outK = new long[maxLen];
-        var outV = new T[maxLen];
+            destination.SetCount(lk.Length);
+            return destination;
+        }
+
         var n = 0;
         var li = 0;
         var ri = 0;
@@ -924,7 +964,8 @@ public static class TimeSeriesMath
             }
         }
 
-        return new SortedArrayTimeSeries<T>(left.Period, outK, outV, n);
+        destination.SetCount(n, trim: !reuse);
+        return destination;
     }
 
     private static SortedArrayTimeSeries<T> TransformSparse<T>(

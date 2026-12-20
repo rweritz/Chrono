@@ -7,6 +7,29 @@ namespace Chrono.TimeSeries.Test;
 public class TimeSeriesMathTest
 {
     [Fact]
+    public void SortedArrayArithmeticReusesOutputWithoutStalePointsOrInputAliasing()
+    {
+        var t = DateTimeOffset.UnixEpoch;
+        var left = new SortedArrayTimeSeries<double>(Period.Hour) { [t] = 3, [t.AddHours(1)] = 6 };
+        var right = new SortedArrayTimeSeries<double>(Period.Hour) { [t] = 2 };
+        var output = new SortedArrayTimeSeries<double>(Period.Hour, 0);
+
+        TimeSeriesMath.Add(left, right, MissingValuePolicy.UnionWithZero, output).Should().BeSameAs(output);
+        output.Values.ToArray().Should().Equal(5, 6);
+        TimeSeriesMath.Subtract(left, right, MissingValuePolicy.Intersection, output);
+        output.Values.ToArray().Should().Equal(1);
+        TimeSeriesMath.Multiply(left, 2d, output);
+        output.Values.ToArray().Should().Equal(6, 12);
+        right.Clear();
+        TimeSeriesMath.Divide(left, right, MissingValuePolicy.Intersection, output);
+        output.ExplicitPointCount.Should().Be(0);
+
+        Assert.Throws<ArgumentException>(() => TimeSeriesMath.Add(left, right, MissingValuePolicy.Intersection, left));
+        Assert.Throws<ArgumentException>(() => TimeSeriesMath.Multiply(left, 2d, left));
+        left.Values.ToArray().Should().Equal(3, 6);
+    }
+
+    [Fact]
     public void SortedArrayAlignedMultiply_ShouldHandleVectorTailsAndDecimalFallback()
     {
         var start = DateTimeOffset.UnixEpoch;
