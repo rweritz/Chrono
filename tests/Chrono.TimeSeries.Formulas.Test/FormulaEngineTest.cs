@@ -42,6 +42,30 @@ public sealed class FormulaEngineTest
     }
 
     [Fact]
+    public void BatchFaultsPreserveValidPrefixAndReportFirstTimestampBeforeOperatorOrder()
+    {
+        // Left subtree overflows at hour 2, right subtree divides by zero at hour 1.
+        const string text = "load_1 * 2 + load_1 / solar";
+        using var points = Evaluate(Bind(text, "kW"),
+            [Point(0, 3), Point(1, 4), Point(2, double.MaxValue), Point(3, double.NaN)],
+            [Point(0, 1), Point(1, 0), Point(2, 2)]).GetEnumerator();
+
+        points.MoveNext().Should().BeTrue();
+        points.Current.Should().Be(Point(0, 9));
+        Assert.Throws<FormulaException>(() => points.MoveNext()).Diagnostic.Should().Be(
+            new FormulaDiagnostic("Division by zero.", text.IndexOf('/'), 1, Point(1, 0).Timestamp.UtcDateTime));
+    }
+
+    [Fact]
+    public void NonFiniteIntermediateIsReportedEvenIfIntersectionWouldDiscardIt()
+    {
+        const string text = "load_1 * 2 + solar";
+        var points = Evaluate(Bind(text), [Point(0, 1), Point(1, double.MaxValue)], [Point(0, 2)]);
+        Assert.Throws<FormulaException>(() => points.ToArray()).Diagnostic.Should().Be(
+            new FormulaDiagnostic("Arithmetic produced a non-finite value.", text.IndexOf('*'), 1, Point(1, 0).Timestamp.UtcDateTime));
+    }
+
+    [Fact]
     public void IntersectionDistinguishesZeroFromAbsenceAndSkipsMissingDivisions()
     {
         var formula = Bind("(load_1 / solar) + 1", "ratio");

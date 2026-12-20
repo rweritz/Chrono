@@ -27,7 +27,8 @@ public sealed partial class FormulaEngine
         cancellationToken.ThrowIfCancellationRequested();
         var inputs = formula.Dependencies.ToDictionary(id => id, id => Points(resolve(id)));
         var result = new SortedArrayTimeSeries<double>(formula.OutputPeriod);
-        foreach (var point in Evaluate(formula, inputs, cancellationToken))
+        var evaluator = new FormulaEvaluator(formula.Tree, formula.MissingValuePolicy);
+        foreach (var point in evaluator.Run(inputs, cancellationToken, final: true, inMemory: true))
             result.Set(point.Timestamp, point.Value);
         return result;
     }

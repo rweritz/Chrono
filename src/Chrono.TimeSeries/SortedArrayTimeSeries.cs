@@ -24,20 +24,10 @@ public class SortedArrayTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<TimeSe
     {
         if (keys.Length != values.Length)
             throw new ArgumentException("keys and values length mismatch");
-        if ((uint)count > (uint)keys.Length)
-            throw new ArgumentOutOfRangeException(nameof(count));
-
-        // Keep at most the spare capacity of a normal doubling growth step.
-        if (count < keys.Length - count)
-        {
-            Array.Resize(ref keys, count);
-            Array.Resize(ref values, count);
-        }
-
         Period = period;
         _keys = keys;
         _values = values;
-        _count = count;
+        SetCount(count, trim: true);
     }
 
     public Period Period { get; }
@@ -142,6 +132,35 @@ public class SortedArrayTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<TimeSe
     public IEnumerator<TimeSeriesPoint<T>> GetEnumerator() => GetPoints().GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    // Sparse arithmetic can reuse a scratch series once its previous result is consumed.
+    internal void PrepareOutput(SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T>? right,
+        int capacity, out Span<long> keys, out Span<T> values)
+    {
+        if (this == left || this == right || Period != left.Period)
+            throw new ArgumentException("Expected a distinct destination with the same period.");
+        _count = 0;
+        if (_keys.Length < capacity)
+        {
+            _keys = new long[capacity];
+            _values = new T[capacity];
+        }
+        keys = _keys.AsSpan(0, capacity);
+        values = _values.AsSpan(0, capacity);
+    }
+
+    internal void SetCount(int count, bool trim = false)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, _keys.Length);
+        _count = count;
+        // Keep at most a doubling step of spare capacity on published results.
+        if (trim && count < _keys.Length - count)
+        {
+            Array.Resize(ref _keys, count);
+            Array.Resize(ref _values, count);
+        }
+    }
 
     private void ValidateTimestamp(DateTimeOffset timestamp)
     {

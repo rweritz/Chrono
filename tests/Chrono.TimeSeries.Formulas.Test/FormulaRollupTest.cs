@@ -24,6 +24,33 @@ public sealed class FormulaRollupTest
         }).ToArray();
     }
 
+    [Theory]
+    [InlineData("((a - b) * 1.2 + a) / (b + 1)", MissingValuePolicy.Intersection, "ratio")]
+    [InlineData("-(a + 2) * (3 + b) + (a - 5) * b", MissingValuePolicy.UnionWithZero, "m2")]
+    [InlineData("sum((a - b) * 2, 1d) + average(a + 1, 1d)", MissingValuePolicy.UnionWithZero, null)]
+    [InlineData("sum(average(a / 2 + b, 1d), 1w)", MissingValuePolicy.Intersection, null)]
+    [InlineData("2 * (a + a) - (a / 2)", MissingValuePolicy.Throw, null)]
+    public void BufferedArithmeticMatchesStreamingAcrossPages(string expression, MissingValuePolicy policy, string? unit)
+    {
+        var a = Enumerable.Range(0, 9000).Where(i => i % 7 != 0).Select(i => P(i, i % 17)).ToArray();
+        var b = Enumerable.Range(0, 8990).Where(i => i % 5 != 0).Select(i => P(i, i % 23)).ToArray();
+        var bound = _engine.Compile(expression, new FormulaOptions(policy, unit));
+        var streamed = FormulaEngine.Evaluate(bound, new Dictionary<Guid, IEnumerable<FormulaPoint>>
+        {
+            [_a.Id] = a.Select(point => point),
+            [_b.Id] = b.Select(point => point)
+        }).ToArray();
+
+        Run(expression, a, b, policy, unit).Should().Equal(streamed);
+    }
+
+    [Fact]
+    public void ThrowReportsUnmatchedTailEvenWhenOneInputIsExhausted()
+    {
+        var error = Assert.Throws<FormulaException>(() => Run("a + b", [P(0, 2), P(1, 3)], [P(0, 1)], MissingValuePolicy.Throw));
+        error.Diagnostic.Should().Be(new FormulaDiagnostic("Missing series value.", 2, 1, P(1, 3).Timestamp.UtcDateTime));
+    }
+
     [Fact]
     public void MissingValuesApplyAtEachSeriesNodeAndScalarsNeverGenerateTimestamps()
     {
