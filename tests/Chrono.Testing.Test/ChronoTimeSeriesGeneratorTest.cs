@@ -18,10 +18,10 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithStart(start)
             .WithCount(3)
             .Constant(12.5)
-            .AsFixedSlot()
+            .AsSlot()
             .Build();
 
-        series.Should().BeOfType<FixedSlotTimeSeries<double>>();
+        series.Should().BeOfType<SlotTimeSeries<double>>();
         series.Period.Should().Be(Period.Day);
         series.ExplicitPointCount.Should().Be(3);
         series.GetPoints().Should().Equal(
@@ -78,10 +78,10 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithStart(start)
             .WithCount(4)
             .LinearTrend(10, 3)
-            .AsDynamicSlot()
+            .AsSlot()
             .Build();
 
-        series.Should().BeOfType<DynamicSlotTimeSeries<int>>();
+        series.Should().BeOfType<SlotTimeSeries<int>>();
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 10),
             new TimeSeriesPoint<int>(start.AddMonths(1), 13),
@@ -212,7 +212,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithAmplitude(10.0)
             .WithCycleLength(4)
             .WithBaseline(50.0)
-            .AsDynamicSlot()
+            .AsSlot()
             .Build();
 
         var second = TimeSeriesGenerator
@@ -223,10 +223,10 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithAmplitude(10.0)
             .WithCycleLength(4)
             .WithBaseline(50.0)
-            .AsDynamicSlot()
+            .AsSlot()
             .Build();
 
-        first.Should().BeOfType<DynamicSlotTimeSeries<double>>();
+        first.Should().BeOfType<SlotTimeSeries<double>>();
         first.GetPoints().Should().Equal(second.GetPoints());
         var values = first.GetPoints().Select(point => point.Value).ToArray();
         values[0].Should().BeApproximately(50.0, 0.000001);
@@ -290,10 +290,10 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithCount(5)
             .WithBaseline(1.5)
             .WithSpikes((2, 9.0), (4, -2.0))
-            .AsFixedSlot()
+            .AsSlot()
             .Build();
 
-        series.Should().BeOfType<FixedSlotTimeSeries<double>>();
+        series.Should().BeOfType<SlotTimeSeries<double>>();
         series.Period.Should().Be(Period.HalfHour);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 1.5),
@@ -367,11 +367,10 @@ public sealed class ChronoTimeSeriesGeneratorTest
     public void BuildMaterializesSupportedSparseShapesAcrossNumericTypes()
     {
         BuildAndAssert<int>(ChronoSeriesShape.SortedArray).Should().BeOfType<SortedArrayTimeSeries<int>>();
-        BuildAndAssert<int>(ChronoSeriesShape.FixedSlot).Should().BeOfType<FixedSlotTimeSeries<int>>();
-        BuildAndAssert<int>(ChronoSeriesShape.DynamicSlot).Should().BeOfType<DynamicSlotTimeSeries<int>>();
+        BuildAndAssert<int>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<int>>();
         BuildAndAssert<long>(ChronoSeriesShape.SortedArray).Should().BeOfType<SortedArrayTimeSeries<long>>();
-        BuildAndAssert<float>(ChronoSeriesShape.FixedSlot).Should().BeOfType<FixedSlotTimeSeries<float>>();
-        BuildAndAssert<decimal>(ChronoSeriesShape.DynamicSlot).Should().BeOfType<DynamicSlotTimeSeries<decimal>>();
+        BuildAndAssert<float>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<float>>();
+        BuildAndAssert<decimal>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<decimal>>();
     }
 
     [Fact]
@@ -379,8 +378,8 @@ public sealed class ChronoTimeSeriesGeneratorTest
     {
         BuildAndAssert<byte>(ChronoSeriesShape.SortedArray).Should().BeOfType<SortedArrayTimeSeries<byte>>();
         BuildAndAssert<sbyte>(ChronoSeriesShape.SortedArray).Should().BeOfType<SortedArrayTimeSeries<sbyte>>();
-        BuildAndAssert<byte>(ChronoSeriesShape.FixedSlot).Should().BeOfType<FixedSlotTimeSeries<byte>>();
-        BuildAndAssert<sbyte>(ChronoSeriesShape.DynamicSlot).Should().BeOfType<DynamicSlotTimeSeries<sbyte>>();
+        BuildAndAssert<byte>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<byte>>();
+        BuildAndAssert<sbyte>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<sbyte>>();
     }
 
     private static ISparseTimeSeries<T> BuildAndAssert<T>(ChronoSeriesShape shape)

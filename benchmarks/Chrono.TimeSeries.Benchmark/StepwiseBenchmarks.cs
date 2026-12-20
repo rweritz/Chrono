@@ -19,8 +19,7 @@ public class StepwiseBenchmarks
     private StepwiseTimeSeries<double> _stepwiseA = null!;
     private StepwiseTimeSeries<double> _stepwiseB = null!;
     private StepwiseTimeSeries<double> _stepwiseResample = null!;
-    private FixedSlotTimeSeries<double> _fixedSlotMaterialized = null!;
-    private DynamicSlotTimeSeries<double> _dynamicSlotMaterialized = null!;
+    private SlotTimeSeries<double> _slotMaterialized = null!;
 
     [Params(1_000, 10_000, 100_000)]
     public int LogicalSlotCount { get; set; }
@@ -47,8 +46,7 @@ public class StepwiseBenchmarks
             _data.ResampleStart,
             _data.ResampleEnd,
             _data.ResampleChangePointStarts);
-        _fixedSlotMaterialized = CreateFixedSlotMaterialized();
-        _dynamicSlotMaterialized = CreateDynamicSlotMaterialized();
+        _slotMaterialized = CreateSlotMaterialized();
     }
 
     [Benchmark(Baseline = true)]
@@ -188,18 +186,11 @@ public class StepwiseBenchmarks
     public double DiagnosticCompressionRatio() => CompressionRatio;
 
     [Benchmark]
-    public int MaterializedEquivalentFixedSlotConstruction() => CreateFixedSlotMaterialized().ExplicitPointCount;
+    public int MaterializedEquivalentSlotConstruction() => CreateSlotMaterialized().ExplicitPointCount;
 
     [Benchmark]
-    public int MaterializedEquivalentDynamicSlotConstruction() => CreateDynamicSlotMaterialized().ExplicitPointCount;
-
-    [Benchmark]
-    public double MaterializedEquivalentFixedSlotOrderedLookupComparison() =>
-        SumLookups(_fixedSlotMaterialized, _data.OrderedTimestamps);
-
-    [Benchmark]
-    public double MaterializedEquivalentDynamicSlotOrderedLookupComparison() =>
-        SumLookups(_dynamicSlotMaterialized, _data.OrderedTimestamps);
+    public double MaterializedEquivalentSlotOrderedLookupComparison() =>
+        SumLookups(_slotMaterialized, _data.OrderedTimestamps);
 
     private StepwiseTimeSeries<double> CreateStepwise(
         double initialValue,
@@ -233,16 +224,9 @@ public class StepwiseBenchmarks
         return series;
     }
 
-    private FixedSlotTimeSeries<double> CreateFixedSlotMaterialized()
+    private SlotTimeSeries<double> CreateSlotMaterialized()
     {
-        var series = new FixedSlotTimeSeries<double>(SourcePeriod, LogicalSlotCount);
-        FillMaterialized(series, _data.DenseValuesA);
-        return series;
-    }
-
-    private DynamicSlotTimeSeries<double> CreateDynamicSlotMaterialized()
-    {
-        var series = new DynamicSlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, LogicalSlotCount);
+        var series = new SlotTimeSeries<double>(SourcePeriod, AlignMode.Strict, LogicalSlotCount);
         FillMaterialized(series, _data.DenseValuesA);
         return series;
     }

@@ -147,14 +147,14 @@ public class GenericTimeSeriesTest
     }
 
     [Fact]
-    public void FixedSlotTimeSeries_ShouldSupportO1GridAccess()
+    public void SlotTimeSeries_ShouldSupportO1GridAccess()
     {
         var start = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
         var t1 = start;
         var t2 = start.AddMinutes(5);
         var t3 = start.AddMinutes(10);
 
-        var series = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
+        var series = new SlotTimeSeries<int>(Period.FiveMinutes);
         series[t1] = 1;
         series[t2] = 2;
         series[t3] = 3;
@@ -204,13 +204,11 @@ public class GenericTimeSeriesTest
     private static ISparseTimeSeries<int>[] CreateSparseSeries() =>
     [
         new SortedArrayTimeSeries<int>(Period.FiveMinutes),
-        new FixedSlotTimeSeries<int>(Period.FiveMinutes),
-        new DynamicSlotTimeSeries<int>(Period.FiveMinutes)
+        new SlotTimeSeries<int>(Period.FiveMinutes)
     ];
 
     private static ISparseTimeSeries<int>[] CreateSlotSeries() =>
     [
-        new FixedSlotTimeSeries<int>(Period.FiveMinutes),
-        new DynamicSlotTimeSeries<int>(Period.FiveMinutes)
+        new SlotTimeSeries<int>(Period.FiveMinutes)
     ];
 }

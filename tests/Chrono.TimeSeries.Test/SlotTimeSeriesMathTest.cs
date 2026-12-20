@@ -2,14 +2,14 @@ using FluentAssertions;
 
 namespace Chrono.TimeSeries.Test;
 
-public class DynamicSlotTimeSeriesMathTest
+public class SlotTimeSeriesMathTest
 {
     [Fact]
     public void BinaryAndScalarOperations_FixedPeriod_ShouldWork()
     {
         var start = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
-        var a = new DynamicSlotTimeSeries<double>(Period.FiveMinutes);
-        var b = new DynamicSlotTimeSeries<double>(Period.FiveMinutes);
+        var a = new SlotTimeSeries<double>(Period.FiveMinutes);
+        var b = new SlotTimeSeries<double>(Period.FiveMinutes);
 
         a[start] = 1;
         a[start.AddMinutes(5)] = 2;
@@ -32,8 +32,8 @@ public class DynamicSlotTimeSeriesMathTest
         var feb = jan.AddMonths(1);
         var mar = jan.AddMonths(2);
 
-        var a = new DynamicSlotTimeSeries<int>(Period.Month);
-        var b = new DynamicSlotTimeSeries<int>(Period.Month);
+        var a = new SlotTimeSeries<int>(Period.Month);
+        var b = new SlotTimeSeries<int>(Period.Month);
         a[jan] = 2;
         a[feb] = 4;
         b[feb] = 10;

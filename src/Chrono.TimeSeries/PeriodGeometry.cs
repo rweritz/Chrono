@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Chrono.TimeSeries;
 
 /// <summary>
@@ -72,26 +74,89 @@ internal static class PeriodGeometry
             $"Timestamp {timestamp:O} is not aligned to the canonical UTC grid for {period}.",
             parameterName);
 
-    public static long ToSlot(DateTimeOffset timestamp, Period period)
+    /// <summary>Cached UTC addressing for a series with a single period and alignment mode.</summary>
+    internal readonly struct SlotGrid
     {
-        if (period == Period.NonStandard)
-            throw new NotSupportedException($"Period {period} does not have canonical slots.");
+        private readonly long _ticks;
+        private readonly long _origin;
+        private readonly int _months;
 
-        if (TryGetFixedTicks(period, out var ticks))
+        public SlotGrid(Period period, AlignMode alignMode)
         {
-            var slot = Math.DivRem(timestamp.UtcTicks - GetAnchorUtcTicks(period), ticks, out var remainder);
-            if (remainder != 0)
-                ThrowMisaligned(timestamp, period, nameof(timestamp));
-
-            return slot;
+            Period = period;
+            AlignMode = alignMode;
+            if (TryGetFixedTicks(period, out _ticks))
+                _origin = GetAnchorUtcTicks(period);
+            else if (!TryGetCalendarMonths(period, out _months))
+                throw new NotSupportedException($"Period {period} does not have canonical slots.");
         }
 
-        ValidateAligned(timestamp, period, nameof(timestamp));
+        public Period Period { get; }
+        public AlignMode AlignMode { get; }
 
-        if (!TryGetCalendarMonths(period, out var monthsPerSlot))
-            throw new NotSupportedException($"Period {period} does not have canonical slots.");
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public long ToSlot(DateTimeOffset timestamp) => _ticks != 0
+            ? FixedPeriodIndex(timestamp, Period, AlignMode, _origin, _ticks)
+            : CalendarSlotIndex(timestamp, Period, AlignMode, _months);
+    }
 
-        return MonthsSinceEpoch(timestamp.ToUniversalTime()) / monthsPerSlot;
+    public static long ToSlot(DateTimeOffset timestamp, Period period)
+    {
+        if (TryGetFixedTicks(period, out var ticks))
+            return FixedPeriodIndex(timestamp, period, AlignMode.Strict, GetAnchorUtcTicks(period), ticks);
+
+        if (TryGetCalendarMonths(period, out var months))
+            return CalendarSlotIndex(timestamp, period, AlignMode.Strict, months);
+
+        throw new NotSupportedException($"Period {period} does not have canonical slots.");
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static long FixedPeriodIndex(DateTimeOffset timestamp, Period period, AlignMode mode, long origin, long ticks)
+    {
+        var slot = Math.DivRem(timestamp.UtcTicks - origin, ticks, out var remainder);
+        if (remainder == 0)
+            return slot;
+        if (mode != AlignMode.Truncate)
+            ThrowMisaligned(timestamp, period, nameof(timestamp));
+
+        // Integer division rounds toward zero. Truncation needs the earlier boundary.
+        return remainder < 0 ? slot - 1 : slot;
+    }
+
+    private static long CalendarSlotIndex(DateTimeOffset timestamp, Period period, AlignMode mode, int months)
+    {
+        var utc = timestamp.UtcDateTime;
+        var month = (utc.Year - _epochYear) * 12 + utc.Month - 1;
+        var slot = Math.DivRem(month, months, out var remainder);
+        if (mode != AlignMode.Truncate &&
+            (remainder != 0 || utc.Day != 1 || utc.TimeOfDay != TimeSpan.Zero))
+            ThrowMisaligned(timestamp, period, nameof(timestamp));
+
+        return remainder < 0 ? slot - 1 : slot;
+    }
+
+    // Express target slot zero in source slots. Weeks start on Monday, four
+    // days after the Unix epoch used by shorter periods. All calendar grids
+    // share January 1970 as their origin.
+    public static bool TryGetSlotGrouping(Period source, Period target, out int factor, out long targetOrigin)
+    {
+        targetOrigin = 0;
+        if (TryGetFixedTicks(source, out var step) && TryGetFixedTicks(target, out var width) && width % step == 0)
+        {
+            factor = checked((int)(width / step));
+            targetOrigin = (GetAnchorUtcTicks(target) - GetAnchorUtcTicks(source)) / step;
+            return true;
+        }
+
+        if (TryGetCalendarMonths(source, out var months) && TryGetCalendarMonths(target, out var span) && span % months == 0)
+        {
+            factor = span / months;
+            return true;
+        }
+
+        factor = 0;
+        return false;
     }
 
     public static DateTimeOffset FromSlot(long slot, Period period)

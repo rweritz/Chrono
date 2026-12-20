@@ -2,13 +2,13 @@ using FluentAssertions;
 
 namespace Chrono.TimeSeries.Test;
 
-public class DynamicSlotTimeSeriesAggregationTest
+public class SlotTimeSeriesAggregationTest
 {
     [Fact]
     public void Aggregate_FiveMinutesToHour_ShouldWork()
     {
         var start = new DateTimeOffset(2022, 2, 6, 0, 0, 0, TimeSpan.Zero);
-        var series = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
+        var series = new SlotTimeSeries<int>(Period.FiveMinutes);
 
         for (var i = 0; i < 12; i++)
             series[start.AddMinutes(5 * i)] = i + 1;
@@ -27,7 +27,7 @@ public class DynamicSlotTimeSeriesAggregationTest
     public void Aggregate_MonthToYear_ShouldWork()
     {
         var jan = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = new DynamicSlotTimeSeries<int>(Period.Month);
+        var series = new SlotTimeSeries<int>(Period.Month);
 
         for (var i = 0; i < 12; i++)
             series[jan.AddMonths(i)] = i + 1;
@@ -38,11 +38,32 @@ public class DynamicSlotTimeSeriesAggregationTest
         year[new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero)].Should().Be(78);
     }
 
+    [Theory]
+    [InlineData(Period.Month, Period.QuaterYear)]
+    [InlineData(Period.QuaterYear, Period.HalfYear)]
+    [InlineData(Period.HalfYear, Period.Year)]
+    [InlineData(Period.Month, Period.Year)]
+    [InlineData(Period.Month, Period.Day)]
+    [InlineData(Period.Week, Period.Month)]
+    public void Aggregate_AcrossEpochWithGaps_ShouldMatchUtcBuckets(Period sourcePeriod, Period targetPeriod)
+    {
+        var series = new SlotTimeSeries<int>(sourcePeriod, AlignMode.Truncate);
+        var epoch = DateTimeOffset.UnixEpoch;
+        foreach (var offset in new[] { -25, -2, -1, 0, 1, 2, 25 })
+            series[epoch.AddMonths(offset).AddDays(12)] = offset;
+
+        var expected = TimeSeriesAggregation.Sum((IReadOnlySparseTimeSeries<int>)series, targetPeriod);
+        var actual = TimeSeriesAggregation.Sum(series, targetPeriod);
+
+        actual.AlignMode.Should().Be(AlignMode.Strict);
+        actual.GetPoints().Should().Equal(expected.GetPoints());
+    }
+
     [Fact]
     public void Aggregate_HourToDay_Max_ShouldWork()
     {
         var start = new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = new DynamicSlotTimeSeries<decimal>(Period.Hour);
+        var series = new SlotTimeSeries<decimal>(Period.Hour);
         for (var i = 0; i < 24; i++)
             series[start.AddHours(i)] = i + 0.5m;
 

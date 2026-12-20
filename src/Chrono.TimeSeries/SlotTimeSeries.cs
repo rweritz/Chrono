@@ -3,26 +3,36 @@ using System.Numerics;
 
 namespace Chrono.TimeSeries;
 
-public sealed class FixedSlotTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<TimeSeriesPoint<T>>
+/// <summary>
+/// Stores explicit observations on a contiguous UTC grid, including calendar periods.
+/// Missing slots remain absent. Storage grows with the span of the data.
+/// </summary>
+public sealed class SlotTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<TimeSeriesPoint<T>>
     where T : struct, INumber<T>
 {
     private readonly SlotWindow<T> _window;
+    private readonly PeriodGeometry.SlotGrid _grid;
 
-    public FixedSlotTimeSeries(Period period, int capacity = 0)
+    /// <summary>Creates a series that rejects timestamps outside the period grid.</summary>
+    public SlotTimeSeries(Period period, int capacity = 0)
+        : this(period, AlignMode.Strict, capacity) { }
+
+    /// <summary>Creates a series with strict alignment or truncation to the enclosing UTC bucket.</summary>
+    public SlotTimeSeries(Period period, AlignMode alignMode, int capacity = 0)
     {
-        ValidatePeriod(period);
-        Period = period;
+        _grid = new(period, alignMode);
         _window = new SlotWindow<T>(capacity);
     }
 
-    internal FixedSlotTimeSeries(Period period, SlotWindow<T> window)
+    internal SlotTimeSeries(Period period, AlignMode alignMode, SlotWindow<T> window)
     {
-        ValidatePeriod(period);
-        Period = period;
+        _grid = new(period, alignMode);
         _window = window;
     }
 
-    public Period Period { get; }
+    public Period Period => _grid.Period;
+
+    public AlignMode AlignMode => _grid.AlignMode;
 
     public int ExplicitPointCount => _window.Count;
 
@@ -56,16 +66,23 @@ public sealed class FixedSlotTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<T
 
     public void Set(DateTimeOffset timestamp, T value)
     {
-        var slot = PeriodGeometry.ToSlot(timestamp, Period);
+        var slot = _grid.ToSlot(timestamp);
         _window.Set(slot, value);
     }
 
-    public void SetSegment(DateTimeOffset startInclusive, DateTimeOffset endExclusive, T value) =>
-        SparseSegmentWriter.SetSegment(Period, startInclusive, endExclusive, value, Set);
+    public void SetSegment(DateTimeOffset startInclusive, DateTimeOffset endExclusive, T value)
+    {
+        SparseSegmentWriter.SetSegment(
+            Period,
+            Normalize(startInclusive),
+            Normalize(endExclusive),
+            value,
+            Set);
+    }
 
     public bool Remove(DateTimeOffset timestamp)
     {
-        var slot = PeriodGeometry.ToSlot(timestamp, Period);
+        var slot = _grid.ToSlot(timestamp);
         return _window.Remove(slot);
     }
 
@@ -76,7 +93,7 @@ public sealed class FixedSlotTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<T
 
     public bool TryGetValue(DateTimeOffset timestamp, out T value)
     {
-        var slot = PeriodGeometry.ToSlot(timestamp, Period);
+        var slot = _grid.ToSlot(timestamp);
         return _window.TryGetValue(slot, out value);
     }
 
@@ -90,29 +107,29 @@ public sealed class FixedSlotTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<T
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-    internal FixedSlotTimeSeries<TOut> AggregateSlots<TOut, TAggregator>(
+    internal SlotTimeSeries<TOut> AggregateSlots<TOut, TAggregator>(
         Period targetPeriod,
         int factor,
+        long targetOrigin,
         TAggregator aggregator)
         where TOut : struct, INumber<TOut>
         where TAggregator : struct, IAggregator<T, TOut>
-        => new(targetPeriod, _window.Aggregate<TOut, TAggregator>(factor, aggregator));
+        => new(targetPeriod, AlignMode.Strict, _window.Aggregate<TOut, TAggregator>(factor, targetOrigin, aggregator));
 
-    internal SortedArrayTimeSeries<T>? CombineAlignedAsSorted<TOp>(FixedSlotTimeSeries<T> other, TOp op)
+    internal SortedArrayTimeSeries<T>? CombineAlignedAsSorted<TOp>(SlotTimeSeries<T> other, TOp op)
         where TOp : struct, INumericOperator<T>
         => _window.CombineAlignedAsSorted(other._window, Period, op);
 
-    internal SlotWindow<T> CombineSlots<TOp>(FixedSlotTimeSeries<T> other, MissingValuePolicy policy, TOp op)
+    internal SlotWindow<T> CombineSlots<TOp>(SlotTimeSeries<T> other, MissingValuePolicy policy, TOp op)
         where TOp : struct, INumericOperator<T>
         => _window.Combine(other._window, policy, op);
 
-    internal FixedSlotTimeSeries<T> Transform<TOp>(T scalar, TOp op)
+    internal SlotTimeSeries<T> Transform<TOp>(T scalar, TOp op)
         where TOp : struct, INumericOperator<T>
-        => new(Period, _window.Transform(scalar, op));
+        => new(Period, AlignMode.Strict, _window.Transform(scalar, op));
 
-    private static void ValidatePeriod(Period period)
-    {
-        if (!PeriodGeometry.TryGetFixedTicks(period, out _))
-            throw new NotSupportedException($"Use SortedArrayTimeSeries for period {period}.");
-    }
+    private DateTimeOffset Normalize(DateTimeOffset timestamp) =>
+        AlignMode == AlignMode.Truncate
+            ? PeriodGeometry.FloorToBucket(timestamp, Period)
+            : timestamp;
 }

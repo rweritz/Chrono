@@ -29,11 +29,11 @@ var series = TimeSeriesGenerator
     .WithSeed(123)
     .WithInitialValue(10.0)
     .WithVolatility(0.25)
-    .AsFixedSlot()
+    .AsSlot()
     .Build();
 ```
 
-Use `.AsSortedArray()`, `.AsFixedSlot()`, or `.AsDynamicSlot()` to choose the sparse implementation. Generator flows include constants, random walks, linear trends, step functions, seasonal waves, sawtooth waves, impulses, and sparse gaps. `ChronoTimeSeriesGenerator.For<T>()` remains available as a compact convenience builder for one-off fixtures that set period, start, count, seed, shape, and value flow in one chain.
+Use `.AsSortedArray()` or `.AsSlot()` to choose the sparse implementation. Generator flows include constants, random walks, linear trends, step functions, seasonal waves, sawtooth waves, impulses, and sparse gaps. `ChronoTimeSeriesGenerator.For<T>()` remains available as a compact convenience builder for one-off fixtures that set period, start, count, seed, shape, and value flow in one chain.
 
 ## Reproduce sparse gaps
 

@@ -1,7 +1,7 @@
 # TimeSeriesMath benchmarks
 
-The comparison uses `f35702b` as the baseline. Both builds ran the same
-[16 BenchmarkDotNet cases](ArithmeticBenchmarks.cs) in Release mode on one
+These historical results compare `f35702b` with [PR #106](https://github.com/rweritz/Chrono/pull/106), before slot storage was unified. Both builds ran the same
+[16 BenchmarkDotNet cases](https://github.com/rweritz/Chrono/blob/5492e09/benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticBenchmarks.cs) in Release mode on one
 AMD EPYC 9V74 host with .NET 10.0.4, SDK 10.0.104, 256-bit vectors and
 workstation GC. The two runs were sequential, with no concurrent builds.
 
@@ -41,12 +41,12 @@ Input creation and segment writes happen during setup.
 - The stepwise inputs alternate every 100 slots, with the second shifted by 50 slots.
 - Gapped dynamic windows have 10% and 15% occupancy with 500 overlapping points.
   Intersection adds the shared points. Union subtracts with zero for missing values.
-- Dense operations use two fixed-slot series. The sorted cases use the same
+- Dense operations use two slot series on a fixed grid. The sorted cases use the same
   sorted array for both operands or multiply it by a scalar.
-- Interface addition uses dense fixed slots and returns a sorted array.
+- Interface addition uses dense slots and returns a sorted array.
   Interface scalar addition uses a sorted array. The explicit result case
-  requests a dynamic slot result from two fixed-slot inputs.
-- Mixed cases pair dense fixed slots with gapped dynamic slots or a dense
+  requests the other slot implementation as the result.
+- Mixed cases pair dense slots with gapped slots from the other implementation or a dense
   sorted array, and subtract a dense sorted array from a stepwise series.
 
 These timings describe the tested shapes and hardware. Slot results still
@@ -55,7 +55,7 @@ allocate storage for the covered range, even when few positions are populated.
 ## Reproduce
 
 Use two checkouts, one for each revision. Copy `ArithmeticBenchmarks.cs` from
-the PR into the same directory on the baseline. Run the following in each
+revision `5492e09` into the same directory on the baseline. Run the following in each
 checkout separately.
 
 ```bash

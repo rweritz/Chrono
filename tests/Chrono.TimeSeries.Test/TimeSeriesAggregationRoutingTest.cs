@@ -13,22 +13,18 @@ public class TimeSeriesAggregationRoutingTest
             .Where(method => method.Name.StartsWith("Try", StringComparison.Ordinal))
             .ToList();
 
-        methods.Should().Contain(method => HasAggregateSpecializationSignature(method, "TryAggregateAsFixedSlotTimeSeries",
-            typeof(FixedSlotTimeSeries<>)));
-        methods.Should().Contain(method => HasAggregateSpecializationSignature(method, "TryAggregateAsDynamicSlotTimeSeries",
-            typeof(DynamicSlotTimeSeries<>)));
+        methods.Should().Contain(method => HasAggregateSpecializationSignature(method, "TryAggregateAsSlotTimeSeries",
+            typeof(SlotTimeSeries<>)));
         methods.Should().Contain(method => HasAggregateSpecializationSignature(method, "TryAggregateAsBoundedStepwiseTimeSeries",
             typeof(StepwiseTimeSeries<>)));
-        methods.Should().Contain(method => HasResampleSpecializationSignature(method, "TryResampleAsFixedSlotTimeSeries",
-            typeof(FixedSlotTimeSeries<>)));
-        methods.Should().Contain(method => HasResampleSpecializationSignature(method, "TryResampleAsDynamicSlotTimeSeries",
-            typeof(DynamicSlotTimeSeries<>)));
+        methods.Should().Contain(method => HasResampleSpecializationSignature(method, "TryResampleAsSlotTimeSeries",
+            typeof(SlotTimeSeries<>)));
         methods.Should().Contain(method => HasResampleSpecializationSignature(method, "TryResampleAsBoundedStepwiseTimeSeries",
             typeof(StepwiseTimeSeries<>)));
     }
 
     [Fact]
-    public void TryAggregateAsDynamicSlotTimeSeries_ShouldSucceedForSemanticallySparseAggregation()
+    public void TryAggregateAsSlotTimeSeries_ShouldSucceedForSemanticallySparseAggregation()
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         IReadOnlyTimeSeries<int> source = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
@@ -36,34 +32,34 @@ public class TimeSeriesAggregationRoutingTest
         ((ITimeSeries<int>)source)[start] = 2;
         ((ITimeSeries<int>)source)[start.AddMinutes(5)] = 4;
 
-        var success = TimeSeriesAggregation.TryAggregateAsDynamicSlotTimeSeries<int, int, SumAggregator<int>>(
+        var success = TimeSeriesAggregation.TryAggregateAsSlotTimeSeries<int, int, SumAggregator<int>>(
             source,
             Period.Hour,
             out var result);
 
         success.Should().BeTrue();
         result.Should().NotBeNull();
-        result.Should().BeOfType<DynamicSlotTimeSeries<int>>();
+        result.Should().BeOfType<SlotTimeSeries<int>>();
         result!.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 6));
     }
 
     [Fact]
-    public void TryAggregateAsFixedSlotTimeSeries_ShouldSucceedForFixedPeriodSparseAggregation()
+    public void TryAggregateAsSlotTimeSeries_ShouldSucceedForCalendarPeriodSparseAggregation()
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        IReadOnlyTimeSeries<int> source = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
+        IReadOnlyTimeSeries<int> source = new SortedArrayTimeSeries<int>(Period.Month);
 
         ((ITimeSeries<int>)source)[start] = 2;
-        ((ITimeSeries<int>)source)[start.AddMinutes(5)] = 4;
+        ((ITimeSeries<int>)source)[start.AddMonths(1)] = 4;
 
-        var success = TimeSeriesAggregation.TryAggregateAsFixedSlotTimeSeries<int, int, SumAggregator<int>>(
+        var success = TimeSeriesAggregation.TryAggregateAsSlotTimeSeries<int, int, SumAggregator<int>>(
             source,
-            Period.Hour,
+            Period.Year,
             out var result);
 
         success.Should().BeTrue();
         result.Should().NotBeNull();
-        result.Should().BeOfType<FixedSlotTimeSeries<int>>();
+        result.Should().BeOfType<SlotTimeSeries<int>>();
         result!.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 6));
     }
 
@@ -86,7 +82,7 @@ public class TimeSeriesAggregationRoutingTest
     }
 
     [Fact]
-    public void TryResampleAsDynamicSlotTimeSeries_ShouldSucceedForSemanticallySparseExplicitResampling()
+    public void TryResampleAsSlotTimeSeries_ShouldSucceedForSemanticallySparseExplicitResampling()
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         IReadOnlyTimeSeries<int> source = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
@@ -94,11 +90,11 @@ public class TimeSeriesAggregationRoutingTest
         ((ITimeSeries<int>)source)[start] = 2;
         ((ITimeSeries<int>)source)[start.AddMinutes(5)] = 4;
 
-        var success = TimeSeriesAggregation.TryResampleAsDynamicSlotTimeSeries(source, Period.FiveMinutes, out var result);
+        var success = TimeSeriesAggregation.TryResampleAsSlotTimeSeries(source, Period.FiveMinutes, out var result);
 
         success.Should().BeTrue();
         result.Should().NotBeNull();
-        result.Should().BeOfType<DynamicSlotTimeSeries<int>>();
+        result.Should().BeOfType<SlotTimeSeries<int>>();
         result!.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 2),
             new TimeSeriesPoint<int>(start.AddMinutes(5), 4));
@@ -126,7 +122,7 @@ public class TimeSeriesAggregationRoutingTest
     }
 
     [Fact]
-    public void TryResampleAsFixedSlotTimeSeries_ShouldFailWhenTheTargetPeriodCannotUseFixedSlots()
+    public void TryResampleAsSlotTimeSeries_ShouldSucceedForCalendarPeriods()
     {
         var january = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         IReadOnlyTimeSeries<int> source = new SortedArrayTimeSeries<int>(Period.Month);
@@ -134,10 +130,10 @@ public class TimeSeriesAggregationRoutingTest
         ((ITimeSeries<int>)source)[january] = 2;
         ((ITimeSeries<int>)source)[january.AddMonths(1)] = 4;
 
-        var success = TimeSeriesAggregation.TryResampleAsFixedSlotTimeSeries(source, Period.Month, out var result);
+        var success = TimeSeriesAggregation.TryResampleAsSlotTimeSeries(source, Period.Month, out var result);
 
-        success.Should().BeFalse();
-        result.Should().BeNull();
+        success.Should().BeTrue();
+        result!.GetPoints().Should().Equal(new TimeSeriesPoint<int>(january, 2), new TimeSeriesPoint<int>(january.AddMonths(1), 4));
     }
 
     [Fact]
@@ -145,13 +141,9 @@ public class TimeSeriesAggregationRoutingTest
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var fixedSlot = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
-        fixedSlot[start] = 3;
-        fixedSlot[start.AddMinutes(5)] = 5;
-
-        var dynamicSlot = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
-        dynamicSlot[start] = 7;
-        dynamicSlot[start.AddMinutes(30)] = 11;
+        var slots = new SlotTimeSeries<int>(Period.FiveMinutes);
+        slots[start] = 7;
+        slots[start.AddMinutes(30)] = 11;
 
         var sparse = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
         sparse[start] = 13;
@@ -160,16 +152,11 @@ public class TimeSeriesAggregationRoutingTest
         var stepwise = new StepwiseTimeSeries<int>(Period.FiveMinutes, start, start.AddMinutes(55), 1);
         stepwise.SetSegment(start.AddMinutes(30), start.AddHours(1), 2);
 
-        var fixedSlotSum = TimeSeriesAggregation.Sum(fixedSlot, Period.Hour);
-        var fixedSlotAverage = TimeSeriesAggregation.Average(fixedSlot, Period.Hour);
-        var fixedSlotMin = TimeSeriesAggregation.Min(fixedSlot, Period.Hour);
-        var fixedSlotMax = TimeSeriesAggregation.Max(fixedSlot, Period.Hour);
-        var fixedSlotCount = TimeSeriesAggregation.Count(fixedSlot, Period.Hour);
-        var dynamicSlotSum = TimeSeriesAggregation.Sum(dynamicSlot, Period.Hour);
-        var dynamicSlotAverage = TimeSeriesAggregation.Average(dynamicSlot, Period.Hour);
-        var dynamicSlotMin = TimeSeriesAggregation.Min(dynamicSlot, Period.Hour);
-        var dynamicSlotMax = TimeSeriesAggregation.Max(dynamicSlot, Period.Hour);
-        var dynamicSlotCount = TimeSeriesAggregation.Count(dynamicSlot, Period.Hour);
+        var slotsSum = TimeSeriesAggregation.Sum(slots, Period.Hour);
+        var slotsAverage = TimeSeriesAggregation.Average(slots, Period.Hour);
+        var slotsMin = TimeSeriesAggregation.Min(slots, Period.Hour);
+        var slotsMax = TimeSeriesAggregation.Max(slots, Period.Hour);
+        var slotsCount = TimeSeriesAggregation.Count(slots, Period.Hour);
         var sparseSum = TimeSeriesAggregation.Sum(sparse, Period.Hour);
         var sparseAverage = TimeSeriesAggregation.Average(sparse, Period.Hour);
         var sparseMin = TimeSeriesAggregation.Min(sparse, Period.Hour);
@@ -181,27 +168,16 @@ public class TimeSeriesAggregationRoutingTest
         var stepwiseMax = TimeSeriesAggregation.Max(stepwise, Period.Hour);
         var stepwiseCount = TimeSeriesAggregation.Count(stepwise, Period.Hour);
 
-        fixedSlotSum.Should().BeOfType<FixedSlotTimeSeries<int>>();
-        fixedSlotSum.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 8));
-        fixedSlotAverage.Should().BeOfType<FixedSlotTimeSeries<int>>();
-        fixedSlotAverage.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 4));
-        fixedSlotMin.Should().BeOfType<FixedSlotTimeSeries<int>>();
-        fixedSlotMin.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 3));
-        fixedSlotMax.Should().BeOfType<FixedSlotTimeSeries<int>>();
-        fixedSlotMax.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 5));
-        fixedSlotCount.Should().BeOfType<FixedSlotTimeSeries<int>>();
-        fixedSlotCount.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 2));
-
-        dynamicSlotSum.Should().BeOfType<DynamicSlotTimeSeries<int>>();
-        dynamicSlotSum.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 18));
-        dynamicSlotAverage.Should().BeOfType<DynamicSlotTimeSeries<int>>();
-        dynamicSlotAverage.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 9));
-        dynamicSlotMin.Should().BeOfType<DynamicSlotTimeSeries<int>>();
-        dynamicSlotMin.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 7));
-        dynamicSlotMax.Should().BeOfType<DynamicSlotTimeSeries<int>>();
-        dynamicSlotMax.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 11));
-        dynamicSlotCount.Should().BeOfType<DynamicSlotTimeSeries<int>>();
-        dynamicSlotCount.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 2));
+        slotsSum.Should().BeOfType<SlotTimeSeries<int>>();
+        slotsSum.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 18));
+        slotsAverage.Should().BeOfType<SlotTimeSeries<int>>();
+        slotsAverage.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 9));
+        slotsMin.Should().BeOfType<SlotTimeSeries<int>>();
+        slotsMin.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 7));
+        slotsMax.Should().BeOfType<SlotTimeSeries<int>>();
+        slotsMax.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 11));
+        slotsCount.Should().BeOfType<SlotTimeSeries<int>>();
+        slotsCount.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 2));
 
         sparseSum.Should().BeOfType<SortedArrayTimeSeries<int>>();
         sparseSum.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 30));
@@ -242,13 +218,9 @@ public class TimeSeriesAggregationRoutingTest
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var fixedSlot = new FixedSlotTimeSeries<int>(Period.FiveMinutes);
-        fixedSlot[start] = 3;
-        fixedSlot[start.AddMinutes(5)] = 5;
-
-        var dynamicSlot = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
-        dynamicSlot[start] = 7;
-        dynamicSlot[start.AddMinutes(5)] = 11;
+        var slots = new SlotTimeSeries<int>(Period.FiveMinutes);
+        slots[start] = 7;
+        slots[start.AddMinutes(5)] = 11;
 
         var sparse = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
         sparse[start] = 13;
@@ -257,10 +229,8 @@ public class TimeSeriesAggregationRoutingTest
         var stepwise = new StepwiseTimeSeries<int>(Period.FiveMinutes, start, start.AddMinutes(5), 19);
         stepwise[start.AddMinutes(5)] = 23;
 
-        TimeSeriesAggregation.Resample(fixedSlot, Period.FiveMinutes).Should().BeOfType<FixedSlotTimeSeries<int>>()
-            .Which.GetPoints().Should().Equal(fixedSlot.GetPoints());
-        TimeSeriesAggregation.Resample(dynamicSlot, Period.FiveMinutes).Should().BeOfType<DynamicSlotTimeSeries<int>>()
-            .Which.GetPoints().Should().Equal(dynamicSlot.GetPoints());
+        TimeSeriesAggregation.Resample(slots, Period.FiveMinutes).Should().BeOfType<SlotTimeSeries<int>>()
+            .Which.GetPoints().Should().Equal(slots.GetPoints());
         TimeSeriesAggregation.Resample(sparse, Period.FiveMinutes).Should().BeOfType<SortedArrayTimeSeries<int>>()
             .Which.GetPoints().Should().Equal(sparse.GetPoints());
         TimeSeriesAggregation.Resample(stepwise, Period.FiveMinutes).Should().BeOfType<StepwiseTimeSeries<int>>()
@@ -297,10 +267,10 @@ public class TimeSeriesAggregationRoutingTest
 
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var dynamicSlot = new DynamicSlotTimeSeries<int>(Period.FiveMinutes);
-        dynamicSlot[start] = 2;
-        dynamicSlot[start.AddMinutes(30)] = 4;
-        IReadOnlySparseTimeSeries<int> sparse = dynamicSlot;
+        var slots = new SlotTimeSeries<int>(Period.FiveMinutes);
+        slots[start] = 2;
+        slots[start.AddMinutes(30)] = 4;
+        IReadOnlySparseTimeSeries<int> sparse = slots;
 
         var sparseAggregate = TimeSeriesAggregation.Sum(sparse, Period.Hour);
         var sparseAverage = TimeSeriesAggregation.Average(sparse, Period.Hour);
@@ -320,7 +290,7 @@ public class TimeSeriesAggregationRoutingTest
         sparseMin.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 2));
         sparseMax.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 4));
         sparseCount.GetPoints().Should().Equal(new TimeSeriesPoint<int>(start, 2));
-        sparseResample.GetPoints().Should().Equal(dynamicSlot.GetPoints());
+        sparseResample.GetPoints().Should().Equal(slots.GetPoints());
 
         IBoundedStepwiseTimeSeries<int> stepwise = new StepwiseTimeSeries<int>(Period.FiveMinutes, start, start.AddMinutes(55), 3);
         stepwise.SetSegment(start.AddMinutes(30), start.AddHours(1), 5);

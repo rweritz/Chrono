@@ -7,10 +7,10 @@ public class ArithmeticBenchmarks
 {
     private const int Count = 10_000;
     private const Period Grid = Period.FiveMinutes;
-    private readonly FixedSlotTimeSeries<double> _dense = new(Grid, Count);
-    private readonly FixedSlotTimeSeries<double> _other = new(Grid, Count);
-    private readonly DynamicSlotTimeSeries<double> _gapped = new(Grid, capacity: Count);
-    private readonly DynamicSlotTimeSeries<double> _shifted = new(Grid, capacity: Count);
+    private readonly SlotTimeSeries<double> _dense = new(Grid, Count);
+    private readonly SlotTimeSeries<double> _other = new(Grid, Count);
+    private readonly SlotTimeSeries<double> _gapped = new(Grid, capacity: Count);
+    private readonly SlotTimeSeries<double> _shifted = new(Grid, capacity: Count);
     private readonly SortedArrayTimeSeries<double> _sorted = new(Grid, Count);
     private StepwiseTimeSeries<double> _steps = null!;
     private StepwiseTimeSeries<double> _offsetSteps = null!;
@@ -52,14 +52,14 @@ public class ArithmeticBenchmarks
     [Benchmark] public object SortedSubtract() => TimeSeriesMath.Subtract(_sorted, _sorted);
     [Benchmark] public object InterfaceAdd() => TimeSeriesMath.Add((IReadOnlySparseTimeSeries<double>)_dense, _other);
     [Benchmark] public object InterfaceScalar() => TimeSeriesMath.Add((IReadOnlySparseTimeSeries<double>)_sorted, 2d);
-    [Benchmark] public object MixedSlots() => TimeSeriesMath.Add(_dense, _gapped);
+    [Benchmark] public object DenseGappedIntersection() => TimeSeriesMath.Add(_dense, _gapped);
     [Benchmark] public object MixedStepwise() => TimeSeriesMath.Subtract(_steps, _sorted);
     [Benchmark] public object MixedSorted() => TimeSeriesMath.Add(_dense, _sorted);
 
     [Benchmark]
     public object ExplicitSlotResult()
     {
-        if (!TimeSeriesMath.TryAddAsDynamicSlotTimeSeries(_dense, _other, out var result))
+        if (!TimeSeriesMath.TryAddAsSlotTimeSeries(_dense, _other, out var result))
             throw new InvalidOperationException();
         return result!;
     }
