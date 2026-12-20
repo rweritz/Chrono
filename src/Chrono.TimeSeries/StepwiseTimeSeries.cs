@@ -112,6 +112,41 @@ public sealed class StepwiseTimeSeries<T> : IBoundedStepwiseTimeSeries<T>
             yield return new TimeSeriesPoint<T>(PeriodGeometry.FromSlot(_changePointSlots[i], Period), _changePointValues[i]);
     }
 
+    // Arithmetic visits slots in ascending order. The cursor advances once per change point.
+    internal T ReadRun(long slot, ref int index, out long next)
+    {
+        if (slot < _logicalRangeStartSlot)
+        {
+            next = _logicalRangeStartSlot;
+            return T.Zero;
+        }
+        if (slot > _logicalRangeEndSlot)
+        {
+            next = long.MaxValue;
+            return T.Zero;
+        }
+
+        while (index + 1 < _changePointSlots.Count && _changePointSlots[index + 1] <= slot)
+            index++;
+
+        next = index + 1 < _changePointSlots.Count ? _changePointSlots[index + 1] : _logicalRangeEndSlot + 1;
+        return _changePointValues[index];
+    }
+
+    // Only for building a new result in order. Keep the required end boundary in place.
+    internal void AppendRun(long slot, T value)
+    {
+        if (EqualityComparer<T>.Default.Equals(_changePointValues[^1], value))
+            return;
+
+        if (slot < _logicalRangeEndSlot)
+        {
+            _changePointSlots.Insert(_changePointSlots.Count - 1, slot);
+            _changePointValues.Insert(_changePointValues.Count - 1, value);
+        }
+        _changePointValues[^1] = value;
+    }
+
     private void SetSlotRange(long startSlot, long endSlot, T value)
     {
         EnsureContiguousExpansion(startSlot, endSlot);

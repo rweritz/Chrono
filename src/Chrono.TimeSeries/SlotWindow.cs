@@ -85,10 +85,15 @@ internal sealed class SlotWindow<T>
 
     public IEnumerable<(long Slot, T Value)> GetPoints()
     {
-        for (var i = 0; i < _length; i++)
+        for (var word = 0; word < ((_length + 63) >> 6); word++)
         {
-            if (IsPresent(i))
-                yield return (_startSlot + i, _values[i]);
+            var bits = _presentBits[word];
+            while (bits != 0)
+            {
+                var index = (word << 6) + BitOperations.TrailingZeroCount(bits);
+                yield return (_startSlot + index, _values[index]);
+                bits &= bits - 1;
+            }
         }
     }
 
@@ -157,94 +162,136 @@ internal sealed class SlotWindow<T>
         return result;
     }
 
-    public SlotWindow<T> Add(SlotWindow<T> other, MissingValuePolicy policy)
+    // Sparse interface calls require sorted output even when both inputs are dense slots.
+    public SortedArrayTimeSeries<T>? CombineAlignedAsSorted<TOp>(SlotWindow<T> other, Period period, TOp op)
+        where TOp : struct, INumericOperator<T>
     {
-        if (policy == MissingValuePolicy.Intersection &&
-            IsDense && other.IsDense &&
-            _startSlot == other._startSlot &&
-            _length == other._length)
-        {
-            var result = CreateInitialized(_startSlot, _length);
-            NumericSpanOperations<T>.Add(
-                _values.AsSpan(0, _length),
-                other._values.AsSpan(0, _length),
-                result._values.AsSpan(0, _length));
-            result.MarkAllPresent();
-            return result;
-        }
+        if (!IsDense || !other.IsDense || _startSlot != other._startSlot || _length != other._length || _length == 0)
+            return null;
 
-        return Combine(other, policy, static (left, right) => left + right);
+        var keys = new long[_length];
+        var values = new T[_length];
+        if (PeriodGeometry.TryGetFixedTicks(period, out var step))
+        {
+            var first = PeriodGeometry.FromSlot(_startSlot, period).UtcTicks;
+            for (var i = 0; i < keys.Length; i++)
+                keys[i] = first + i * step;
+        }
+        else
+        {
+            for (var i = 0; i < keys.Length; i++)
+                keys[i] = PeriodGeometry.FromSlot(_startSlot + i, period).UtcTicks;
+        }
+        NumericSpanOperations<T>.Combine(_values.AsSpan(0, _length), other._values.AsSpan(0, _length), values, op);
+        return new(period, keys, values, _length);
     }
 
-    public SlotWindow<T> Combine(
-        SlotWindow<T> other,
-        MissingValuePolicy policy,
-        Func<T, T, T> operation)
+    public SlotWindow<T> Combine<TOp>(SlotWindow<T> other, MissingValuePolicy policy, TOp op)
+        where TOp : struct, INumericOperator<T>
     {
-        var start = policy == MissingValuePolicy.Intersection
-            ? Math.Max(_startSlot, other._startSlot)
-            : Math.Min(_startSlot, other._startSlot);
+        if (_count == 0 || other._count == 0)
+        {
+            if (policy == MissingValuePolicy.Throw && _count != other._count)
+                throw new InvalidOperationException("Missing value in empty series.");
+            if (policy != MissingValuePolicy.UnionWithZero || _count == other._count)
+                return new SlotWindow<T>();
+        }
 
-        var endExclusive = policy == MissingValuePolicy.Intersection
+        var intersection = policy == MissingValuePolicy.Intersection;
+        var start = intersection ? Math.Max(_startSlot, other._startSlot) : Math.Min(_startSlot, other._startSlot);
+        var end = intersection
             ? Math.Min(_startSlot + _length, other._startSlot + other._length)
             : Math.Max(_startSlot + _length, other._startSlot + other._length);
 
-        if (endExclusive <= start)
+        // An empty window has no meaningful origin. Do not extend a union back to the epoch.
+        if (_count == 0 || other._count == 0)
+        {
+            var populated = _count == 0 ? other : this;
+            start = populated._startSlot;
+            end = start + populated._length;
+        }
+
+        if (end <= start)
             return new SlotWindow<T>();
 
-        var result = CreateInitialized(start, checked((int)(endExclusive - start)));
-
-        if (policy == MissingValuePolicy.Intersection && IsDense && other.IsDense)
+        var result = CreateInitialized(start, checked((int)(end - start)));
+        if (IsDense && other.IsDense && (intersection || (_startSlot == other._startSlot && _length == other._length)))
         {
-            var leftValues = _values.AsSpan((int)(start - _startSlot), result._length);
-            var rightValues = other._values.AsSpan((int)(start - other._startSlot), result._length);
-            for (var i = 0; i < result._length; i++)
-                result._values[i] = operation(leftValues[i], rightValues[i]);
-
+            var left = _values.AsSpan((int)(start - _startSlot), result._length);
+            var right = other._values.AsSpan((int)(start - other._startSlot), result._length);
+            NumericSpanOperations<T>.Combine(left, right, result._values, op);
             result.MarkAllPresent();
             return result;
         }
 
-        for (var slot = start; slot < endExclusive; slot++)
+        for (var word = 0; word < result._presentBits.Length; word++)
         {
-            var hasLeft = TryGetValue(slot, out var left);
-            var hasRight = other.TryGetValue(slot, out var right);
+            var slot = start + (word << 6);
+            var leftMask = ReadMask(slot);
+            var rightMask = other.ReadMask(slot);
+            var bits = intersection ? leftMask & rightMask : leftMask | rightMask;
+            result._presentBits[word] = bits;
+            result._count += BitOperations.PopCount(bits);
 
-            switch (policy)
+            while (bits != 0)
             {
-                case MissingValuePolicy.Throw when hasLeft != hasRight:
-                    throw new InvalidOperationException($"Missing value at slot {slot}.");
-                case MissingValuePolicy.Intersection when !(hasLeft && hasRight):
-                    continue;
-                case MissingValuePolicy.UnionWithZero when !(hasLeft || hasRight):
-                    continue;
-            }
+                var offset = BitOperations.TrailingZeroCount(bits);
+                var bit = 1UL << offset;
+                if (policy == MissingValuePolicy.Throw && ((leftMask ^ rightMask) & bit) != 0)
+                    throw new InvalidOperationException($"Missing value at slot {slot + offset}.");
 
-            result.Set(slot, operation(hasLeft ? left : T.Zero, hasRight ? right : T.Zero));
+                var left = (leftMask & bit) != 0 ? _values[(int)(slot + offset - _startSlot)] : T.Zero;
+                var right = (rightMask & bit) != 0 ? other._values[(int)(slot + offset - other._startSlot)] : T.Zero;
+                result._values[(word << 6) + offset] = op.Apply(left, right);
+                bits &= bits - 1;
+            }
         }
 
         return result;
     }
 
-    public SlotWindow<T> Add(T scalar) =>
-        Transform(scalar, NumericSpanOperations<T>.AddScalar);
-
-    public SlotWindow<T> Multiply(T scalar) =>
-        Transform(scalar, NumericSpanOperations<T>.Multiply);
-
-    public SlotWindow<T> Divide(T scalar) =>
-        Transform(scalar, NumericSpanOperations<T>.Divide);
-
-    private delegate void DenseTransform(ReadOnlySpan<T> input, T operand, Span<T> destination);
-
-    private SlotWindow<T> Transform(T operand, DenseTransform transform)
+    // Align up to two source words with the result window. Padding bits are always clear.
+    private ulong ReadMask(long slot)
     {
-        if (_length == 0)
+        var index = slot - _startSlot;
+        if (index <= -64 || index >= _length || _length == 0)
+            return 0;
+        if (index < 0)
+            return _presentBits[0] << (int)-index;
+
+        var word = (int)index >> 6;
+        var shift = (int)index & 63;
+        var mask = _presentBits[word] >> shift;
+        if (shift != 0 && word + 1 < _presentBits.Length)
+            mask |= _presentBits[word + 1] << (64 - shift);
+        return mask;
+    }
+
+    public SlotWindow<T> Transform<TOp>(T operand, TOp op)
+        where TOp : struct, INumericOperator<T>
+    {
+        if (_count == 0)
             return new SlotWindow<T>();
 
         var result = CreateInitialized(_startSlot, _length);
-        transform(_values.AsSpan(0, _length), operand, result._values.AsSpan(0, _length));
-        Array.Copy(_presentBits, result._presentBits, (_length + 63) >> 6);
+        if (IsDense)
+        {
+            NumericSpanOperations<T>.Transform(_values.AsSpan(0, _length), operand, result._values, op);
+            result.MarkAllPresent();
+            return result;
+        }
+
+        for (var word = 0; word < result._presentBits.Length; word++)
+        {
+            var bits = _presentBits[word];
+            result._presentBits[word] = bits;
+            while (bits != 0)
+            {
+                var index = (word << 6) + BitOperations.TrailingZeroCount(bits);
+                result._values[index] = op.Apply(_values[index], operand);
+                bits &= bits - 1;
+            }
+        }
         result._count = _count;
         return result;
     }
@@ -312,7 +359,7 @@ internal sealed class SlotWindow<T>
         Array.Copy(_values, 0, _values, extra, _length);
 
         var oldBits = _presentBits;
-        _presentBits = new ulong[(newLength + 63) >> 6];
+        _presentBits = new ulong[(_values.Length + 63) >> 6];
         for (var i = 0; i < _length; i++)
         {
             if (((oldBits[i >> 6] >> (i & 63)) & 1UL) != 0)

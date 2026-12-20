@@ -112,25 +112,17 @@ public sealed class DynamicSlotTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable
         where TAggregator : struct, IAggregator<T, TOut>
         => new(targetPeriod, AlignMode.Strict, _window.Aggregate<TOut, TAggregator>(factor, aggregator));
 
-    internal DynamicSlotTimeSeries<T> AddSlots(
-        DynamicSlotTimeSeries<T> other,
-        MissingValuePolicy policy)
-        => new(Period, AlignMode.Strict, _window.Add(other._window, policy));
+    internal SortedArrayTimeSeries<T>? CombineAlignedAsSorted<TOp>(DynamicSlotTimeSeries<T> other, TOp op)
+        where TOp : struct, INumericOperator<T>
+        => _window.CombineAlignedAsSorted(other._window, Period, op);
 
-    internal DynamicSlotTimeSeries<T> CombineSlots(
-        DynamicSlotTimeSeries<T> other,
-        MissingValuePolicy policy,
-        Func<T, T, T> operation)
-        => new(Period, AlignMode.Strict, _window.Combine(other._window, policy, operation));
+    internal SlotWindow<T> CombineSlots<TOp>(DynamicSlotTimeSeries<T> other, MissingValuePolicy policy, TOp op)
+        where TOp : struct, INumericOperator<T>
+        => _window.Combine(other._window, policy, op);
 
-    internal DynamicSlotTimeSeries<T> AddScalar(T scalar) =>
-        new(Period, AlignMode.Strict, _window.Add(scalar));
-
-    internal DynamicSlotTimeSeries<T> MultiplyScalar(T scalar) =>
-        new(Period, AlignMode.Strict, _window.Multiply(scalar));
-
-    internal DynamicSlotTimeSeries<T> DivideScalar(T scalar) =>
-        new(Period, AlignMode.Strict, _window.Divide(scalar));
+    internal DynamicSlotTimeSeries<T> Transform<TOp>(T scalar, TOp op)
+        where TOp : struct, INumericOperator<T>
+        => new(Period, AlignMode.Strict, _window.Transform(scalar, op));
 
     private DateTimeOffset Normalize(DateTimeOffset timestamp) =>
         AlignMode == AlignMode.Truncate

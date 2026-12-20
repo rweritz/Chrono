@@ -98,25 +98,17 @@ public sealed class FixedSlotTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<T
         where TAggregator : struct, IAggregator<T, TOut>
         => new(targetPeriod, _window.Aggregate<TOut, TAggregator>(factor, aggregator));
 
-    internal FixedSlotTimeSeries<T> AddSlots(
-        FixedSlotTimeSeries<T> other,
-        MissingValuePolicy policy)
-        => new(Period, _window.Add(other._window, policy));
+    internal SortedArrayTimeSeries<T>? CombineAlignedAsSorted<TOp>(FixedSlotTimeSeries<T> other, TOp op)
+        where TOp : struct, INumericOperator<T>
+        => _window.CombineAlignedAsSorted(other._window, Period, op);
 
-    internal FixedSlotTimeSeries<T> CombineSlots(
-        FixedSlotTimeSeries<T> other,
-        MissingValuePolicy policy,
-        Func<T, T, T> operation)
-        => new(Period, _window.Combine(other._window, policy, operation));
+    internal SlotWindow<T> CombineSlots<TOp>(FixedSlotTimeSeries<T> other, MissingValuePolicy policy, TOp op)
+        where TOp : struct, INumericOperator<T>
+        => _window.Combine(other._window, policy, op);
 
-    internal FixedSlotTimeSeries<T> AddScalar(T scalar) =>
-        new(Period, _window.Add(scalar));
-
-    internal FixedSlotTimeSeries<T> MultiplyScalar(T scalar) =>
-        new(Period, _window.Multiply(scalar));
-
-    internal FixedSlotTimeSeries<T> DivideScalar(T scalar) =>
-        new(Period, _window.Divide(scalar));
+    internal FixedSlotTimeSeries<T> Transform<TOp>(T scalar, TOp op)
+        where TOp : struct, INumericOperator<T>
+        => new(Period, _window.Transform(scalar, op));
 
     private static void ValidatePeriod(Period period)
     {

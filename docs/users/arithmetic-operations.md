@@ -141,16 +141,16 @@ Raises `InvalidOperationException` if any timestamp exists in one series but not
 var result = TimeSeriesMath.Add(a, b, MissingValuePolicy.Throw);
 ```
 
-## SIMD Acceleration
+## How storage affects arithmetic
 
-For `double` and `int` types, `TimeSeriesMath` uses hardware-accelerated SIMD (`System.Numerics.Vector<T>`) for:
+The overload you call determines the result type. Two concrete fixed-slot inputs return a fixed-slot result. Passing the same inputs through `IReadOnlySparseTimeSeries<T>` returns a sorted array. The interface overload can still use the dense slot calculation when the windows line up. An explicit `Try...As` request for a slot result can also use the slot calculation directly when both operands share a slot implementation.
 
-- **Add** (binary, element-wise)
-- **Multiply** (scalar)
+- **Dense slots and aligned sorted arrays** use contiguous values. On supported hardware, `Vector<T>` accelerates addition, subtraction and multiplication for supported types, and division for `float` and `double`. Scalar operations use the same vector loops. Other numeric types and remaining elements use ordinary arithmetic.
+- **Gapped slots** use the presence bits to select populated positions in groups of 64. The result still reserves storage for the slot range. For very wide gaps, consider sorted arrays.
+- **Bounded stepwise series** compute a new value when either input changes or enters or leaves its logical range. The result keeps its required endpoints and combines adjacent runs with equal values. For two built-in stepwise series, the work grows with the number of change points.
+- **Mixed inputs** use explicit sparse timestamps. Intersections with slot storage can look up those timestamps directly. Mixing a sparse series and a stepwise series never fills the gaps between sparse points.
 
-When `Vector.IsHardwareAccelerated` is `true` (nearly all modern x64/ARM CPUs), these operations process multiple elements per instruction. The fallback loop handles remaining elements that don't fill a full SIMD width.
-
-This acceleration applies to the dense fast path in `FixedSlotTimeSeries` (when both series are fully dense and aligned) and to scalar operations on both series types.
+See the [arithmetic benchmark results](../../benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticResults.md) for measured runtimes and allocations.
 
 ## SortedArray Series Operations
 
