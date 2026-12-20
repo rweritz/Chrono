@@ -1,25 +1,27 @@
-using Chrono.Workbench.Persistence;
+using Chrono.TimeSeries.Named;
+using FormulaPoint = Chrono.TimeSeries.TimeSeriesPoint<double>;
 using FluentAssertions;
 using Xunit;
 
-namespace Chrono.Workbench.Test;
+namespace Chrono.TimeSeries.Formulas.Test;
 
 public sealed class FormulaRollupTest
 {
-    private static readonly FormulaInput _a = new(Guid.NewGuid(), "a", "m", "Hour", "UTC");
-    private static readonly FormulaInput _b = _a with { SeriesId = Guid.NewGuid(), FormulaName = "b" };
+    private static readonly SeriesDescriptor _a = new(Guid.NewGuid(), "a", "A", "m", Period.Hour);
+    private static readonly SeriesDescriptor _b = new(Guid.NewGuid(), "b", "B", "m", Period.Hour);
+    private static readonly FormulaEngine _engine = new(new SeriesCatalog([_a, _b]));
     private static readonly DateTime _start = new(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private static FormulaPoint P(int hour, double value) => new(_start.AddHours(hour), value);
 
     private static FormulaPoint[] Run(string text, FormulaPoint[] a, FormulaPoint[]? b = null,
-        string policy = "Intersection", string? unit = null)
+        MissingValuePolicy policy = MissingValuePolicy.Intersection, string? unit = null)
     {
-        var formula = FormulaEngine.Bind(text, [_a, _b], unit, policy);
-        return FormulaEngine.Evaluate(formula.CanonicalJson, new Dictionary<Guid, IEnumerable<FormulaPoint>>
+        var formula = _engine.Compile(text, new FormulaOptions(policy, unit));
+        return FormulaEngine.Evaluate(formula, new Dictionary<Guid, IEnumerable<FormulaPoint>>
         {
-            [_a.SeriesId] = a, [_b.SeriesId] = b ?? []
-        }, policy, CancellationToken.None).ToArray();
+            [_a.Id] = a, [_b.Id] = b ?? []
+        }).ToArray();
     }
 
     [Fact]
@@ -28,13 +30,13 @@ public sealed class FormulaRollupTest
         FormulaPoint[] a = [P(0, 0), P(1, 4)], b = [P(1, 2), P(2, 5)];
         const string expression = "(a + 10) - b";
         Run(expression, a, b).Should().Equal(P(1, 12));
-        Run(expression, a, b, "UnionWithZero").Should().Equal(P(0, 10), P(1, 12), P(2, -5));
-        Run("a * (b + b)", a, b, "UnionWithZero", "m2").Should().Equal(P(0, 0), P(1, 16), P(2, 0));
-        Assert.Throws<FormulaException>(() => Run(expression, a, b, "Throw"))
+        Run(expression, a, b, MissingValuePolicy.UnionWithZero).Should().Equal(P(0, 10), P(1, 12), P(2, -5));
+        Run("a * (b + b)", a, b, MissingValuePolicy.UnionWithZero, "m2").Should().Equal(P(0, 0), P(1, 16), P(2, 0));
+        Assert.Throws<FormulaException>(() => Run(expression, a, b, MissingValuePolicy.Throw))
             .Diagnostic.Should().Be(new FormulaDiagnostic("Missing series value.", 9, 1, _start));
-        Assert.Throws<FormulaException>(() => Run("a / b", a, b, "UnionWithZero", "ratio"))
+        Assert.Throws<FormulaException>(() => Run("a / b", a, b, MissingValuePolicy.UnionWithZero, "ratio"))
             .Diagnostic.Should().Be(new FormulaDiagnostic("Division by zero.", 2, 1, _start));
-        Run("a / b", a, b, "Intersection", "ratio").Should().Equal(P(1, 2));
+        Run("a / b", a, b, MissingValuePolicy.Intersection, "ratio").Should().Equal(P(1, 2));
     }
 
     [Theory]
@@ -46,8 +48,8 @@ public sealed class FormulaRollupTest
     public void RollupsIgnoreMissingPointsAndOmitEmptyBuckets(string function, int expected)
     {
         var text = $"{function}(a, 1d)";
-        var bound = FormulaEngine.Bind(text, [_a], null);
-        (bound.Unit, bound.Period, bound.Alignment).Should().Be((function == "count" ? "count" : "m", "Day", "UTC"));
+        var bound = _engine.Compile(text);
+        (bound.OutputUnit, bound.OutputPeriod, bound.Alignment).Should().Be((function == "count" ? "count" : "m", Period.Day, "UTC"));
         Run(text, [P(1, 0), P(10, -1), P(23, 10), P(55, 7)])
             .Should().Equal(P(0, expected), P(48, function == "count" ? 1 : 7));
     }
@@ -58,10 +60,10 @@ public sealed class FormulaRollupTest
         FormulaPoint[] a = [P(0, 1), P(14, 3), P(72, 4)], b = [P(1, 9), P(24, 5)];
         const string expression = "sum(a,1d) + min(b,1d)";
         Run(expression, a, b).Should().Equal(P(0, 13));
-        Run(expression, a, b, "UnionWithZero").Should().Equal(P(0, 13), P(24, 5), P(72, 4));
-        Assert.Throws<FormulaException>(() => Run(expression, a, b, "Throw")).Diagnostic.At.Should().Be(P(24, 0).At);
+        Run(expression, a, b, MissingValuePolicy.UnionWithZero).Should().Equal(P(0, 13), P(24, 5), P(72, 4));
+        Assert.Throws<FormulaException>(() => Run(expression, a, b, MissingValuePolicy.Throw)).Diagnostic.At.Should().Be(P(24, 0).Timestamp.UtcDateTime);
         Run("sum(a + b, 1d)", a, b).Should().BeEmpty();
-        Run("average(a + b, 1d)", a, b, "UnionWithZero").Should().Equal(P(0, 13d / 3), P(24, 5), P(72, 4));
+        Run("average(a + b, 1d)", a, b, MissingValuePolicy.UnionWithZero).Should().Equal(P(0, 13d / 3), P(24, 5), P(72, 4));
         Run("sum(average(a,1d),1w) + sum(b,1w)", a, b).Should().Equal(P(0, 20));
     }
 
@@ -94,7 +96,7 @@ public sealed class FormulaRollupTest
     [InlineData("sum(a,1d) + count(b,1d)")]
     public void InvalidRollupsFailAtBindTime(string text)
     {
-        var error = Assert.Throws<FormulaException>(() => FormulaEngine.Bind(text, [_a, _b], null));
+        var error = Assert.Throws<FormulaException>(() => _engine.Compile(text));
         error.Diagnostic.Start.Should().BeInRange(0, text.Length);
         error.Diagnostic.Length.Should().BeInRange(0, text.Length - error.Diagnostic.Start);
     }
@@ -102,10 +104,10 @@ public sealed class FormulaRollupTest
     [Fact]
     public void RejectsIrregularInputsAndReportsOverflowAtTheContributingPoint()
     {
-        var irregular = _a with { Period = "NonStandard", Alignment = "Unrestricted" };
-        Assert.Throws<FormulaException>(() => FormulaEngine.Bind("count(a, 1h)", [irregular], null));
+        var irregular = new SeriesDescriptor(_a.Id, "a", "A", "m", Period.NonStandard);
+        Assert.Throws<FormulaException>(() => new FormulaEngine(new SeriesCatalog([irregular])).Compile("count(a, 1h)"));
         var diagnostic = Assert.Throws<FormulaException>(() =>
             Run("sum(a, 1d)", [P(0, double.MaxValue), P(8, double.MaxValue)])).Diagnostic;
-        (diagnostic.At, diagnostic.Start, diagnostic.Length).Should().Be((P(8, 0).At, 0, 3));
+        (diagnostic.At, diagnostic.Start, diagnostic.Length).Should().Be((P(8, 0).Timestamp.UtcDateTime, 0, 3));
     }
 }

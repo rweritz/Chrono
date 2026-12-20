@@ -1,3 +1,4 @@
+using Chrono.TimeSeries.Formulas;
 using System.Data;
 using Chrono.TimeSeries;
 using Npgsql;
@@ -5,6 +6,7 @@ using NpgsqlTypes;
 
 namespace Chrono.Workbench.Persistence;
 
+public sealed record DisplayRollup(string Function, string Period);
 public sealed record WindowTarget(Guid Id, bool IsSeries = false, Guid? PinnedVersionId = null);
 public sealed record ColumnVersion(Guid Id, Guid SeriesId, Guid? VersionId, bool Pinned);
 public sealed record WindowPosition(DateTime After, ColumnVersion[] Columns);
@@ -25,8 +27,8 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
         NpgsqlDataSource database, WindowTarget target, DateTimeOffset? from, DateTimeOffset? to,
         WindowPosition? position, int take, CancellationToken token, DisplayRollup? rollup = null)
     {
-        Period period = rollup == null ? Period.NonStandard : Rollup.TargetPeriod(rollup.Period);
-        if (rollup != null && (!Rollup.IsFunction(rollup.Function) || period == Period.NonStandard))
+        Period period = rollup == null ? Period.NonStandard : FormulaRollups.TargetPeriod(rollup.Period);
+        if (rollup != null && (FormulaRollups.ParseFunction(rollup.Function) is null || period == Period.NonStandard))
             throw new FormulaException(new("Choose sum, average, min, max or count and a valid target period.", 0, 0));
 
         await using var connection = await database.OpenConnectionAsync(token);
@@ -90,7 +92,7 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
 
                 Guid id = reader.GetGuid(0);
                 string sourcePeriod = reader.GetString(4);
-                if (rollup != null && !Rollup.Supports(sourcePeriod, reader.GetString(5), period))
+                if (rollup != null && !FormulaRollups.Supports(Enum.Parse<Period>(sourcePeriod), period))
                     throw new FormulaException(new(
                         $"Choose a strictly coarser period compatible with every column. Cannot roll up {sourcePeriod} to {period}.", 0, 0));
 
@@ -123,13 +125,13 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
         NpgsqlConnection connection, Dictionary<Guid, Guid> payloads, DateTimeOffset? from, DateTimeOffset? to,
         DateTime? after, int take, string function, Period period, CancellationToken token)
     {
-        var start = Rollup.Boundary(after ?? from?.UtcDateTime, period, exclusive: after.HasValue);
-        var stop = Rollup.Boundary(to?.UtcDateTime, period);
+        var start = FormulaRollups.Boundary(after ?? from?.UtcDateTime, period, exclusive: after.HasValue);
+        var stop = FormulaRollups.Boundary(to?.UtcDateTime, period);
         if ((start == null && (after != null || from != null)) || start >= stop)
             return [];
 
         var rows = new List<WindowRow>();
-        var buckets = payloads.Keys.ToDictionary(id => id, _ => new Bucket(function, 0));
+        var buckets = payloads.Keys.ToDictionary(id => id, _ => new RollupAccumulator(function));
         void Emit(DateTime at)
         {
             var cells = new Dictionary<Guid, double>();
@@ -149,7 +151,7 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
             foreach (var row in points)
             {
                 token.ThrowIfCancellationRequested();
-                var at = PeriodGeometry.FloorToBucket(row.At, period).UtcDateTime;
+                var at = PeriodGrid.FloorToBucket(row.At, period).UtcDateTime;
                 if (current is DateTime previous && previous != at)
                 {
                     Emit(previous);

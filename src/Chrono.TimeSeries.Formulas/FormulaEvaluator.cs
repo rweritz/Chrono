@@ -1,35 +1,35 @@
-using Chrono.TimeSeries;
+using Point = Chrono.TimeSeries.TimeSeriesPoint<double>;
 
-namespace Chrono.Workbench.Persistence;
+namespace Chrono.TimeSeries.Formulas;
 
 // A roll-up cuts the tree into expressions running at different cadences. A
 // frame consumes either individual raw timestamps or completed child buckets.
 // Children precede their parents so a boundary closes inside out, even at EOF.
 internal sealed class FormulaEvaluator
 {
-    private sealed class Frame(Bucket? destination)
+    private sealed class Frame(RollupAccumulator? destination)
     {
         public readonly List<int> Nodes = [];
-        public readonly Bucket? Destination = destination;
+        public readonly RollupAccumulator? Destination = destination;
         public Period? Period;
         public DateTime? At;
     }
 
     private readonly FormulaTree _tree;
-    private readonly string _policy;
+    private readonly MissingValuePolicy _policy;
     private readonly List<Frame> _frames = [];
     private readonly double?[] _values;
     private readonly bool[] _series;
-    private readonly Bucket?[] _buckets;
+    private readonly RollupAccumulator?[] _buckets;
     private long _remaining = 1_000_000_000;
 
-    public FormulaEvaluator(FormulaTree tree, string policy)
+    public FormulaEvaluator(FormulaTree tree, MissingValuePolicy policy)
     {
         _tree = tree;
         _policy = policy;
         _values = new double?[tree.Nodes.Length];
         _series = new bool[tree.Nodes.Length];
-        _buckets = new Bucket?[tree.Nodes.Length];
+        _buckets = new RollupAccumulator?[tree.Nodes.Length];
         var root = new Frame(null);
         Compile(tree.Nodes.Length - 1, root);
         _frames.Add(root);
@@ -52,7 +52,7 @@ internal sealed class FormulaEvaluator
                 _series[index] = _series[binary.Left] || _series[binary.Right];
                 break;
             case Rollup rollup:
-                var bucket = new Bucket(rollup.Function, _tree.Offsets[index]);
+                var bucket = new RollupAccumulator(rollup.Function, _tree.Offsets[index]);
                 var child = new Frame(bucket);
                 Compile(rollup.Operand, child);
                 _frames.Add(child);
@@ -65,8 +65,8 @@ internal sealed class FormulaEvaluator
     }
 
     // Repeated references share one ordered cursor. Only unfinished buckets
-    // survive the end of a database page, regardless of the total point count.
-    public IEnumerable<FormulaPoint> Run(IReadOnlyDictionary<Guid, IEnumerable<FormulaPoint>> inputs,
+    // survive the end of an input batch, regardless of the total point count.
+    public IEnumerable<Point> Run(IReadOnlyDictionary<Guid, IEnumerable<Point>> inputs,
         CancellationToken token, bool final = false)
     {
         var cursors = new Dictionary<Guid, Cursor>();
@@ -88,8 +88,8 @@ internal sealed class FormulaEvaluator
                 DateTime? next = null;
                 foreach (var cursor in cursors.Values)
                 {
-                    if (cursor.Point is { } point && (next == null || point.At < next))
-                        next = point.At;
+                    if (cursor.Point is { } point && (next == null || point.Timestamp.UtcDateTime < next))
+                        next = point.Timestamp.UtcDateTime;
                 }
                 if (next is not DateTime at)
                     break;
@@ -100,7 +100,10 @@ internal sealed class FormulaEvaluator
 
                 // Close all old buckets before feeding any new timestamp.
                 if (_frames.Count > 1 && CloseBefore(at) is { } closed)
+                {
                     yield return closed;
+                    token.ThrowIfCancellationRequested();
+                }
 
                 foreach (var frame in _frames)
                 {
@@ -114,7 +117,7 @@ internal sealed class FormulaEvaluator
                             _values[i] = cursors[reference.SeriesId].ValueAt(at);
 
                     if (frame.Period is { } period)
-                        frame.At = PeriodGeometry.FloorToBucket(at, period).UtcDateTime;
+                        frame.At = PeriodGrid.FloorToBucket(at, period).UtcDateTime;
                     else if (Calculate(frame, at) is { } result)
                         yield return result;
                 }
@@ -122,7 +125,7 @@ internal sealed class FormulaEvaluator
                 token.ThrowIfCancellationRequested();
                 foreach (var cursor in cursors.Values)
                 {
-                    if (cursor.Point?.At == at)
+                    if (cursor.Point?.Timestamp.UtcDateTime == at)
                         cursor.Advance();
                 }
             }
@@ -137,14 +140,14 @@ internal sealed class FormulaEvaluator
         }
     }
 
-    public FormulaPoint? Finish() => CloseBefore(null);
+    public Point? Finish() => CloseBefore(null);
 
-    private FormulaPoint? CloseBefore(DateTime? next)
+    private Point? CloseBefore(DateTime? next)
     {
         foreach (var frame in _frames)
         {
             if (frame.At is not DateTime at || (next.HasValue &&
-                PeriodGeometry.FloorToBucket(next.Value, frame.Period!.Value).UtcDateTime == at))
+                PeriodGrid.FloorToBucket(next.Value, frame.Period!.Value).UtcDateTime == at))
                 continue;
             frame.At = null;
             if (Calculate(frame, at) is { } result)
@@ -153,7 +156,7 @@ internal sealed class FormulaEvaluator
         return null;
     }
 
-    private FormulaPoint? Calculate(Frame frame, DateTime at)
+    private Point? Calculate(Frame frame, DateTime at)
     {
         foreach (int i in frame.Nodes)
         {
@@ -171,7 +174,7 @@ internal sealed class FormulaEvaluator
         if (_values[frame.Nodes[^1]] is not double result)
             return null;
         if (frame.Destination == null)
-            return new FormulaPoint(at, result == 0 ? 0 : result);
+            return new Point(at, result == 0 ? 0 : result);
         frame.Destination.Add(result, at);
         return null;
     }
@@ -182,9 +185,10 @@ internal sealed class FormulaEvaluator
         if (!left.HasValue || !right.HasValue)
         {
             // Neither two absent operands nor a scalar can create a timestamp.
-            if (left == right || !_series[binary.Left] || !_series[binary.Right] || _policy == "Intersection")
+            if (left == right || !_series[binary.Left] || !_series[binary.Right] ||
+                _policy == MissingValuePolicy.Intersection)
                 return null;
-            if (_policy == "Throw")
+            if (_policy == MissingValuePolicy.Throw)
                 throw new FormulaException(new("Missing series value.", offset, 1, at));
         }
 
@@ -203,18 +207,18 @@ internal sealed class FormulaEvaluator
         return result;
     }
 
-    private sealed class Cursor(IEnumerator<FormulaPoint> source) : IDisposable
+    private sealed class Cursor(IEnumerator<Point> source) : IDisposable
     {
-        public FormulaPoint? Point { get; private set; }
+        public Point? Point { get; private set; }
 
         public void Advance()
         {
             Point = source.MoveNext() ? source.Current : null;
             if (Point is { } point && !double.IsFinite(point.Value))
-                throw new FormulaException(new("Non-finite input value.", 0, 0, point.At));
+                throw new FormulaException(new("Non-finite input value.", 0, 0, point.Timestamp.UtcDateTime));
         }
 
-        public double? ValueAt(DateTime at) => Point is { } point && point.At == at ? point.Value : null;
+        public double? ValueAt(DateTime at) => Point is { } point && point.Timestamp.UtcDateTime == at ? point.Value : null;
 
         public void Dispose() => source.Dispose();
     }

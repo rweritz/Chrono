@@ -12,6 +12,6 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Chrono.Workbench.AppHost/Chrono.Workbench.AppHost.csproj" />
+    <ProjectReference Include="../../examples/Workbench/Chrono.Workbench.AppHost/Chrono.Workbench.AppHost.csproj" />
   </ItemGroup>
 </Project>

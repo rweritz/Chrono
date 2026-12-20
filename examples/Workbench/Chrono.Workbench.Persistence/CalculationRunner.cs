@@ -1,3 +1,4 @@
+using Chrono.TimeSeries.Formulas;
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -193,17 +194,18 @@ public sealed partial class CalculationRunner(NpgsqlDataSource database, ILogger
         var batch = new List<(DateTime At, double Value)>(PointPayload.BatchSize);
         long count = 0;
         DateTime previous = default;
-        await foreach (var point in FormulaData.EvaluateAsync(database, claim.Inputs, claim.CanonicalJson,
-            claim.Policy, token))
+        var plan = FormulaEngine.Restore(claim.CanonicalJson, FormulaData.ParsePolicy(claim.Policy));
+        var source = new FormulaData(database, claim.Inputs);
+        await foreach (var point in FormulaEngine.EvaluateAsync(plan, source, cancellationToken: token))
         {
-            if (!double.IsFinite(point.Value) || point.At.Kind != DateTimeKind.Utc ||
-                point.At.Ticks % TimeSpan.TicksPerMicrosecond != 0 ||
-                !PeriodGeometry.IsAligned(point.At, claim.Period) || (count > 0 && point.At <= previous))
-                throw new FormulaException(new("Invalid calculated point.", 0, 0, point.At));
+            var at = point.Timestamp.UtcDateTime;
+            if (!double.IsFinite(point.Value) || at.Ticks % TimeSpan.TicksPerMicrosecond != 0 ||
+                !PeriodGrid.IsAligned(at, claim.Period) || (count > 0 && at <= previous))
+                throw new FormulaException(new("Invalid calculated point.", 0, 0, at));
 
-            previous = point.At;
+            previous = at;
             count++;
-            batch.Add((point.At, point.Value));
+            batch.Add((at, point.Value));
             if (batch.Count == PointPayload.BatchSize)
             {
                 await PointPayload.CopyAsync(database, claim.PayloadId, batch, token);

@@ -1,16 +1,21 @@
 <Solution>
   <Project Path="benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj" />
+  <Project Path="benchmarks/Chrono.TimeSeries.Formulas.Benchmark/Chrono.TimeSeries.Formulas.Benchmark.csproj" />
   <Project Path="benchmarks/Chrono.Workbench.Scale/Chrono.Workbench.Scale.csproj" />
   <Project Path="tests/Chrono.Testing.Test/Chrono.Testing.Test.csproj" />
   <Project Path="tests/Chrono.TimeSeries.Test/Chrono.TimeSeries.Test.csproj" />
+  <Project Path="tests/Chrono.TimeSeries.Named.Test/Chrono.TimeSeries.Named.Test.csproj" />
+  <Project Path="tests/Chrono.TimeSeries.Formulas.Test/Chrono.TimeSeries.Formulas.Test.csproj" />
   <Project Path="src/Chrono.Testing/Chrono.Testing.csproj" />
   <Project Path="src/Chrono.TimeSeries/Chrono.TimeSeries.csproj" />
-  <Project Path="src/Chrono.Workbench.Api/Chrono.Workbench.Api.csproj" />
-  <Project Path="src/Chrono.Workbench.AppHost/Chrono.Workbench.AppHost.csproj" />
-  <Project Path="src/Chrono.Workbench.Migrations/Chrono.Workbench.Migrations.csproj" />
-  <Project Path="src/Chrono.Workbench.Persistence/Chrono.Workbench.Persistence.csproj" />
-  <Project Path="src/Chrono.Workbench.ServiceDefaults/Chrono.Workbench.ServiceDefaults.csproj" />
-  <Project Path="src/Chrono.Workbench.Worker/Chrono.Workbench.Worker.csproj" />
+  <Project Path="src/Chrono.TimeSeries.Named/Chrono.TimeSeries.Named.csproj" />
+  <Project Path="src/Chrono.TimeSeries.Formulas/Chrono.TimeSeries.Formulas.csproj" />
+  <Project Path="examples/Workbench/Chrono.Workbench.Api/Chrono.Workbench.Api.csproj" />
+  <Project Path="examples/Workbench/Chrono.Workbench.AppHost/Chrono.Workbench.AppHost.csproj" />
+  <Project Path="examples/Workbench/Chrono.Workbench.Migrations/Chrono.Workbench.Migrations.csproj" />
+  <Project Path="examples/Workbench/Chrono.Workbench.Persistence/Chrono.Workbench.Persistence.csproj" />
+  <Project Path="examples/Workbench/Chrono.Workbench.ServiceDefaults/Chrono.Workbench.ServiceDefaults.csproj" />
+  <Project Path="examples/Workbench/Chrono.Workbench.Worker/Chrono.Workbench.Worker.csproj" />
   <Project Path="tests/Chrono.Workbench.StartupTest/Chrono.Workbench.StartupTest.csproj" />
   <Project Path="tests/Chrono.Workbench.Test/Chrono.Workbench.Test.csproj" />
 </Solution>

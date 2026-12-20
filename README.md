@@ -39,6 +39,15 @@ var hourly = TimeSeriesAggregation.Sum(series, Period.Hour);
 var scaled = TimeSeriesMath.Multiply(series, 2.0);
 ```
 
+## Extension packages
+
+| Package | Use it for |
+| --- | --- |
+| [Chrono.TimeSeries.Named](src/Chrono.TimeSeries.Named/README.md) | Give numeric series stable IDs, names, display labels and units. Resolve metadata without reading points. |
+| [Chrono.TimeSeries.Formulas](src/Chrono.TimeSeries.Formulas/README.md) | Compile and evaluate double-valued formulas, stream rollups and plan dependent calculations. |
+
+The formulas package includes the named series and core packages as dependencies. [Workbench](examples/Workbench) shows how to use both extensions with PostgreSQL, a background worker and an Angular client.
+
 ## Documentation
 
 For detailed guides and API explanations, see the [**full documentation**](docs/users/index.md):
@@ -80,8 +89,10 @@ See the [full benchmark guide](docs/users/benchmarks.md) for scenario membership
 # Build
 dotnet build Chrono.slnx
 
-# Run tests
-dotnet test tests/Chrono.TimeSeries.Test/Chrono.TimeSeries.Test.csproj
+# Run core and extension tests
+dotnet test tests/Chrono.TimeSeries.Test
+dotnet test tests/Chrono.TimeSeries.Named.Test
+dotnet test tests/Chrono.TimeSeries.Formulas.Test
 
 # Run benchmarks
 dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release

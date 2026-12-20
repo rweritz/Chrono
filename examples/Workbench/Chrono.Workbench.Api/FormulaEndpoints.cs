@@ -1,3 +1,5 @@
+using Chrono.TimeSeries.Named;
+using Chrono.TimeSeries.Formulas;
 using Chrono.Workbench.Persistence;
 using Npgsql;
 using static Chrono.Workbench.Api.ApiResults;
@@ -61,8 +63,7 @@ internal static class FormulaEndpoints
             return Problem(422, "invalid_display_name", "Supply a display name of 1 to 200 characters.");
 
         string name = request.FormulaName ?? "";
-        if (name.Length is 0 or > 200 || !char.IsAsciiLetterLower(name[0])
-            || name.Any(c => !char.IsAsciiLetterLower(c) && !char.IsAsciiDigit(c) && c != '_'))
+        if (name.Length > 200 || !SeriesDescriptor.IsValidName(name))
             return Problem(422, "invalid_formula_name",
                 "Use 1 to 200 lowercase letters, digits or underscores, starting with a letter.");
 

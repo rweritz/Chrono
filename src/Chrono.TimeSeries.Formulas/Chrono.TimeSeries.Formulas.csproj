@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>Chrono.TimeSeries.Formulas</PackageId>
+        <Version>0.3.0</Version>
+        <Authors>rweritz</Authors>
+        <Description>Compile and stream time series formulas over named series, with missing value policies and UTC rollups.</Description>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageProjectUrl>https://github.com/rweritz/Chrono</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/rweritz/Chrono</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageTags>timeseries;time-series;numeric;formulas;rollup;dotnet</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Chrono.TimeSeries.Named/Chrono.TimeSeries.Named.csproj" />
+        <PackageReference Include="Parlot" />
+        <None Update="README.md" Pack="true" PackagePath="/" />
+    </ItemGroup>
+
+</Project>
