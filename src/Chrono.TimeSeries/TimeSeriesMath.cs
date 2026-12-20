@@ -11,7 +11,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a + b);
+        return MergeSparse(left, right, policy, new AddOperator<T>());
     }
 
     public static bool TryAddAsDynamicSlotTimeSeries<T>(
@@ -21,7 +21,7 @@ public static class TimeSeriesMath
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
         => TryBinaryAsSparseTarget(left, right, policy, TimeSeriesResultTarget.DynamicSlot,
-            static (a, b) => a + b, out result);
+            new AddOperator<T>(), out result);
 
     public static bool TryAddAsFixedSlotTimeSeries<T>(
         IReadOnlyTimeSeries<T> left,
@@ -30,7 +30,7 @@ public static class TimeSeriesMath
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
         => TryBinaryAsSparseTarget(left, right, policy, TimeSeriesResultTarget.FixedSlot,
-            static (a, b) => a + b, out result);
+            new AddOperator<T>(), out result);
 
     public static bool TryAddAsBoundedStepwiseTimeSeries<T>(
         IReadOnlyTimeSeries<T> left,
@@ -38,7 +38,7 @@ public static class TimeSeriesMath
         out StepwiseTimeSeries<T>? result,
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
-        => TryBinaryAsBoundedStepwiseTarget(left, right, policy, static (a, b) => a + b, out result);
+        => TryBinaryAsBoundedStepwiseTarget(left, right, policy, new AddOperator<T>(), out result);
 
     public static IReadOnlySparseTimeSeries<T> Subtract<T>(
         IReadOnlySparseTimeSeries<T> left,
@@ -47,7 +47,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a - b);
+        return MergeSparse(left, right, policy, new SubtractOperator<T>());
     }
 
     public static bool TrySubtractAsFixedSlotTimeSeries<T>(
@@ -57,7 +57,7 @@ public static class TimeSeriesMath
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
         => TryBinaryAsSparseTarget(left, right, policy, TimeSeriesResultTarget.FixedSlot,
-            static (a, b) => a - b, out result);
+            new SubtractOperator<T>(), out result);
 
     public static bool TrySubtractAsDynamicSlotTimeSeries<T>(
         IReadOnlyTimeSeries<T> left,
@@ -66,7 +66,7 @@ public static class TimeSeriesMath
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
         => TryBinaryAsSparseTarget(left, right, policy, TimeSeriesResultTarget.DynamicSlot,
-            static (a, b) => a - b, out result);
+            new SubtractOperator<T>(), out result);
 
     public static bool TrySubtractAsBoundedStepwiseTimeSeries<T>(
         IReadOnlyTimeSeries<T> left,
@@ -74,7 +74,7 @@ public static class TimeSeriesMath
         out StepwiseTimeSeries<T>? result,
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
-        => TryBinaryAsBoundedStepwiseTarget(left, right, policy, static (a, b) => a - b, out result);
+        => TryBinaryAsBoundedStepwiseTarget(left, right, policy, new SubtractOperator<T>(), out result);
 
     public static IReadOnlySparseTimeSeries<T> Subtract<T>(
         IReadOnlySparseTimeSeries<T> left,
@@ -83,7 +83,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseWithBoundedStepwise(left, right, policy, static (a, b) => a - b);
+        return MergeSparseWithBoundedStepwise(left, right, policy, new SubtractOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Subtract<T>(
@@ -93,7 +93,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeBoundedStepwiseWithSparse(left, right, policy, static (a, b) => a - b);
+        return MergeSparseWithBoundedStepwise(right, left, policy, new SubtractOperator<T>(), stepwiseFirst: true);
     }
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(
@@ -103,7 +103,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a * b);
+        return MergeSparse(left, right, policy, new MultiplyOperator<T>());
     }
 
     public static bool TryMultiplyAsFixedSlotTimeSeries<T>(
@@ -113,7 +113,7 @@ public static class TimeSeriesMath
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
         => TryBinaryAsSparseTarget(left, right, policy, TimeSeriesResultTarget.FixedSlot,
-            static (a, b) => a * b, out result);
+            new MultiplyOperator<T>(), out result);
 
     public static bool TryMultiplyAsDynamicSlotTimeSeries<T>(
         IReadOnlyTimeSeries<T> left,
@@ -122,7 +122,7 @@ public static class TimeSeriesMath
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
         => TryBinaryAsSparseTarget(left, right, policy, TimeSeriesResultTarget.DynamicSlot,
-            static (a, b) => a * b, out result);
+            new MultiplyOperator<T>(), out result);
 
     public static bool TryMultiplyAsBoundedStepwiseTimeSeries<T>(
         IReadOnlyTimeSeries<T> left,
@@ -130,7 +130,7 @@ public static class TimeSeriesMath
         out StepwiseTimeSeries<T>? result,
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
-        => TryBinaryAsBoundedStepwiseTarget(left, right, policy, static (a, b) => a * b, out result);
+        => TryBinaryAsBoundedStepwiseTarget(left, right, policy, new MultiplyOperator<T>(), out result);
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(
         IReadOnlySparseTimeSeries<T> left,
@@ -139,7 +139,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseWithBoundedStepwise(left, right, policy, static (a, b) => a * b);
+        return MergeSparseWithBoundedStepwise(left, right, policy, new MultiplyOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(
@@ -149,7 +149,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeBoundedStepwiseWithSparse(left, right, policy, static (a, b) => a * b);
+        return MergeSparseWithBoundedStepwise(right, left, policy, new MultiplyOperator<T>(), stepwiseFirst: true);
     }
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(
@@ -159,7 +159,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a / b);
+        return MergeSparse(left, right, policy, new DivideOperator<T>());
     }
 
     public static bool TryDivideAsFixedSlotTimeSeries<T>(
@@ -169,7 +169,7 @@ public static class TimeSeriesMath
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
         => TryBinaryAsSparseTarget(left, right, policy, TimeSeriesResultTarget.FixedSlot,
-            static (a, b) => a / b, out result);
+            new DivideOperator<T>(), out result);
 
     public static bool TryDivideAsDynamicSlotTimeSeries<T>(
         IReadOnlyTimeSeries<T> left,
@@ -178,7 +178,7 @@ public static class TimeSeriesMath
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
         => TryBinaryAsSparseTarget(left, right, policy, TimeSeriesResultTarget.DynamicSlot,
-            static (a, b) => a / b, out result);
+            new DivideOperator<T>(), out result);
 
     public static bool TryDivideAsBoundedStepwiseTimeSeries<T>(
         IReadOnlyTimeSeries<T> left,
@@ -186,7 +186,7 @@ public static class TimeSeriesMath
         out StepwiseTimeSeries<T>? result,
         MissingValuePolicy policy = MissingValuePolicy.Intersection)
         where T : struct, INumber<T>
-        => TryBinaryAsBoundedStepwiseTarget(left, right, policy, static (a, b) => a / b, out result);
+        => TryBinaryAsBoundedStepwiseTarget(left, right, policy, new DivideOperator<T>(), out result);
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(
         IReadOnlySparseTimeSeries<T> left,
@@ -195,7 +195,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseWithBoundedStepwise(left, right, policy, static (a, b) => a / b);
+        return MergeSparseWithBoundedStepwise(left, right, policy, new DivideOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(
@@ -205,20 +205,20 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeBoundedStepwiseWithSparse(left, right, policy, static (a, b) => a / b);
+        return MergeSparseWithBoundedStepwise(right, left, policy, new DivideOperator<T>(), stepwiseFirst: true);
     }
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(IReadOnlySparseTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
-        => TransformSparseCompatibility(source, static (value, operand) => value * operand, scalar);
+        => TransformSparseCompatibility(source, new MultiplyOperator<T>(), scalar);
 
     public static IReadOnlySparseTimeSeries<T> Add<T>(IReadOnlySparseTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
-        => TransformSparseCompatibility(source, static (value, operand) => value + operand, scalar);
+        => TransformSparseCompatibility(source, new AddOperator<T>(), scalar);
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(IReadOnlySparseTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
-        => TransformSparseCompatibility(source, static (value, operand) => value / operand, scalar);
+        => TransformSparseCompatibility(source, new DivideOperator<T>(), scalar);
 
     public static IReadOnlySparseTimeSeries<T> Add<T>(
         IReadOnlySparseTimeSeries<T> left,
@@ -227,7 +227,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseWithBoundedStepwise(left, right, policy, static (a, b) => a + b);
+        return MergeSparseWithBoundedStepwise(left, right, policy, new AddOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Add<T>(
@@ -237,7 +237,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeBoundedStepwiseWithSparse(left, right, policy, static (a, b) => a + b);
+        return MergeSparseWithBoundedStepwise(right, left, policy, new AddOperator<T>(), stepwiseFirst: true);
     }
 
     public static StepwiseTimeSeries<T> Add<T>(
@@ -247,7 +247,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeStepwise(left, right, policy, static (a, b) => a + b);
+        return MergeStepwise(left, right, policy, new AddOperator<T>());
     }
 
     public static StepwiseTimeSeries<T> Subtract<T>(
@@ -257,7 +257,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeStepwise(left, right, policy, static (a, b) => a - b);
+        return MergeStepwise(left, right, policy, new SubtractOperator<T>());
     }
 
     public static StepwiseTimeSeries<T> Multiply<T>(
@@ -267,7 +267,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeStepwise(left, right, policy, static (a, b) => a * b);
+        return MergeStepwise(left, right, policy, new MultiplyOperator<T>());
     }
 
     public static StepwiseTimeSeries<T> Divide<T>(
@@ -277,28 +277,28 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeStepwise(left, right, policy, static (a, b) => a / b);
+        return MergeStepwise(left, right, policy, new DivideOperator<T>());
     }
 
     public static StepwiseTimeSeries<T> Multiply<T>(IBoundedStepwiseTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
     {
         EnsureCompatibilityAdapter(source, TimeSeriesResultAdapter.BoundedStepwise);
-        return TransformStepwise(source, static (value, operand) => value * operand, scalar);
+        return TransformStepwise(source, new MultiplyOperator<T>(), scalar);
     }
 
     public static StepwiseTimeSeries<T> Add<T>(IBoundedStepwiseTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
     {
         EnsureCompatibilityAdapter(source, TimeSeriesResultAdapter.BoundedStepwise);
-        return TransformStepwise(source, static (value, operand) => value + operand, scalar);
+        return TransformStepwise(source, new AddOperator<T>(), scalar);
     }
 
     public static StepwiseTimeSeries<T> Divide<T>(IBoundedStepwiseTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
     {
         EnsureCompatibilityAdapter(source, TimeSeriesResultAdapter.BoundedStepwise);
-        return TransformStepwise(source, static (value, operand) => value / operand, scalar);
+        return TransformStepwise(source, new DivideOperator<T>(), scalar);
     }
 
     public static FixedSlotTimeSeries<T> Add<T>(
@@ -308,7 +308,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return left.AddSlots(right, policy);
+        return new(left.Period, left.CombineSlots(right, policy, new AddOperator<T>()));
     }
 
     public static IReadOnlySparseTimeSeries<T> Add<T>(
@@ -318,7 +318,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a + b);
+        return MergeSparse(left, right, policy, new AddOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Add<T>(
@@ -328,7 +328,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a + b);
+        return MergeSparse(left, right, policy, new AddOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Add<T>(
@@ -338,7 +338,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a + b);
+        return MergeSparse(left, right, policy, new AddOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Add<T>(
@@ -348,7 +348,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a + b);
+        return MergeSparse(left, right, policy, new AddOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Add<T>(
@@ -358,7 +358,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a + b);
+        return MergeSparse(left, right, policy, new AddOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Add<T>(
@@ -368,7 +368,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a + b);
+        return MergeSparse(left, right, policy, new AddOperator<T>());
     }
 
     public static FixedSlotTimeSeries<T> Subtract<T>(
@@ -378,7 +378,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeRegular(left, right, policy, static (a, b) => a - b);
+        return new(left.Period, left.CombineSlots(right, policy, new SubtractOperator<T>()));
     }
 
     public static IReadOnlySparseTimeSeries<T> Subtract<T>(
@@ -388,7 +388,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a - b);
+        return MergeSparse(left, right, policy, new SubtractOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Subtract<T>(
@@ -398,7 +398,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a - b);
+        return MergeSparse(left, right, policy, new SubtractOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Subtract<T>(
@@ -408,7 +408,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a - b);
+        return MergeSparse(left, right, policy, new SubtractOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Subtract<T>(
@@ -418,7 +418,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a - b);
+        return MergeSparse(left, right, policy, new SubtractOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Subtract<T>(
@@ -428,7 +428,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a - b);
+        return MergeSparse(left, right, policy, new SubtractOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Subtract<T>(
@@ -438,7 +438,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a - b);
+        return MergeSparse(left, right, policy, new SubtractOperator<T>());
     }
 
     public static FixedSlotTimeSeries<T> Multiply<T>(
@@ -448,7 +448,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeRegular(left, right, policy, static (a, b) => a * b);
+        return new(left.Period, left.CombineSlots(right, policy, new MultiplyOperator<T>()));
     }
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(
@@ -458,7 +458,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a * b);
+        return MergeSparse(left, right, policy, new MultiplyOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(
@@ -468,7 +468,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a * b);
+        return MergeSparse(left, right, policy, new MultiplyOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(
@@ -478,7 +478,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a * b);
+        return MergeSparse(left, right, policy, new MultiplyOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(
@@ -488,7 +488,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a * b);
+        return MergeSparse(left, right, policy, new MultiplyOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(
@@ -498,7 +498,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a * b);
+        return MergeSparse(left, right, policy, new MultiplyOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Multiply<T>(
@@ -508,7 +508,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a * b);
+        return MergeSparse(left, right, policy, new MultiplyOperator<T>());
     }
 
     public static FixedSlotTimeSeries<T> Divide<T>(
@@ -518,7 +518,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeRegular(left, right, policy, static (a, b) => a / b);
+        return new(left.Period, left.CombineSlots(right, policy, new DivideOperator<T>()));
     }
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(
@@ -528,7 +528,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a / b);
+        return MergeSparse(left, right, policy, new DivideOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(
@@ -538,7 +538,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a / b);
+        return MergeSparse(left, right, policy, new DivideOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(
@@ -548,7 +548,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a / b);
+        return MergeSparse(left, right, policy, new DivideOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(
@@ -558,7 +558,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a / b);
+        return MergeSparse(left, right, policy, new DivideOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(
@@ -568,7 +568,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a / b);
+        return MergeSparse(left, right, policy, new DivideOperator<T>());
     }
 
     public static IReadOnlySparseTimeSeries<T> Divide<T>(
@@ -578,20 +578,20 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparseCompatibility(left, right, policy, static (a, b) => a / b);
+        return MergeSparse(left, right, policy, new DivideOperator<T>());
     }
 
     public static FixedSlotTimeSeries<T> Multiply<T>(FixedSlotTimeSeries<T> input, T scalar)
         where T : struct, INumber<T>
-        => TransformExactScalar(input, scalar, static (source, operand) => source.MultiplyScalar(operand));
+        => TransformExactScalar(input, scalar, new MultiplyOperator<T>());
 
     public static FixedSlotTimeSeries<T> Add<T>(FixedSlotTimeSeries<T> input, T scalar)
         where T : struct, INumber<T>
-        => TransformExactScalar(input, scalar, static (source, operand) => source.AddScalar(operand));
+        => TransformExactScalar(input, scalar, new AddOperator<T>());
 
     public static FixedSlotTimeSeries<T> Divide<T>(FixedSlotTimeSeries<T> input, T scalar)
         where T : struct, INumber<T>
-        => TransformExactScalar(input, scalar, static (source, operand) => source.DivideScalar(operand));
+        => TransformExactScalar(input, scalar, new DivideOperator<T>());
 
     public static DynamicSlotTimeSeries<T> Add<T>(
         DynamicSlotTimeSeries<T> left,
@@ -600,7 +600,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return left.AddSlots(right, policy);
+        return new(left.Period, AlignMode.Strict, left.CombineSlots(right, policy, new AddOperator<T>()));
     }
 
     public static DynamicSlotTimeSeries<T> Subtract<T>(
@@ -610,7 +610,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeCalendar(left, right, policy, static (a, b) => a - b);
+        return new(left.Period, AlignMode.Strict, left.CombineSlots(right, policy, new SubtractOperator<T>()));
     }
 
     public static DynamicSlotTimeSeries<T> Multiply<T>(
@@ -620,7 +620,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeCalendar(left, right, policy, static (a, b) => a * b);
+        return new(left.Period, AlignMode.Strict, left.CombineSlots(right, policy, new MultiplyOperator<T>()));
     }
 
     public static DynamicSlotTimeSeries<T> Divide<T>(
@@ -630,20 +630,20 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeCalendar(left, right, policy, static (a, b) => a / b);
+        return new(left.Period, AlignMode.Strict, left.CombineSlots(right, policy, new DivideOperator<T>()));
     }
 
     public static DynamicSlotTimeSeries<T> Multiply<T>(DynamicSlotTimeSeries<T> input, T scalar)
         where T : struct, INumber<T>
-        => TransformExactScalar(input, scalar, static (source, operand) => source.MultiplyScalar(operand));
+        => TransformExactScalar(input, scalar, new MultiplyOperator<T>());
 
     public static DynamicSlotTimeSeries<T> Add<T>(DynamicSlotTimeSeries<T> input, T scalar)
         where T : struct, INumber<T>
-        => TransformExactScalar(input, scalar, static (source, operand) => source.AddScalar(operand));
+        => TransformExactScalar(input, scalar, new AddOperator<T>());
 
     public static DynamicSlotTimeSeries<T> Divide<T>(DynamicSlotTimeSeries<T> input, T scalar)
         where T : struct, INumber<T>
-        => TransformExactScalar(input, scalar, static (source, operand) => source.DivideScalar(operand));
+        => TransformExactScalar(input, scalar, new DivideOperator<T>());
 
     public static SortedArrayTimeSeries<T> Add<T>(
         SortedArrayTimeSeries<T> left,
@@ -658,7 +658,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a + b, destination, NumericSpanOperations<T>.Add);
+        return MergeSparse(left, right, policy, new AddOperator<T>(), destination);
     }
 
     public static SortedArrayTimeSeries<T> Subtract<T>(
@@ -674,7 +674,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a - b, destination);
+        return MergeSparse(left, right, policy, new SubtractOperator<T>(), destination);
     }
 
     public static SortedArrayTimeSeries<T> Multiply<T>(
@@ -690,7 +690,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a * b, destination, NumericSpanOperations<T>.MultiplyPairs);
+        return MergeSparse(left, right, policy, new MultiplyOperator<T>(), destination);
     }
 
     public static SortedArrayTimeSeries<T> Divide<T>(
@@ -706,7 +706,7 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
     {
         EnsureCompatible(left, right);
-        return MergeSparse(left, right, policy, static (a, b) => a / b, destination);
+        return MergeSparse(left, right, policy, new DivideOperator<T>(), destination);
     }
 
     public static SortedArrayTimeSeries<T> Multiply<T>(SortedArrayTimeSeries<T> source, T scalar)
@@ -716,7 +716,7 @@ public static class TimeSeriesMath
     internal static SortedArrayTimeSeries<T> Multiply<T>(
         SortedArrayTimeSeries<T> source, T scalar, SortedArrayTimeSeries<T>? destination)
         where T : struct, INumber<T>
-        => TransformExactScalar(source, scalar, NumericSpanOperations<T>.Multiply, destination);
+        => TransformExactScalar(source, scalar, new MultiplyOperator<T>(), destination);
 
     public static SortedArrayTimeSeries<T> Add<T>(SortedArrayTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
@@ -725,7 +725,7 @@ public static class TimeSeriesMath
     internal static SortedArrayTimeSeries<T> Add<T>(
         SortedArrayTimeSeries<T> source, T scalar, SortedArrayTimeSeries<T>? destination)
         where T : struct, INumber<T>
-        => TransformExactScalar(source, scalar, NumericSpanOperations<T>.AddScalar, destination);
+        => TransformExactScalar(source, scalar, new AddOperator<T>(), destination);
 
     public static SortedArrayTimeSeries<T> Divide<T>(SortedArrayTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
@@ -734,142 +734,119 @@ public static class TimeSeriesMath
     internal static SortedArrayTimeSeries<T> Divide<T>(
         SortedArrayTimeSeries<T> source, T scalar, SortedArrayTimeSeries<T>? destination)
         where T : struct, INumber<T>
-        => TransformExactScalar(source, scalar, NumericSpanOperations<T>.Divide, destination);
+        => TransformExactScalar(source, scalar, new DivideOperator<T>(), destination);
 
-    private static FixedSlotTimeSeries<T> TransformExactScalar<T>(
-        FixedSlotTimeSeries<T> source,
-        T scalar,
-        Func<FixedSlotTimeSeries<T>, T, FixedSlotTimeSeries<T>> transform)
+    private static FixedSlotTimeSeries<T> TransformExactScalar<T, TOp>(
+        FixedSlotTimeSeries<T> source, T scalar, TOp op)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
-        TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(
-            source, source.Period, TimeSeriesResultAdapter.FixedSlot);
-
-        return transform(source, scalar);
+        TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(source, source.Period, TimeSeriesResultAdapter.FixedSlot);
+        return source.Transform(scalar, op);
     }
 
-    private static DynamicSlotTimeSeries<T> TransformExactScalar<T>(
-        DynamicSlotTimeSeries<T> source,
-        T scalar,
-        Func<DynamicSlotTimeSeries<T>, T, DynamicSlotTimeSeries<T>> transform)
+    private static DynamicSlotTimeSeries<T> TransformExactScalar<T, TOp>(
+        DynamicSlotTimeSeries<T> source, T scalar, TOp op)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
-        TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(
-            source, source.Period, TimeSeriesResultAdapter.DynamicSlot);
-
-        return transform(source, scalar);
+        TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(source, source.Period, TimeSeriesResultAdapter.DynamicSlot);
+        return source.Transform(scalar, op);
     }
 
-    private static SortedArrayTimeSeries<T> TransformExactScalar<T>(
-        SortedArrayTimeSeries<T> source,
-        T scalar,
-        SpanScalarTransform<T> transform, SortedArrayTimeSeries<T>? destination)
+    private static SortedArrayTimeSeries<T> TransformExactScalar<T, TOp>(
+        SortedArrayTimeSeries<T> source, T scalar, TOp op, SortedArrayTimeSeries<T>? destination = null)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
-        TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(
-            source, source.Period, TimeSeriesResultAdapter.SortedArray);
-
+        TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(source, source.Period, TimeSeriesResultAdapter.SortedArray);
         var values = source.Values;
         destination ??= new SortedArrayTimeSeries<T>(source.Period, values.Length);
         destination.PrepareOutput(source, null, values.Length, out var keys, out var output);
         source.TickKeys.CopyTo(keys);
-        transform(values, scalar, output);
+        NumericSpanOperations<T>.Transform(values, scalar, output, op);
         destination.SetCount(values.Length);
         return destination;
     }
 
-    private static FixedSlotTimeSeries<T> MergeRegular<T>(
-        FixedSlotTimeSeries<T> left,
-        FixedSlotTimeSeries<T> right,
-        MissingValuePolicy policy,
-        Func<T, T, T> op)
-        where T : struct, INumber<T>
-        => left.CombineSlots(right, policy, op);
-
-    private static SortedArrayTimeSeries<T> MergeSparse<T>(
+    private static SortedArrayTimeSeries<T> MergeSparse<T, TOp>(
         IReadOnlySparseTimeSeries<T> left,
         IReadOnlySparseTimeSeries<T> right,
         MissingValuePolicy policy,
-        Func<T, T, T> op)
+        TOp op)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
-        using var leftEnumerator = left.GetPoints().GetEnumerator();
-        using var rightEnumerator = right.GetPoints().GetEnumerator();
-
-        var hasLeft = leftEnumerator.MoveNext();
-        var hasRight = rightEnumerator.MoveNext();
-        var points = new List<TimeSeriesPoint<T>>(policy == MissingValuePolicy.Intersection
-            ? Math.Min(left.ExplicitPointCount, right.ExplicitPointCount)
-            : left.ExplicitPointCount + right.ExplicitPointCount);
-
-        while (hasLeft && hasRight)
+        var aligned = (left, right) switch
         {
-            var leftPoint = leftEnumerator.Current;
-            var rightPoint = rightEnumerator.Current;
+            (SortedArrayTimeSeries<T> a, SortedArrayTimeSeries<T> b) => MergeSparse(a, b, policy, op),
+            (FixedSlotTimeSeries<T> a, FixedSlotTimeSeries<T> b) => a.CombineAlignedAsSorted(b, op),
+            (DynamicSlotTimeSeries<T> a, DynamicSlotTimeSeries<T> b) => a.CombineAlignedAsSorted(b, op),
+            _ => null
+        };
+        if (aligned != null)
+            return aligned;
 
-            if (leftPoint.Timestamp == rightPoint.Timestamp)
+        var capacity = policy == MissingValuePolicy.UnionWithZero
+            ? left.ExplicitPointCount + right.ExplicitPointCount
+            : Math.Min(left.ExplicitPointCount, right.ExplicitPointCount);
+        var keys = new long[capacity];
+        var values = new T[capacity];
+        var count = 0;
+
+        // A slot lookup is constant time. Probe from the smaller window or from sorted keys.
+        var leftSlots = left is FixedSlotTimeSeries<T> or DynamicSlotTimeSeries<T>;
+        var rightSlots = right is FixedSlotTimeSeries<T> or DynamicSlotTimeSeries<T>;
+        if (policy == MissingValuePolicy.Intersection && (leftSlots || rightSlots))
+        {
+            var probeLeft = leftSlots && (!rightSlots || left.ExplicitPointCount >= right.ExplicitPointCount);
+            var probe = probeLeft ? left : right;
+            var source = probeLeft ? right : left;
+            foreach (var point in source.GetPoints())
             {
-                points.Add(new TimeSeriesPoint<T>(leftPoint.Timestamp, op(leftPoint.Value, rightPoint.Value)));
-                hasLeft = leftEnumerator.MoveNext();
-                hasRight = rightEnumerator.MoveNext();
-                continue;
+                if (!probe.TryGetValue(point.Timestamp, out var other))
+                    continue;
+
+                keys[count] = point.Timestamp.UtcTicks;
+                values[count++] = probeLeft ? op.Apply(other, point.Value) : op.Apply(point.Value, other);
             }
-
-            if (leftPoint.Timestamp < rightPoint.Timestamp)
-            {
-                switch (policy)
-                {
-                    case MissingValuePolicy.UnionWithZero:
-                        points.Add(new TimeSeriesPoint<T>(leftPoint.Timestamp, op(leftPoint.Value, T.Zero)));
-                        break;
-                    case MissingValuePolicy.Throw:
-                        throw new InvalidOperationException($"Timestamp {leftPoint.Timestamp:O} exists in left but not right.");
-                }
-
-                hasLeft = leftEnumerator.MoveNext();
-                continue;
-            }
-
-            switch (policy)
-            {
-                case MissingValuePolicy.UnionWithZero:
-                    points.Add(new TimeSeriesPoint<T>(rightPoint.Timestamp, op(T.Zero, rightPoint.Value)));
-                    break;
-                case MissingValuePolicy.Throw:
-                    throw new InvalidOperationException($"Timestamp {rightPoint.Timestamp:O} exists in right but not left.");
-            }
-
-            hasRight = rightEnumerator.MoveNext();
+            return new(left.Period, keys, values, count);
         }
 
-        if (policy == MissingValuePolicy.UnionWithZero)
+        using var l = left.GetPoints().GetEnumerator();
+        using var r = right.GetPoints().GetEnumerator();
+        var hasLeft = l.MoveNext();
+        var hasRight = r.MoveNext();
+        while (hasLeft || hasRight)
         {
-            while (hasLeft)
-            {
-                var leftPoint = leftEnumerator.Current;
-                points.Add(new TimeSeriesPoint<T>(leftPoint.Timestamp, op(leftPoint.Value, T.Zero)));
-                hasLeft = leftEnumerator.MoveNext();
-            }
+            if (policy == MissingValuePolicy.Intersection && !(hasLeft && hasRight))
+                break;
+            var compare = !hasLeft ? 1 : !hasRight ? -1 : l.Current.Timestamp.CompareTo(r.Current.Timestamp);
+            if (compare != 0 && policy == MissingValuePolicy.Throw)
+                throw new InvalidOperationException($"Missing value at {(compare < 0 ? l.Current : r.Current).Timestamp:O}.");
 
-            while (hasRight)
+            if (compare == 0 || policy == MissingValuePolicy.UnionWithZero)
             {
-                var rightPoint = rightEnumerator.Current;
-                points.Add(new TimeSeriesPoint<T>(rightPoint.Timestamp, op(T.Zero, rightPoint.Value)));
-                hasRight = rightEnumerator.MoveNext();
+                keys[count] = (compare <= 0 ? l.Current : r.Current).Timestamp.UtcTicks;
+                values[count++] = op.Apply(compare <= 0 ? l.Current.Value : T.Zero, compare >= 0 ? r.Current.Value : T.Zero);
             }
+            if (compare <= 0)
+                hasLeft = l.MoveNext();
+            if (compare >= 0)
+                hasRight = r.MoveNext();
         }
 
-        return CreateSparseResult(left.Period, points);
+        return new(left.Period, keys, values, count);
     }
 
-    private static SortedArrayTimeSeries<T> MergeSparse<T>(
+    private static SortedArrayTimeSeries<T> MergeSparse<T, TOp>(
         SortedArrayTimeSeries<T> left,
         SortedArrayTimeSeries<T> right,
         MissingValuePolicy policy,
-        Func<T, T, T> op,
-        SortedArrayTimeSeries<T>? destination,
-        Action<ReadOnlySpan<T>, ReadOnlySpan<T>, Span<T>>? combineAligned = null)
+        TOp op,
+        SortedArrayTimeSeries<T>? destination = null)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
         var lk = left.TickKeys;
         var lv = left.Values;
@@ -886,12 +863,7 @@ public static class TimeSeriesMath
         if (aligned)
         {
             lk.CopyTo(outK);
-            if (combineAligned is not null)
-                combineAligned(lv, rv, outV);
-            else
-                for (var i = 0; i < lv.Length; i++)
-                    outV[i] = op(lv[i], rv[i]);
-
+            NumericSpanOperations<T>.Combine(lv, rv, outV, op);
             destination.SetCount(lk.Length);
             return destination;
         }
@@ -907,7 +879,7 @@ public static class TimeSeriesMath
             if (lt == rt)
             {
                 outK[n] = lt;
-                outV[n] = op(lv[li], rv[ri]);
+                outV[n] = op.Apply(lv[li], rv[ri]);
                 n++;
                 li++;
                 ri++;
@@ -919,7 +891,7 @@ public static class TimeSeriesMath
                 if (policy == MissingValuePolicy.UnionWithZero)
                 {
                     outK[n] = lt;
-                    outV[n] = op(lv[li], T.Zero);
+                    outV[n] = op.Apply(lv[li], T.Zero);
                     n++;
                 }
                 else if (policy == MissingValuePolicy.Throw)
@@ -934,7 +906,7 @@ public static class TimeSeriesMath
             if (policy == MissingValuePolicy.UnionWithZero)
             {
                 outK[n] = rt;
-                outV[n] = op(T.Zero, rv[ri]);
+                outV[n] = op.Apply(T.Zero, rv[ri]);
                 n++;
             }
             else if (policy == MissingValuePolicy.Throw)
@@ -945,12 +917,15 @@ public static class TimeSeriesMath
             ri++;
         }
 
+        if (policy == MissingValuePolicy.Throw && (li < lk.Length || ri < rk.Length))
+            throw new InvalidOperationException("The series have different trailing timestamps.");
+
         if (policy == MissingValuePolicy.UnionWithZero)
         {
             while (li < lk.Length)
             {
                 outK[n] = lk[li];
-                outV[n] = op(lv[li], T.Zero);
+                outV[n] = op.Apply(lv[li], T.Zero);
                 n++;
                 li++;
             }
@@ -958,7 +933,7 @@ public static class TimeSeriesMath
             while (ri < rk.Length)
             {
                 outK[n] = rk[ri];
-                outV[n] = op(T.Zero, rv[ri]);
+                outV[n] = op.Apply(T.Zero, rv[ri]);
                 n++;
                 ri++;
             }
@@ -968,100 +943,75 @@ public static class TimeSeriesMath
         return destination;
     }
 
-    private static SortedArrayTimeSeries<T> TransformSparse<T>(
-        IReadOnlySparseTimeSeries<T> source,
-        Func<T, T, T> op,
-        T operand)
+    private static IReadOnlySparseTimeSeries<T> TransformSparseCompatibility<T, TOp>(
+        IReadOnlySparseTimeSeries<T> source, TOp op, T operand)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
-        var points = new List<TimeSeriesPoint<T>>(source.ExplicitPointCount);
+        if (source is SortedArrayTimeSeries<T> sorted)
+            return TransformExactScalar(sorted, operand, op);
+
+        EnsureCompatibilityAdapter(source, TimeSeriesResultAdapter.SortedArray);
+        var keys = new long[source.ExplicitPointCount];
+        var values = new T[keys.Length];
+        var count = 0;
         foreach (var point in source.GetPoints())
-            points.Add(new TimeSeriesPoint<T>(point.Timestamp, op(point.Value, operand)));
-
-        return CreateSparseResult(source.Period, points);
+        {
+            keys[count] = point.Timestamp.UtcTicks;
+            values[count++] = op.Apply(point.Value, operand);
+        }
+        return new SortedArrayTimeSeries<T>(source.Period, keys, values, count);
     }
 
-    private static IReadOnlySparseTimeSeries<T> MergeSparseCompatibility<T>(
-        IReadOnlySparseTimeSeries<T> left,
-        IReadOnlySparseTimeSeries<T> right,
-        MissingValuePolicy policy,
-        Func<T, T, T> op)
-        where T : struct, INumber<T>
-    {
-        var decision = TimeSeriesOperationPolicy.DecideCompatibility(left, right);
-        return TimeSeriesOperationPolicy.AdaptSparse(MergeSparse(left, right, policy, op), decision);
-    }
-
-    private static IReadOnlySparseTimeSeries<T> TransformSparseCompatibility<T>(
-        IReadOnlySparseTimeSeries<T> source,
-        Func<T, T, T> op,
-        T operand)
-        where T : struct, INumber<T>
-    {
-        var decision = TimeSeriesOperationPolicy.DecideCompatibility(source, source.Period);
-        return TimeSeriesOperationPolicy.AdaptSparse(TransformSparse(source, op, operand), decision);
-    }
-
-    private static IReadOnlySparseTimeSeries<T> MergeSparseWithBoundedStepwise<T>(
+    private static SortedArrayTimeSeries<T> MergeSparseWithBoundedStepwise<T, TOp>(
         IReadOnlySparseTimeSeries<T> sparse,
         IBoundedStepwiseTimeSeries<T> stepwise,
         MissingValuePolicy policy,
-        Func<T, T, T> op)
+        TOp op,
+        bool stepwiseFirst = false)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
-        var points = new List<TimeSeriesPoint<T>>(sparse.ExplicitPointCount);
+        var keys = new long[sparse.ExplicitPointCount];
+        var values = new T[keys.Length];
+        var count = 0;
+        var index = 0;
+        var start = stepwise.LogicalRangeStart;
+        var end = stepwise.LogicalRangeEnd;
+        var ordered = sparse is FixedSlotTimeSeries<T> or DynamicSlotTimeSeries<T> or SortedArrayTimeSeries<T>;
         foreach (var point in sparse.GetPoints())
         {
-            var hasStepwise = stepwise.TryGetValue(point.Timestamp, out var stepwiseValue);
-            switch (policy)
+            var value = T.Zero;
+            if (point.Timestamp < start || point.Timestamp > end)
             {
-                case MissingValuePolicy.Intersection when !hasStepwise:
+                if (policy == MissingValuePolicy.Intersection)
                     continue;
-                case MissingValuePolicy.Throw when !hasStepwise:
+                if (policy == MissingValuePolicy.Throw)
                     throw new InvalidOperationException(
                         $"Timestamp {point.Timestamp:O} exists in sparse input but not bounded stepwise logical range.");
             }
-
-            points.Add(new TimeSeriesPoint<T>(point.Timestamp, op(point.Value, hasStepwise ? stepwiseValue : T.Zero)));
-        }
-
-        var compatibility = TimeSeriesOperationPolicy.DecideCompatibility(sparse, stepwise);
-        return TimeSeriesOperationPolicy.AdaptSparse(CreateSparseResult(sparse.Period, points), compatibility);
-    }
-
-    private static IReadOnlySparseTimeSeries<T> MergeBoundedStepwiseWithSparse<T>(
-        IBoundedStepwiseTimeSeries<T> stepwise,
-        IReadOnlySparseTimeSeries<T> sparse,
-        MissingValuePolicy policy,
-        Func<T, T, T> op)
-        where T : struct, INumber<T>
-    {
-        var points = new List<TimeSeriesPoint<T>>(sparse.ExplicitPointCount);
-        foreach (var point in sparse.GetPoints())
-        {
-            var hasStepwise = stepwise.TryGetValue(point.Timestamp, out var stepwiseValue);
-            switch (policy)
+            else if (ordered && stepwise is StepwiseTimeSeries<T> steps)
             {
-                case MissingValuePolicy.Intersection when !hasStepwise:
-                    continue;
-                case MissingValuePolicy.Throw when !hasStepwise:
-                    throw new InvalidOperationException(
-                        $"Timestamp {point.Timestamp:O} exists in sparse input but not bounded stepwise logical range.");
+                value = steps.ReadRun(PeriodGeometry.ToSlot(point.Timestamp, sparse.Period), ref index, out _);
+            }
+            else
+            {
+                stepwise.TryGetValue(point.Timestamp, out value);
             }
 
-            points.Add(new TimeSeriesPoint<T>(point.Timestamp, op(hasStepwise ? stepwiseValue : T.Zero, point.Value)));
+            keys[count] = point.Timestamp.UtcTicks;
+            values[count++] = stepwiseFirst ? op.Apply(value, point.Value) : op.Apply(point.Value, value);
         }
-
-        var compatibility = TimeSeriesOperationPolicy.DecideCompatibility(stepwise, sparse);
-        return TimeSeriesOperationPolicy.AdaptSparse(CreateSparseResult(stepwise.Period, points), compatibility);
+        return new(sparse.Period, keys, values, count);
     }
 
-    private static StepwiseTimeSeries<T> MergeStepwise<T>(
+    private static StepwiseTimeSeries<T> MergeStepwise<T, TOp>(
         IBoundedStepwiseTimeSeries<T> left,
         IBoundedStepwiseTimeSeries<T> right,
         MissingValuePolicy policy,
-        Func<T, T, T> op)
+        TOp op)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
         var leftStart = PeriodGeometry.ToSlot(left.LogicalRangeStart, left.Period);
         var leftEnd = PeriodGeometry.ToSlot(left.LogicalRangeEnd, left.Period);
@@ -1078,7 +1028,7 @@ public static class TimeSeriesMath
                 resultEnd = Math.Min(leftEnd, rightEnd);
                 if (resultEnd < resultStart)
                     throw new InvalidOperationException("Bounded stepwise intersection requires an overlapping logical range.");
-                 break;
+                break;
             case MissingValuePolicy.Throw:
                 if (leftStart != rightStart || leftEnd != rightEnd)
                     throw new InvalidOperationException("Bounded stepwise throw semantics require identical logical ranges.");
@@ -1100,105 +1050,64 @@ public static class TimeSeriesMath
                 throw new ArgumentOutOfRangeException(nameof(policy), policy, null);
         }
 
-        return BuildStepwiseResult(left.Period, resultStart, resultEnd, slot =>
+        var li = 0;
+        var ri = 0;
+        var a = ReadRun(left, resultStart, ref li, out var nextLeft);
+        var b = ReadRun(right, resultStart, ref ri, out var nextRight);
+        var result = new StepwiseTimeSeries<T>(left.Period, PeriodGeometry.FromSlot(resultStart, left.Period),
+            PeriodGeometry.FromSlot(resultEnd, left.Period), op.Apply(a, b));
+        while (Math.Min(nextLeft, nextRight) <= resultEnd)
         {
-            var timestamp = PeriodGeometry.FromSlot(slot, left.Period);
-            var hasLeft = left.TryGetValue(timestamp, out var leftValue);
-            var hasRight = right.TryGetValue(timestamp, out var rightValue);
-
-            return op(hasLeft ? leftValue : T.Zero, hasRight ? rightValue : T.Zero);
-        });
-    }
-
-    private static StepwiseTimeSeries<T> TransformStepwise<T>(
-        IBoundedStepwiseTimeSeries<T> source,
-        Func<T, T, T> op,
-        T operand)
-        where T : struct, INumber<T>
-    {
-        var startSlot = PeriodGeometry.ToSlot(source.LogicalRangeStart, source.Period);
-        var endSlot = PeriodGeometry.ToSlot(source.LogicalRangeEnd, source.Period);
-
-        return BuildStepwiseResult(source.Period, startSlot, endSlot, slot =>
-        {
-            var timestamp = PeriodGeometry.FromSlot(slot, source.Period);
-            return op(source[timestamp], operand);
-        });
-    }
-
-    private static StepwiseTimeSeries<T> BuildStepwiseResult<T>(
-        Period period,
-        long startSlot,
-        long endSlot,
-        Func<long, T> valueFactory)
-        where T : struct, INumber<T>
-    {
-        var start = PeriodGeometry.FromSlot(startSlot, period);
-        var end = PeriodGeometry.FromSlot(endSlot, period);
-        var currentValue = valueFactory(startSlot);
-        var result = new StepwiseTimeSeries<T>(period, start, end, currentValue);
-        var runStart = startSlot;
-
-        for (var slot = startSlot + 1; slot <= endSlot; slot++)
-        {
-            var value = valueFactory(slot);
-            if (EqualityComparer<T>.Default.Equals(value, currentValue))
-                continue;
-
-            if (runStart > startSlot)
-            {
-                result.SetSegment(
-                    PeriodGeometry.FromSlot(runStart, period),
-                    PeriodGeometry.FromSlot(slot, period),
-                    currentValue);
-            }
-
-            runStart = slot;
-            currentValue = value;
+            var slot = Math.Min(nextLeft, nextRight);
+            if (slot == nextLeft)
+                a = ReadRun(left, slot, ref li, out nextLeft);
+            if (slot == nextRight)
+                b = ReadRun(right, slot, ref ri, out nextRight);
+            result.AppendRun(slot, op.Apply(a, b));
         }
-
-        if (runStart > startSlot)
-        {
-            result.SetSegment(
-                PeriodGeometry.FromSlot(runStart, period),
-                PeriodGeometry.FromSlot(endSlot + 1, period),
-                currentValue);
-        }
-
         return result;
     }
 
-    private static SortedArrayTimeSeries<T> CreateSparseResult<T>(Period period, IReadOnlyList<TimeSeriesPoint<T>> points)
+    private static T ReadRun<T>(IBoundedStepwiseTimeSeries<T> source, long slot, ref int index, out long next)
         where T : struct, INumber<T>
     {
-        var keys = new long[points.Count];
-        var values = new T[points.Count];
+        if (source is StepwiseTimeSeries<T> steps)
+            return steps.ReadRun(slot, ref index, out next);
 
-        for (var i = 0; i < points.Count; i++)
-        {
-            keys[i] = points[i].Timestamp.UtcTicks;
-            values[i] = points[i].Value;
-        }
-
-        return new SortedArrayTimeSeries<T>(period, keys, values, keys.Length);
+        next = slot + 1;
+        return source.TryGetValue(PeriodGeometry.FromSlot(slot, source.Period), out var value) ? value : T.Zero;
     }
 
-    private static DynamicSlotTimeSeries<T> MergeCalendar<T>(
-        DynamicSlotTimeSeries<T> left,
-        DynamicSlotTimeSeries<T> right,
-        MissingValuePolicy policy,
-        Func<T, T, T> op)
+    private static StepwiseTimeSeries<T> TransformStepwise<T, TOp>(
+        IBoundedStepwiseTimeSeries<T> source,
+        TOp op,
+        T operand)
         where T : struct, INumber<T>
-        => left.CombineSlots(right, policy, op);
+        where TOp : struct, INumericOperator<T>
+    {
+        var start = PeriodGeometry.ToSlot(source.LogicalRangeStart, source.Period);
+        var end = PeriodGeometry.ToSlot(source.LogicalRangeEnd, source.Period);
+        var index = 0;
+        var initial = op.Apply(ReadRun(source, start, ref index, out var next), operand);
+        var result = new StepwiseTimeSeries<T>(source.Period, source.LogicalRangeStart, source.LogicalRangeEnd, initial);
+        while (next <= end)
+        {
+            var slot = next;
+            var value = ReadRun(source, slot, ref index, out next);
+            result.AppendRun(slot, op.Apply(value, operand));
+        }
+        return result;
+    }
 
-    private static bool TryBinaryAsSparseTarget<T, TResult>(
+    private static bool TryBinaryAsSparseTarget<T, TResult, TOp>(
         IReadOnlyTimeSeries<T> left,
         IReadOnlyTimeSeries<T> right,
         MissingValuePolicy policy,
         TimeSeriesResultTarget target,
-        Func<T, T, T> op,
+        TOp op,
         out TResult? result)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
         where TResult : class, IReadOnlyTimeSeries<T>
     {
         var decision = TimeSeriesOperationPolicy.DecideSpecialization(left, right, target);
@@ -1208,18 +1117,35 @@ public static class TimeSeriesMath
             return false;
         }
 
-        result = (TResult)TimeSeriesOperationPolicy.AdaptSparse(
-            ExecuteSparseBinaryOperation(left, right, policy, op), decision);
+        var window = (left, right) switch
+        {
+            (FixedSlotTimeSeries<T> a, FixedSlotTimeSeries<T> b) => a.CombineSlots(b, policy, op),
+            (DynamicSlotTimeSeries<T> a, DynamicSlotTimeSeries<T> b) => a.CombineSlots(b, policy, op),
+            _ => null
+        };
+        if (window != null)
+        {
+            IReadOnlyTimeSeries<T> series = decision.Adapter == TimeSeriesResultAdapter.FixedSlot
+                ? new FixedSlotTimeSeries<T>(left.Period, window)
+                : new DynamicSlotTimeSeries<T>(left.Period, AlignMode.Strict, window);
+            result = (TResult)series;
+        }
+        else
+        {
+            result = (TResult)TimeSeriesOperationPolicy.AdaptSparse(
+                ExecuteSparseBinaryOperation(left, right, policy, op), decision);
+        }
         return true;
     }
 
-    private static bool TryBinaryAsBoundedStepwiseTarget<T>(
+    private static bool TryBinaryAsBoundedStepwiseTarget<T, TOp>(
         IReadOnlyTimeSeries<T> left,
         IReadOnlyTimeSeries<T> right,
         MissingValuePolicy policy,
-        Func<T, T, T> op,
+        TOp op,
         out StepwiseTimeSeries<T>? result)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
         var decision = TimeSeriesOperationPolicy.DecideSpecialization(left, right, TimeSeriesResultTarget.BoundedStepwise);
         if (!decision.IsValid)
@@ -1232,29 +1158,31 @@ public static class TimeSeriesMath
         return true;
     }
 
-    private static SortedArrayTimeSeries<T> ExecuteSparseBinaryOperation<T>(
+    private static SortedArrayTimeSeries<T> ExecuteSparseBinaryOperation<T, TOp>(
         IReadOnlyTimeSeries<T> left,
         IReadOnlyTimeSeries<T> right,
         MissingValuePolicy policy,
-        Func<T, T, T> op)
+        TOp op)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
         => (left, right) switch
         {
             (IReadOnlySparseTimeSeries<T> sparseLeft, IReadOnlySparseTimeSeries<T> sparseRight) =>
                 MergeSparse(sparseLeft, sparseRight, policy, op),
             (IReadOnlySparseTimeSeries<T> sparseLeft, IBoundedStepwiseTimeSeries<T> stepwiseRight) =>
-                (SortedArrayTimeSeries<T>)MergeSparseWithBoundedStepwise(sparseLeft, stepwiseRight, policy, op),
+                MergeSparseWithBoundedStepwise(sparseLeft, stepwiseRight, policy, op),
             (IBoundedStepwiseTimeSeries<T> stepwiseLeft, IReadOnlySparseTimeSeries<T> sparseRight) =>
-                (SortedArrayTimeSeries<T>)MergeBoundedStepwiseWithSparse(stepwiseLeft, sparseRight, policy, op),
+                MergeSparseWithBoundedStepwise(sparseRight, stepwiseLeft, policy, op, stepwiseFirst: true),
             _ => throw new InvalidOperationException("Sparse specialization requires sparse arithmetic semantics.")
         };
 
-    private static StepwiseTimeSeries<T> ExecuteBoundedStepwiseBinaryOperation<T>(
+    private static StepwiseTimeSeries<T> ExecuteBoundedStepwiseBinaryOperation<T, TOp>(
         IReadOnlyTimeSeries<T> left,
         IReadOnlyTimeSeries<T> right,
         MissingValuePolicy policy,
-        Func<T, T, T> op)
+        TOp op)
         where T : struct, INumber<T>
+        where TOp : struct, INumericOperator<T>
     {
         if (left is not IBoundedStepwiseTimeSeries<T> stepwiseLeft || right is not IBoundedStepwiseTimeSeries<T> stepwiseRight)
             throw new InvalidOperationException("Bounded stepwise specialization requires bounded stepwise arithmetic semantics.");
@@ -1295,8 +1223,4 @@ public static class TimeSeriesMath
     private static void EnsureCompatible<T>(SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T> right)
         where T : struct, INumber<T>
         => TimeSeriesOperationPolicy.EnsureExactConcreteAdapter(left, right, TimeSeriesResultAdapter.SortedArray);
-
-    private delegate void SpanScalarTransform<T>(ReadOnlySpan<T> source, T scalar, Span<T> destination)
-        where T : struct, INumber<T>;
-
 }

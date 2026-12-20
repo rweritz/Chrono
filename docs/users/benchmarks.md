@@ -38,6 +38,7 @@ Use these filters to run the main benchmark families:
 | Calendar-period | `--filter "*CalendarPeriodBenchmarks*"` | Month-based insert, lookup, math, aggregation, resampling, and truncate-mode alignment |
 | Bounded stepwise | `--filter "*StepwiseBenchmarks*"` | Dense logical reads over compressed `StepwiseTimeSeries<T>` change-points |
 | Mixed-family | `--filter "*MixedFamily*"` | Cross-family sparse/stepwise operations and explicit specialization paths |
+| Arithmetic | `--filter "*ArithmeticBenchmarks*"` | [Storage-specific arithmetic timings and allocations](../../benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticResults.md) on 10,000 slots |
 
 Filters can also target individual benchmark names, parameter values, or fully qualified class names using BenchmarkDotNet's normal wildcard syntax.
 
