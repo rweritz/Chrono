@@ -165,16 +165,16 @@ internal static class PeriodGeometry
             throw new NotSupportedException($"Period {period} does not have canonical slots.");
 
         if (TryGetFixedTicks(period, out var ticks))
-        {
-            var utcTicks = checked(GetAnchorUtcTicks(period) + checked(slot * ticks));
-            return new DateTimeOffset(utcTicks, TimeSpan.Zero);
-        }
+            return FromFixedSlot(slot, GetAnchorUtcTicks(period), ticks);
 
         if (!TryGetCalendarMonths(period, out var monthsPerSlot))
             throw new NotSupportedException($"Period {period} does not have canonical slots.");
 
         return CalendarFromSlot(slot, monthsPerSlot);
     }
+
+    internal static DateTimeOffset FromFixedSlot(long slot, long origin, long ticks) =>
+        new(checked(origin + slot * ticks), TimeSpan.Zero);
 
     // UTC tick zero is Monday at midnight, aligned to every supported fixed grid.
     public static long FloorFixedTicks(long utcTicks, long ticksPerBucket) =>
@@ -194,6 +194,12 @@ internal static class PeriodGeometry
         var calendarMonth = MonthsSinceEpoch(timestamp.ToUniversalTime());
         var (calendarSlot, _) = DivideWithPositiveRemainder(calendarMonth, monthsPerSlot);
         return CalendarFromSlot(calendarSlot, monthsPerSlot);
+    }
+
+    public static long FirstSlotAtOrAfter(DateTimeOffset boundary, Period period)
+    {
+        var slot = new SlotGrid(period, AlignMode.Truncate).ToSlot(boundary);
+        return FromSlot(slot, period) == boundary ? slot : slot + 1;
     }
 
     public static DateTimeOffset AddPeriods(DateTimeOffset timestamp, Period period, long count = 1)
@@ -230,7 +236,7 @@ internal static class PeriodGeometry
     private static long MonthsSinceEpoch(DateTimeOffset utc) =>
         checked((utc.Year - _epochYear) * 12L + utc.Month - 1);
 
-    private static (long Quotient, long Remainder) DivideWithPositiveRemainder(long value, long divisor)
+    internal static (long Quotient, long Remainder) DivideWithPositiveRemainder(long value, long divisor)
     {
         var quotient = Math.DivRem(value, divisor, out var remainder);
         if (remainder < 0)

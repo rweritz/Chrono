@@ -41,7 +41,11 @@ public struct AverageAggregator<T> : IAggregator<T, T>
     }
 }
 
-public struct MinAggregator<T> : IAggregator<T, T>
+// Repeating Add with the same value has no further effect on the accumulator.
+// Complete still receives the full number of logical observations.
+internal interface IIdempotentAggregator { }
+
+public struct MinAggregator<T> : IAggregator<T, T>, IIdempotentAggregator
     where T : struct, INumber<T>, IMinMaxValue<T>
 {
     private T _min;
@@ -65,7 +69,7 @@ public struct MinAggregator<T> : IAggregator<T, T>
     public T Complete(int count) => _min;
 }
 
-public struct MaxAggregator<T> : IAggregator<T, T>
+public struct MaxAggregator<T> : IAggregator<T, T>, IIdempotentAggregator
     where T : struct, INumber<T>, IMinMaxValue<T>
 {
     private T _max;
@@ -101,7 +105,7 @@ public struct CountAggregator<T> : IAggregator<T, int>
     public int Complete(int count) => _count;
 }
 
-internal struct IdentityAggregator<T> : IAggregator<T, T>
+internal struct IdentityAggregator<T> : IAggregator<T, T>, IIdempotentAggregator
     where T : struct, INumber<T>
 {
     private T _value;

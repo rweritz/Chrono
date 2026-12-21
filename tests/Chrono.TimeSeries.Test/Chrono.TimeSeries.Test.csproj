@@ -20,6 +20,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Compile Include="../../benchmarks/Chrono.TimeSeries.Benchmark/Prototypes/*.cs" Link="Prototypes/%(Filename)%(Extension)" />
       <None Include="../../verification/vectors/*.json" Link="vectors/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
       <ProjectReference Include="..\..\src\Chrono.TimeSeries\Chrono.TimeSeries.csproj" />
       <ProjectReference Include="..\..\src\Chrono.Testing\Chrono.Testing.csproj" />

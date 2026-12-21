@@ -353,74 +353,60 @@ public static class TimeSeriesAggregation
         if (targetPeriod == Period.NonStandard)
             throw new NotSupportedException($"Period {targetPeriod} is not supported.");
 
-        var startSlot = PeriodGeometry.ToSlot(source.LogicalRangeStart, source.Period);
-        var endSlot = PeriodGeometry.ToSlot(source.LogicalRangeEnd, source.Period);
-        var buckets = new List<(long BucketSlot, TOut Value)>();
+        var period = source.Period;
+        var slot = PeriodGeometry.ToSlot(source.LogicalRangeStart, period);
+        var end = PeriodGeometry.ToSlot(source.LogicalRangeEnd, period) + 1;
+        var grid = new PeriodGeometry.SlotGrid(targetPeriod, AlignMode.Truncate);
+        var lastBucket = grid.ToSlot(source.LogicalRangeEnd);
+        var grouped = PeriodGeometry.TryGetSlotGrouping(period, targetPeriod, out var factor, out var origin);
+        StepwiseTimeSeries<TOut>? result = null;
+        var index = 0;
+        var next = slot;
+        var value = TIn.Zero;
 
-        long? currentBucketSlot = null;
-        var count = 0;
-
-        for (var slot = startSlot; slot <= endSlot; slot++)
+        while (slot < end)
         {
-            var timestamp = PeriodGeometry.FromSlot(slot, source.Period);
-            var bucketSlot = PeriodGeometry.ToSlot(PeriodGeometry.FloorToBucket(timestamp, targetPeriod), targetPeriod);
-
-            if (currentBucketSlot != bucketSlot)
+            // Start at the next observation. Finer grids can have empty intervening
+            // buckets, which inherit the previous result through AppendRun.
+            var bucket = grid.ToSlot(PeriodGeometry.FromSlot(slot, period));
+            var limit = bucket == lastBucket ? end
+                : grouped ? origin + (bucket + 1) * factor
+                : PeriodGeometry.FirstSlotAtOrAfter(PeriodGeometry.FromSlot(bucket + 1, targetPeriod), period);
+            var count = checked((int)(limit - slot));
+            TOut output;
+            if (typeof(TAggregator) == typeof(CountAggregator<TIn>))
             {
-                if (currentBucketSlot.HasValue)
-                    buckets.Add((currentBucketSlot.Value, aggregator.Complete(count)));
-
+                output = TOut.CreateChecked(count);
+                slot = limit;
+            }
+            else
+            {
                 aggregator.Reset();
-                currentBucketSlot = bucketSlot;
-                count = 0;
+                while (slot < limit)
+                {
+                    if (slot == next)
+                        value = source.ReadRun(slot, ref index, out next);
+
+                    var stop = Math.Min(next, limit);
+                    // Preserve addition order, overflow and custom Add side effects.
+                    if (aggregator is IIdempotentAggregator)
+                        aggregator.Add(value);
+                    else
+                        for (var i = slot; i < stop; i++)
+                            aggregator.Add(value);
+                    slot = stop;
+                }
+                output = aggregator.Complete(count);
             }
 
-            aggregator.Add(source[timestamp]);
-            count++;
+            if (result is null)
+                result = new StepwiseTimeSeries<TOut>(targetPeriod, PeriodGeometry.FromSlot(bucket, targetPeriod),
+                    PeriodGeometry.FromSlot(lastBucket, targetPeriod), output);
+            else
+                result.AppendRun(bucket, output);
         }
 
-        if (currentBucketSlot.HasValue)
-            buckets.Add((currentBucketSlot.Value, aggregator.Complete(count)));
-
-        return CreateStepwiseResult(targetPeriod, buckets);
-    }
-
-    private static StepwiseTimeSeries<T> CreateStepwiseResult<T>(Period targetPeriod, IReadOnlyList<(long BucketSlot, T Value)> buckets)
-        where T : struct, INumber<T>
-    {
-        if (buckets.Count == 0)
-            throw new InvalidOperationException("Bounded stepwise aggregation requires at least one bucket.");
-
-        var start = PeriodGeometry.FromSlot(buckets[0].BucketSlot, targetPeriod);
-        var end = PeriodGeometry.FromSlot(buckets[^1].BucketSlot, targetPeriod);
-        var result = new StepwiseTimeSeries<T>(targetPeriod, start, end, buckets[0].Value);
-
-        var runStartIndex = 0;
-        for (var i = 1; i < buckets.Count; i++)
-        {
-            if (EqualityComparer<T>.Default.Equals(buckets[i].Value, buckets[runStartIndex].Value))
-                continue;
-
-            if (runStartIndex > 0)
-            {
-                result.SetSegment(
-                    PeriodGeometry.FromSlot(buckets[runStartIndex].BucketSlot, targetPeriod),
-                    PeriodGeometry.FromSlot(buckets[i].BucketSlot, targetPeriod),
-                    buckets[runStartIndex].Value);
-            }
-
-            runStartIndex = i;
-        }
-
-        if (runStartIndex > 0)
-        {
-            result.SetSegment(
-                PeriodGeometry.FromSlot(buckets[runStartIndex].BucketSlot, targetPeriod),
-                PeriodGeometry.FromSlot(buckets[^1].BucketSlot + 1, targetPeriod),
-                buckets[runStartIndex].Value);
-        }
-
-        return result;
+        return result ?? throw new InvalidOperationException("Bounded stepwise aggregation requires at least one bucket.");
     }
 
     private static SlotTimeSeries<TOut> AggregateByTimestamp<TIn, TOut, TAggregator>(

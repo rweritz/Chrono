@@ -149,6 +149,10 @@ The same sparse semantics are also available through `IReadOnlySparseTimeSeries<
 
 That family distinction also applies to `TimeSeriesAggregation.Count(...)`: sparse inputs count explicit points, while bounded stepwise inputs count logical slots inside the logical range.
 
+For example, an hourly value of 5 held over one full UTC day gives a daily count of 24, a sum of 120 and an average of 5. Explicit resampling to a day rejects those 24 observations in one bucket.
+
+`StepwiseTimeSeries<T>` splits constant runs at bucket boundaries and writes canonical change-points directly. Count uses the number of slots in each bucket. Min and max compare once per run fragment. Sum, average and custom aggregators still process each observation in order to preserve rounding, overflow and custom behavior.
+
 ## SlotTimeSeries vs SortedArrayTimeSeries Aggregation
 
 Both series types have full aggregation support with the same method names:

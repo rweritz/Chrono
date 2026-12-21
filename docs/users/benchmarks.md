@@ -40,6 +40,8 @@ Use these filters to run the main benchmark families:
 | Mixed-family | `--filter "*MixedFamily*"` | Cross-family sparse/stepwise operations and explicit specialization paths |
 | Arithmetic | `--filter "*ArithmeticBenchmarks*"` | [Storage-specific arithmetic timings and allocations](../../benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticResults.md) on 10,000 slots |
 
+See the [architecture measurements](../../benchmarks/Chrono.TimeSeries.Benchmark/ArchitectureResults.md) for `RunAggregationBenchmarks` and the experimental `FixedGridBenchmarks` and `SlotStorageBenchmarks`. Custom grids and chunked storage are confined to the benchmark and test projects.
+
 Filters can also target individual benchmark names, parameter values, or fully qualified class names using BenchmarkDotNet's normal wildcard syntax.
 
 ## Scenario Membership

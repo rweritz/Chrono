@@ -112,7 +112,7 @@ public sealed class StepwiseTimeSeries<T> : IBoundedStepwiseTimeSeries<T>
             yield return new TimeSeriesPoint<T>(PeriodGeometry.FromSlot(_changePointSlots[i], Period), _changePointValues[i]);
     }
 
-    // Arithmetic visits slots in ascending order. The cursor advances once per change point.
+    // Operations visit slots in ascending order. The cursor advances once per change point.
     internal T ReadRun(long slot, ref int index, out long next)
     {
         if (slot < _logicalRangeStartSlot)
@@ -281,5 +281,18 @@ public sealed class StepwiseTimeSeries<T> : IBoundedStepwiseTimeSeries<T>
                 nameof(startSlot),
                 "Segment write must overlap the logical range or touch one of its boundaries.");
         }
+    }
+}
+
+internal static class StepwiseRuns
+{
+    internal static T ReadRun<T>(this IBoundedStepwiseTimeSeries<T> source, long slot, ref int index, out long next)
+        where T : struct, INumber<T>
+    {
+        if (source is StepwiseTimeSeries<T> steps)
+            return steps.ReadRun(slot, ref index, out next);
+
+        next = slot + 1;
+        return source.TryGetValue(PeriodGeometry.FromSlot(slot, source.Period), out var value) ? value : T.Zero;
     }
 }
