@@ -4,7 +4,7 @@ The `TimeSeriesMath` static class provides element-wise arithmetic between two t
 
 ## Binary Operations
 
-Combine two series of the same type and period, point by point:
+Combine two series of the same numeric type and period, point by point. The [C# operators](../../README.md#arithmetic-operators) call the methods below with the default intersection policy.
 
 ```csharp
 var a = new SlotTimeSeries<double>(Period.Hour);
@@ -45,6 +45,7 @@ series[t.AddMinutes(5)] = 20;
 
 var doubled  = TimeSeriesMath.Multiply(series, 2.0);  // [20, 40]
 var shifted  = TimeSeriesMath.Add(series, 5.0);        // [15, 25]
+var reduced  = TimeSeriesMath.Subtract(series, 5.0);   // [5, 15]
 var halved   = TimeSeriesMath.Divide(series, 2.0);     // [5, 10]
 ```
 
@@ -52,9 +53,10 @@ var halved   = TimeSeriesMath.Divide(series, 2.0);     // [5, 10]
 |---|---|
 | `TimeSeriesMath.Multiply(series, scalar)` | Each value × scalar |
 | `TimeSeriesMath.Add(series, scalar)` | Each value + scalar |
+| `TimeSeriesMath.Subtract(series, scalar)` | Each value − scalar |
 | `TimeSeriesMath.Divide(series, scalar)` | Each value ÷ scalar |
 
-Scalar operations work on `SlotTimeSeries<T>`, `SortedArrayTimeSeries<T>`, and `IBoundedStepwiseTimeSeries<T>`.
+Use a concrete series on the left and a scalar on the right, as in `series - 5.0`. The methods also accept `IReadOnlySparseTimeSeries<T>` and `IBoundedStepwiseTimeSeries<T>` inputs.
 
 ## Family-Level Overloads
 

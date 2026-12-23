@@ -112,6 +112,70 @@ public sealed class StepwiseTimeSeries<T> : IBoundedStepwiseTimeSeries<T>
             yield return new TimeSeriesPoint<T>(PeriodGeometry.FromSlot(_changePointSlots[i], Period), _changePointValues[i]);
     }
 
+    /// <summary>Returns the sum at timestamps where both series have a value.</summary>
+    public static StepwiseTimeSeries<T> operator +(StepwiseTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Add(left, right);
+
+    /// <summary>Returns the difference at timestamps where both series have a value.</summary>
+    public static StepwiseTimeSeries<T> operator -(StepwiseTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Subtract(left, right);
+
+    /// <summary>Returns the product at timestamps where both series have a value.</summary>
+    public static StepwiseTimeSeries<T> operator *(StepwiseTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Multiply(left, right);
+
+    /// <summary>Returns the quotient at timestamps where both series have a value.</summary>
+    public static StepwiseTimeSeries<T> operator /(StepwiseTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Divide(left, right);
+
+    /// <summary>Returns the sum at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator +(StepwiseTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Add(left, right);
+
+    /// <summary>Returns the difference at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator -(StepwiseTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Subtract(left, right);
+
+    /// <summary>Returns the product at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator *(StepwiseTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Multiply(left, right);
+
+    /// <summary>Returns the quotient at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator /(StepwiseTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Divide(left, right);
+
+    /// <summary>Returns the sum at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator +(StepwiseTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Add(left, right);
+
+    /// <summary>Returns the difference at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator -(StepwiseTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Subtract(left, right);
+
+    /// <summary>Returns the product at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator *(StepwiseTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Multiply(left, right);
+
+    /// <summary>Returns the quotient at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator /(StepwiseTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Divide(left, right);
+
+    /// <summary>Adds the scalar to each value.</summary>
+    public static StepwiseTimeSeries<T> operator +(StepwiseTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Add(source, scalar);
+
+    /// <summary>Subtracts the scalar from each value.</summary>
+    public static StepwiseTimeSeries<T> operator -(StepwiseTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Subtract(source, scalar);
+
+    /// <summary>Multiplies each value by the scalar.</summary>
+    public static StepwiseTimeSeries<T> operator *(StepwiseTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Multiply(source, scalar);
+
+    /// <summary>Divides each value by the scalar.</summary>
+    public static StepwiseTimeSeries<T> operator /(StepwiseTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Divide(source, scalar);
+
     // Operations visit slots in ascending order. The cursor advances once per change point.
     internal T ReadRun(long slot, ref int index, out long next)
     {

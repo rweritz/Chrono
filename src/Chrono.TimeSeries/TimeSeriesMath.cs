@@ -176,6 +176,11 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
         => TransformSparseCompatibility(source, new AddOperator<T>(), scalar);
 
+    /// <summary>Subtracts the scalar from each explicit value, preserving gaps.</summary>
+    public static IReadOnlySparseTimeSeries<T> Subtract<T>(IReadOnlySparseTimeSeries<T> source, T scalar)
+        where T : struct, INumber<T>
+        => TransformSparseCompatibility(source, new SubtractOperator<T>(), scalar);
+
     public static IReadOnlySparseTimeSeries<T> Divide<T>(IReadOnlySparseTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
         => TransformSparseCompatibility(source, new DivideOperator<T>(), scalar);
@@ -252,6 +257,14 @@ public static class TimeSeriesMath
     {
         EnsureCompatibilityAdapter(source, TimeSeriesResultAdapter.BoundedStepwise);
         return TransformStepwise(source, new AddOperator<T>(), scalar);
+    }
+
+    /// <summary>Subtracts the scalar from each value in the logical range.</summary>
+    public static StepwiseTimeSeries<T> Subtract<T>(IBoundedStepwiseTimeSeries<T> source, T scalar)
+        where T : struct, INumber<T>
+    {
+        EnsureCompatibilityAdapter(source, TimeSeriesResultAdapter.BoundedStepwise);
+        return TransformStepwise(source, new SubtractOperator<T>(), scalar);
     }
 
     public static StepwiseTimeSeries<T> Divide<T>(IBoundedStepwiseTimeSeries<T> source, T scalar)
@@ -389,6 +402,11 @@ public static class TimeSeriesMath
         where T : struct, INumber<T>
         => TransformExactScalar(input, scalar, new AddOperator<T>());
 
+    /// <summary>Subtracts the scalar from each populated slot.</summary>
+    public static SlotTimeSeries<T> Subtract<T>(SlotTimeSeries<T> input, T scalar)
+        where T : struct, INumber<T>
+        => TransformExactScalar(input, scalar, new SubtractOperator<T>());
+
     public static SlotTimeSeries<T> Divide<T>(SlotTimeSeries<T> input, T scalar)
         where T : struct, INumber<T>
         => TransformExactScalar(input, scalar, new DivideOperator<T>());
@@ -474,6 +492,11 @@ public static class TimeSeriesMath
         SortedArrayTimeSeries<T> source, T scalar, SortedArrayTimeSeries<T>? destination)
         where T : struct, INumber<T>
         => TransformExactScalar(source, scalar, new AddOperator<T>(), destination);
+
+    /// <summary>Subtracts the scalar from each explicit value.</summary>
+    public static SortedArrayTimeSeries<T> Subtract<T>(SortedArrayTimeSeries<T> source, T scalar)
+        where T : struct, INumber<T>
+        => TransformExactScalar(source, scalar, new SubtractOperator<T>());
 
     public static SortedArrayTimeSeries<T> Divide<T>(SortedArrayTimeSeries<T> source, T scalar)
         where T : struct, INumber<T>
