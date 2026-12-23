@@ -165,16 +165,16 @@ internal static class PeriodGeometry
             throw new NotSupportedException($"Period {period} does not have canonical slots.");
 
         if (TryGetFixedTicks(period, out var ticks))
-            return FromFixedSlot(slot, GetAnchorUtcTicks(period), ticks);
+        {
+            var utcTicks = checked(GetAnchorUtcTicks(period) + checked(slot * ticks));
+            return new DateTimeOffset(utcTicks, TimeSpan.Zero);
+        }
 
         if (!TryGetCalendarMonths(period, out var monthsPerSlot))
             throw new NotSupportedException($"Period {period} does not have canonical slots.");
 
         return CalendarFromSlot(slot, monthsPerSlot);
     }
-
-    internal static DateTimeOffset FromFixedSlot(long slot, long origin, long ticks) =>
-        new(checked(origin + slot * ticks), TimeSpan.Zero);
 
     // UTC tick zero is Monday at midnight, aligned to every supported fixed grid.
     public static long FloorFixedTicks(long utcTicks, long ticksPerBucket) =>
@@ -236,7 +236,7 @@ internal static class PeriodGeometry
     private static long MonthsSinceEpoch(DateTimeOffset utc) =>
         checked((utc.Year - _epochYear) * 12L + utc.Month - 1);
 
-    internal static (long Quotient, long Remainder) DivideWithPositiveRemainder(long value, long divisor)
+    private static (long Quotient, long Remainder) DivideWithPositiveRemainder(long value, long divisor)
     {
         var quotient = Math.DivRem(value, divisor, out var remainder);
         if (remainder < 0)
