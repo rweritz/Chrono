@@ -196,6 +196,12 @@ internal static class PeriodGeometry
         return CalendarFromSlot(calendarSlot, monthsPerSlot);
     }
 
+    public static long FirstSlotAtOrAfter(DateTimeOffset boundary, Period period)
+    {
+        var slot = new SlotGrid(period, AlignMode.Truncate).ToSlot(boundary);
+        return FromSlot(slot, period) == boundary ? slot : slot + 1;
+    }
+
     public static DateTimeOffset AddPeriods(DateTimeOffset timestamp, Period period, long count = 1)
     {
         var slot = ToSlot(timestamp, period);

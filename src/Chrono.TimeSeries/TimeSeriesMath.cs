@@ -791,30 +791,20 @@ public static class TimeSeriesMath
 
         var li = 0;
         var ri = 0;
-        var a = ReadRun(left, resultStart, ref li, out var nextLeft);
-        var b = ReadRun(right, resultStart, ref ri, out var nextRight);
+        var a = left.ReadRun(resultStart, ref li, out var nextLeft);
+        var b = right.ReadRun(resultStart, ref ri, out var nextRight);
         var result = new StepwiseTimeSeries<T>(left.Period, PeriodGeometry.FromSlot(resultStart, left.Period),
             PeriodGeometry.FromSlot(resultEnd, left.Period), op.Apply(a, b));
         while (Math.Min(nextLeft, nextRight) <= resultEnd)
         {
             var slot = Math.Min(nextLeft, nextRight);
             if (slot == nextLeft)
-                a = ReadRun(left, slot, ref li, out nextLeft);
+                a = left.ReadRun(slot, ref li, out nextLeft);
             if (slot == nextRight)
-                b = ReadRun(right, slot, ref ri, out nextRight);
+                b = right.ReadRun(slot, ref ri, out nextRight);
             result.AppendRun(slot, op.Apply(a, b));
         }
         return result;
-    }
-
-    private static T ReadRun<T>(IBoundedStepwiseTimeSeries<T> source, long slot, ref int index, out long next)
-        where T : struct, INumber<T>
-    {
-        if (source is StepwiseTimeSeries<T> steps)
-            return steps.ReadRun(slot, ref index, out next);
-
-        next = slot + 1;
-        return source.TryGetValue(PeriodGeometry.FromSlot(slot, source.Period), out var value) ? value : T.Zero;
     }
 
     private static StepwiseTimeSeries<T> TransformStepwise<T, TOp>(
@@ -827,12 +817,12 @@ public static class TimeSeriesMath
         var start = PeriodGeometry.ToSlot(source.LogicalRangeStart, source.Period);
         var end = PeriodGeometry.ToSlot(source.LogicalRangeEnd, source.Period);
         var index = 0;
-        var initial = op.Apply(ReadRun(source, start, ref index, out var next), operand);
+        var initial = op.Apply(source.ReadRun(start, ref index, out var next), operand);
         var result = new StepwiseTimeSeries<T>(source.Period, source.LogicalRangeStart, source.LogicalRangeEnd, initial);
         while (next <= end)
         {
             var slot = next;
-            var value = ReadRun(source, slot, ref index, out next);
+            var value = source.ReadRun(slot, ref index, out next);
             result.AppendRun(slot, op.Apply(value, operand));
         }
         return result;

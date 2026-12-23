@@ -39,6 +39,7 @@ Use these filters to run the main benchmark families:
 | Bounded stepwise | `--filter "*StepwiseBenchmarks*"` | Dense logical reads over compressed `StepwiseTimeSeries<T>` change-points |
 | Mixed-family | `--filter "*MixedFamily*"` | Cross-family sparse/stepwise operations and explicit specialization paths |
 | Arithmetic | `--filter "*ArithmeticBenchmarks*"` | [Storage-specific arithmetic timings and allocations](../../benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticResults.md) on 10,000 slots |
+| Change-point aggregation | `--filter "*RunAggregationBenchmarks*"` | [Hourly and daily sum and count timings](../../benchmarks/Chrono.TimeSeries.Benchmark/RunAggregationResults.md) for long runs and frequent changes |
 
 Filters can also target individual benchmark names, parameter values, or fully qualified class names using BenchmarkDotNet's normal wildcard syntax.
 
