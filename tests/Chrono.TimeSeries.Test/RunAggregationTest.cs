@@ -17,7 +17,8 @@ public class RunAggregationTest
     {
         var start = PeriodGrid.FloorToBucket(DateTimeOffset.UnixEpoch.AddDays(-48).AddHours(7), period);
         DateTimeOffset At(int slot) => PeriodGrid.AddPeriods(start, period, slot);
-        IBoundedStepwiseTimeSeries<double> source = new StepwiseTimeSeries<double>(period, start, At(150), 0.1);
+        var source = TimeSeries<double>.Create(period, TimeSeriesProfile.MemoryEfficient);
+        source.SetSegment(start, At(151), 0.1);
         source.SetSegment(At(13), At(53), -7);
         source.SetSegment(At(75), At(99), 1.5);
         source[At(150)] = 9;
@@ -36,16 +37,15 @@ public class RunAggregationTest
         else
             Assert.Throws<InvalidOperationException>(() => TimeSeriesAggregation.Resample(source, target));
 
-        void Check<T>(IBoundedStepwiseTimeSeries<T> result, Func<IEnumerable<double>, T> reduce)
+        void Check<T>(TimeSeries<T> result, Func<IEnumerable<double>, T> reduce)
             where T : struct, System.Numerics.INumber<T>
         {
-            result.Should().BeOfType<StepwiseTimeSeries<T>>();
+            result.Profile.Should().Be(source.Profile);
             result.Period.Should().Be(target);
-            result.LogicalRangeStart.Should().Be(buckets[0].Key);
-            result.LogicalRangeEnd.Should().Be(buckets[^1].Key);
+            result.MinDate.Should().Be(buckets[0].Key);
+            result.MaxDate.Should().Be(buckets[^1].Key);
             var expected = buckets.Select(b => new TimeSeriesPoint<T>(b.Key, reduce(b))).ToArray();
-            result.GetChangePoints().Should().Equal(expected.Where((point, i) =>
-                i == 0 || i == expected.Length - 1 || point.Value != expected[i - 1].Value));
+            result.GetPoints().Should().Equal(expected);
         }
     }
 
@@ -53,20 +53,23 @@ public class RunAggregationTest
     public void Aggregate_ShouldSplitAtMidnightAndIncludeLastSlot()
     {
         var start = DateTimeOffset.UnixEpoch;
-        IBoundedStepwiseTimeSeries<int> source = new StepwiseTimeSeries<int>(Period.Hour, start, start.AddHours(48), 5);
+        var source = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        source.SetSegment(start, start.AddHours(49), 5);
         source.SetSegment(start.AddDays(1), start.AddDays(2), 3);
-        TimeSeriesAggregation.Sum(source, Period.Day).GetChangePoints().Select(p => p.Value).Should().Equal(120, 72, 5);
-        TimeSeriesAggregation.Average(source, Period.Day).GetChangePoints().Select(p => p.Value).Should().Equal(5, 3, 5);
-        TimeSeriesAggregation.Count(source, Period.Day).GetChangePoints().Select(p => p.Value).Should().Equal(24, 1);
+        TimeSeriesAggregation.Sum(source, Period.Day).GetPoints().Select(p => p.Value).Should().Equal(120, 72, 5);
+        TimeSeriesAggregation.Average(source, Period.Day).GetPoints().Select(p => p.Value).Should().Equal(5, 3, 5);
+        TimeSeriesAggregation.Count(source, Period.Day).GetPoints().Select(p => p.Value).Should().Equal(24, 24, 1);
     }
 
     [Fact]
     public void Aggregate_ShouldPreserveOverflowAndCountConversion()
     {
         var start = DateTimeOffset.UnixEpoch;
-        var decimals = new StepwiseTimeSeries<decimal>(Period.Hour, start, start.AddHours(1), decimal.MaxValue);
+        var decimals = TimeSeries<decimal>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        decimals.SetSegment(start, start.AddHours(2), decimal.MaxValue);
         Assert.Throws<OverflowException>(() => TimeSeriesAggregation.Sum(decimals, Period.Day));
-        var bytes = new StepwiseTimeSeries<byte>(Period.FiveMinutes, start, start.AddMinutes(5 * 287), 1);
+        var bytes = TimeSeries<byte>.Create(Period.FiveMinutes, TimeSeriesProfile.MemoryEfficient);
+        bytes.SetSegment(start, start.AddDays(1), 1);
         Assert.Throws<OverflowException>(() => TimeSeriesAggregation.Average(bytes, Period.Day));
     }
 
@@ -74,8 +77,10 @@ public class RunAggregationTest
     public void Aggregate_ShouldNotConstructBoundaryAfterLastRepresentableMonth()
     {
         var end = new DateTimeOffset(9999, 12, 31, 0, 0, 0, TimeSpan.Zero);
-        var source = new StepwiseTimeSeries<int>(Period.Day, end.AddDays(-31), end, 2);
-        TimeSeriesAggregation.Sum(source, Period.Month).GetChangePoints().Select(p => p.Value).Should().Equal(2, 62);
+        var source = TimeSeries<int>.Create(Period.Day, TimeSeriesProfile.MemoryEfficient);
+        source.SetSegment(end.AddDays(-31), end, 2);
+        source[end] = 2;
+        TimeSeriesAggregation.Sum(source, Period.Month).GetPoints().Select(p => p.Value).Should().Equal(2, 62);
     }
 
     private struct OrderedAccumulator : IAggregator<double, double>

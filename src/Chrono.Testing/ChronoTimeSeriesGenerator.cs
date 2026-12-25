@@ -17,7 +17,7 @@ public static class ChronoTimeSeriesGenerator
 }
 
 /// <summary>
-/// Configures and materializes deterministic Chrono sparse time-series instances.
+/// Configures and materializes deterministic Chrono time-series instances.
 /// </summary>
 /// <typeparam name="T">The numeric value type stored in the generated series.</typeparam>
 public sealed class ChronoTimeSeriesGeneratorBuilder<T>
@@ -28,7 +28,7 @@ public sealed class ChronoTimeSeriesGeneratorBuilder<T>
     private int _count;
     private DateTimeOffset _start;
     private int _seed;
-    private ChronoSeriesShape _shape = ChronoSeriesShape.SortedArray;
+    private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
     private ChronoGeneratorKind _kind = ChronoGeneratorKind.SeededRandom;
     private T _constantValue;
     private T _initialValue;
@@ -88,23 +88,13 @@ public sealed class ChronoTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Sets the Chrono sparse series shape to materialize.
+    /// Selects the storage profile for a standard period.
     /// </summary>
-    public ChronoTimeSeriesGeneratorBuilder<T> As(ChronoSeriesShape shape)
+    public ChronoTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _shape = shape;
+        _profile = profile;
         return this;
     }
-
-    /// <summary>
-    /// Materializes a <c>SortedArrayTimeSeries&lt;T&gt;</c>.
-    /// </summary>
-    public ChronoTimeSeriesGeneratorBuilder<T> AsSortedArray() => As(ChronoSeriesShape.SortedArray);
-
-    /// <summary>
-    /// Materializes a <c>SlotTimeSeries&lt;T&gt;</c>.
-    /// </summary>
-    public ChronoTimeSeriesGeneratorBuilder<T> AsSlot() => As(ChronoSeriesShape.Slot);
 
     /// <summary>
     /// Selects constant value generation.
@@ -219,24 +209,14 @@ public sealed class ChronoTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a deterministic Chrono sparse time series from the configured values.
+    /// Materializes a deterministic Chrono time series from the configured values.
     /// </summary>
-    public ISparseTimeSeries<T> Build()
+    public TimeSeries<T> Build()
     {
-        var series = TimeSeriesGeneratorBuilderSupport.CreateSparseSeries<T>(_shape, _period, _count);
-
-        Populate(series);
+        var series = TimeSeriesGeneratorBuilderSupport.BuildSeries(_profile, _period, _start, _count, CreateStrategy());
         RemoveGaps(series);
 
         return series;
-    }
-
-    private void Populate(ISparseTimeSeries<T> series)
-    {
-        var strategy = CreateStrategy();
-
-        for (var i = 0; i < _count; i++)
-            series[TimeSeriesGeneratorBuilderSupport.AddPeriod(_start, _period, i)] = strategy.GetValue(i);
     }
 
     private IGeneratorStrategy<T> CreateStrategy() =>
@@ -258,7 +238,7 @@ public sealed class ChronoTimeSeriesGeneratorBuilder<T>
             _ => throw new NotSupportedException($"Generator kind {_kind} is not supported."),
         };
 
-    private void RemoveGaps(ISparseTimeSeries<T> series)
+    private void RemoveGaps(TimeSeries<T> series)
     {
         if (_gapProbability is not { } gapProbability)
             return;

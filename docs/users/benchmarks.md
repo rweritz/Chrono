@@ -1,80 +1,43 @@
 # Benchmarks
 
-Chrono benchmarks are organized as an advanced scenario suite. The suite replaces the legacy `TimeSeriesPerformance`, `TimeSeriesMathBenchmarks`, and `TimeSeriesAggregationBenchmarks` classes with scenario classes that cover the same storage, math, and aggregation operations while adding gapped, irregular, bounded stepwise, and mixed-family workloads.
+Read the [profile results](../../benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.md) or inspect the [raw matrix](../../benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.csv). For recommendations by workload, see [Choosing a profile](choosing-a-time-series.md).
 
-For benchmark-informed storage selection and scenario guidance, see [Choosing A Time-Series Type](choosing-a-time-series.md).
+## Repeat the matrix
 
-All benchmark classes run through [BenchmarkDotNet](https://github.com/dotnet/BenchmarkDotNet) on .NET 10. Each scenario class is annotated with `MemoryDiagnoser`, so benchmark reports include allocation and GC columns in addition to timing data. Results are written to `BenchmarkDotNet.Artifacts/` from the repository root.
-
-## Running Benchmarks
-
-Run the full scenario suite from the repository root:
+Use the .NET 10 SDK and a quiet machine. From the repository root, run the following in a POSIX shell.
 
 ```bash
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release
+project=benchmarks/Chrono.TimeSeries.Benchmark
+dotnet build "$project" -c Release
+DOTNET_TieredCompilation=0 dotnet run --no-build --project "$project" -c Release -- \
+  --adaptive-matrix --output ProfileResults.csv
 ```
 
-List the available benchmark cases:
+Append `--shape Runs97` to select one data shape. The matrix uses seeded inputs and rotates the profile order for each of nine trials. It warms each case three times and calibrates batches to approximately 2 ms, capped at 2,048 calls. Mutations use one call per trial and fresh fixtures prepared outside the timer. Read operations use optimized input. Each input is checked for expected count, values and gaps before timing.
+
+Each row describes one operation on one input. `MedianUs`, `P25Us` and `P75Us` are microseconds for the **whole operation**, including creation of any returned series. `Items` gives the number of inputs or requested slots for that operation. For example, `RandomUpdate` edits at most 64 existing points and `SegmentFill` creates a fresh series covering the full span. `AllocatedBytes` is the median managed allocation on the executing thread per call.
+
+`BufferBytes` sums reachable array payloads at capacity on the optimized **input**, including dictionary entries, buckets, page keys, block metadata, masks, selectors and numeric data. `Arrays` counts those arrays. These figures exclude object headers, array headers and runtime overhead. `BeforeOptimizeBytes` uses the ordered input before explicit compaction. `RandomBufferBytes` uses the shuffled input before compaction. The latter is blank where the matrix skips shuffled construction above 4,096 observations to limit quadratic array shifts. Capacity hints cover the grid span or exact irregular point count.
+
+## Investigate a workload with BenchmarkDotNet
 
 ```bash
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --list flat
+dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark -c Release -- --list flat
+dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark -c Release -- --filter '*DenseFixedStepBenchmarks*'
 ```
 
-Run one scenario family with BenchmarkDotNet filters:
+Without arguments the project runs every BenchmarkDotNet scenario. Filters can also include the method and parameters.
 
-```bash
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --filter "*DenseFixedStepBenchmarks*"
-```
+| Scenario | What it exercises |
+| --- | --- |
+| `ProfileBenchmarks` | Representative cross-checks of the matrix with memory diagnostics |
+| `DenseFixedStepBenchmarks` | Fully populated quarter-hour series, 1,000 to 100,000 points |
+| `GappedFixedStepBenchmarks` | Hit, miss and mixed reads, arithmetic, runs and rollups at 1%, 10%, 50% and 90% occupancy |
+| `SparseIrregularBenchmarks` | Sorted UTC instants on sparse, clustered and genuinely off-grid inputs |
+| `CalendarPeriodBenchmarks` | Monthly operations, truncation, yearly rollups and daily resampling |
+| `RunBenchmarks` | Point edits, segment edits, deletion, growth, clear and compaction |
+| `MixedProfileBenchmarks` | All nine ordered profile pairs under intersection and union |
+| `ArithmeticBenchmarks` | Series and scalar arithmetic, including matched inputs with the throw policy |
+| `RunAggregationBenchmarks` | Hourly and daily rollups over runs of 1, 32 or 960 slots |
 
-## Scenario Filters
-
-Use these filters to run the main benchmark families:
-
-| Scenario | Filter | Main workload |
-|---|---|---|
-| Dense fixed-step | `--filter "*DenseFixedStepBenchmarks*"` | Fully populated 5-minute series across `SlotTimeSeries` and `SortedArrayTimeSeries` |
-| Gapped fixed-step | `--filter "*GappedFixedStepBenchmarks*"` | Fixed-step series with deterministic occupancy gaps at 1%, 10%, 50%, and 90% |
-| Sparse irregular | `--filter "*SparseIrregularBenchmarks*"` | Sparse point series with clustered, bursty, and wide-gap irregular timestamp shapes |
-| Calendar-period | `--filter "*CalendarPeriodBenchmarks*"` | Month-based insert, lookup, math, aggregation, resampling, and truncate-mode alignment |
-| Bounded stepwise | `--filter "*StepwiseBenchmarks*"` | Dense logical reads over compressed `StepwiseTimeSeries<T>` change-points |
-| Mixed-family | `--filter "*MixedFamily*"` | Cross-family sparse/stepwise operations and explicit specialization paths |
-| Arithmetic | `--filter "*ArithmeticBenchmarks*"` | [Storage-specific arithmetic timings and allocations](../../benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticResults.md) on 10,000 slots |
-| Change-point aggregation | `--filter "*RunAggregationBenchmarks*"` | [Hourly and daily sum and count timings](../../benchmarks/Chrono.TimeSeries.Benchmark/RunAggregationResults.md) for long runs and frequent changes |
-
-Filters can also target individual benchmark names, parameter values, or fully qualified class names using BenchmarkDotNet's normal wildcard syntax.
-
-## Scenario Membership
-
-Scenario membership is shape-based rather than implementation-only. A workload belongs in the suite when it represents a realistic data shape or operation family that Chrono users should compare:
-
-- Dense fixed-step scenarios use contiguous aligned timestamps and include ordered insert, random insert, ordered lookup, random lookup, scalar math, binary math, aggregation, and resampling.
-- Gapped fixed-step scenarios keep a fixed timestamp grid but vary occupancy, so lookup and aggregation costs include hit, miss, and mixed lookup behavior.
-- Sparse irregular scenarios model explicit-point storage where timestamps are aligned to the period but not evenly populated across the observed range.
-- Calendar-period scenarios cover variable-length periods and calendar-aware slot math, including month-to-year aggregation and resampling.
-- Bounded stepwise scenarios exercise logical-slot reads, compressed change-point storage, segment writes, contiguous expansion, arithmetic, aggregation, resampling, and materialized sparse comparisons.
-- Mixed-family scenarios measure default cross-family behavior and explicit result-specialization APIs across sparse and bounded stepwise families.
-
-Invalid alignment, disconnected bounded ranges, and unsupported specializations remain correctness-test concerns. They are intentionally not main-suite benchmark workloads because their expected behavior is validation failure or rejected specialization rather than representative steady-state performance.
-
-## Deterministic Data
-
-Benchmark data factories use fixed seeds for shuffled insert orders, random lookup orders, value generation, occupancy selection, irregular shapes, and stepwise change-point placement. This keeps every run deterministic while still exercising non-ordered paths.
-
-The suite scales scenarios with `Params` values instead of changing data generation between runs. Most sparse and dense classes cover multiple point counts, gapped scenarios add occupancy parameters, and stepwise scenarios add logical slot count plus change-point density.
-
-## Coverage
-
-The scenario suite subsumes the legacy benchmark coverage:
-
-| Legacy coverage | Scenario coverage |
-|---|---|
-| Ordered insert and ordered access for fixed-step sparse types | `DenseFixedStepBenchmarks` |
-| Slot strict insert and access | `DenseFixedStepBenchmarks` |
-| Slot truncate alignment | `CalendarPeriodBenchmarks` |
-| Slot month insert and access | `CalendarPeriodBenchmarks` |
-| Scalar math for sparse implementations | Dense, gapped, sparse irregular, and calendar scenarios |
-| Binary math for sparse implementations | Dense, gapped, sparse irregular, calendar, and mixed-family scenarios |
-| Fixed-step aggregation | Dense, gapped, and sparse irregular scenarios |
-| Calendar aggregation | `CalendarPeriodBenchmarks` |
-
-The replacement suite adds memory diagnostics, deterministic data-shape variation, bounded stepwise operations, mixed-family operation routing, explicit specialization benchmarks, and resampling workloads.
+The older arithmetic, sorted-array and run-aggregation reports in the benchmark folder describe previous APIs. Their inputs and environments differ from the current matrix.

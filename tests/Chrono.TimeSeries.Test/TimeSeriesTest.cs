@@ -2,13 +2,15 @@ using FluentAssertions;
 
 namespace Chrono.TimeSeries.Test;
 
-public class SlotTimeSeriesTest
+public class TimeSeriesTest
 {
     [Fact]
-    public void Constructor_ShouldRejectNonStandardPeriods()
+    public void Create_ShouldUsePerformanceAndStrictAlignmentByDefault()
     {
-        var create = () => new SlotTimeSeries<int>(Period.NonStandard);
-        create.Should().Throw<NotSupportedException>();
+        var series = TimeSeries<int>.Create(Period.Hour, capacity: 1000);
+        series.Profile.Should().Be(TimeSeriesProfile.Performance);
+        series.AlignMode.Should().Be(AlignMode.Strict);
+        series.Count.Should().Be(0);
     }
 
     [Theory]
@@ -27,14 +29,14 @@ public class SlotTimeSeriesTest
     {
         var t1 = Aligned(period);
         var t2 = Next(period, t1);
-        var series = new SlotTimeSeries<int>(period);
+        var series = TimeSeries<int>.Create(period);
 
         series[t1] = 10;
         series[t2] = 20;
 
         series[t1].Should().Be(10);
         series[t2].Should().Be(20);
-        series.ExplicitPointCount.Should().Be(2);
+        series.Count.Should().Be(2);
         series.MinDate.Should().Be(t1);
         series.MaxDate.Should().Be(t2);
     }
@@ -53,7 +55,7 @@ public class SlotTimeSeriesTest
     [InlineData(Period.Year)]
     public void StrictMode_MisalignedTimestamps_ShouldThrow(Period period)
     {
-        var series = new SlotTimeSeries<int>(period);
+        var series = TimeSeries<int>.Create(period);
         var misaligned = Misaligned(period);
 
         var act = () => series[misaligned] = 1;
@@ -73,14 +75,14 @@ public class SlotTimeSeriesTest
     {
         var aligned = Aligned(period);
         var misaligned = Misaligned(period);
-        var series = new SlotTimeSeries<int>(period, AlignMode.Truncate);
+        var series = TimeSeries<int>.Create(period, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
 
         series[misaligned] = 7;
 
         series[aligned].Should().Be(7);
         series[misaligned].Should().Be(7);
         series.Remove(misaligned).Should().BeTrue();
-        series.ExplicitPointCount.Should().Be(0);
+        series.Count.Should().Be(0);
     }
 
     [Theory]
@@ -91,7 +93,7 @@ public class SlotTimeSeriesTest
         DateTimeOffset endExclusive,
         DateTimeOffset[] expectedTimestamps)
     {
-        var series = new SlotTimeSeries<int>(period, AlignMode.Truncate);
+        var series = TimeSeries<int>.Create(period, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
 
         series.SetSegment(startInclusive, endExclusive, 7);
 
@@ -104,17 +106,17 @@ public class SlotTimeSeriesTest
         var period = Period.Month;
         var t1 = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var t2 = new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = new SlotTimeSeries<decimal>(period);
+        var series = TimeSeries<decimal>.Create(period);
         series[t1] = 1.5m;
         series[t2] = 2.5m;
 
-        var points = series.ToArray();
+        var points = series.GetPoints().ToArray();
         points.Length.Should().Be(2);
         points[0].Timestamp.Should().Be(t1);
         points[1].Timestamp.Should().Be(t2);
 
         series.Clear();
-        series.ExplicitPointCount.Should().Be(0);
+        series.Count.Should().Be(0);
         var read = () => _ = series.MinDate;
         read.Should().Throw<InvalidOperationException>();
     }

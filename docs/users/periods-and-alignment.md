@@ -40,7 +40,7 @@ These periods have a constant duration in ticks and support O(1) slot indexing:
 | `Day` | 24 hours |
 | `Week` | 7 days |
 
-`SlotTimeSeries<T>` caches the fixed duration and UTC anchor for these periods.
+`TimeSeries<T>` caches the fixed duration and UTC anchor for these periods.
 
 ### Calendar-Length Periods
 
@@ -53,11 +53,11 @@ These periods have variable durations (e.g., months have 28–31 days) and are h
 | `HalfYear` | Jan 1 or Jul 1 |
 | `Year` | Jan 1 |
 
-Calendar periods are supported by `SortedArrayTimeSeries<T>`, `SlotTimeSeries<T>`, and `StepwiseTimeSeries<T>`, and as aggregation targets.
+All regular profiles support calendar periods as source grids and aggregation targets.
 
 ## Canonical UTC Alignment
 
-Every standard period uses the same canonical UTC grid in `SortedArrayTimeSeries`, `SlotTimeSeries`, and `StepwiseTimeSeries`. Alignment is determined by the represented UTC instant, so a timestamp with a non-zero offset is accepted when its UTC instant lies on the grid. Stored and enumerated timestamps are returned in UTC.
+Every standard period uses the same canonical UTC grid across all profiles. Alignment is determined by the represented UTC instant, so a timestamp with a non-zero offset is accepted when its UTC instant lies on the grid. Stored and enumerated timestamps are returned in UTC.
 
 Fixed-length periods compute an **absolute slot index** using:
 
@@ -84,7 +84,7 @@ Where `anchor` is the Unix epoch, except for `Week`, whose anchor is Monday, Jan
 This means timestamps must be exactly aligned to the period grid:
 
 ```csharp
-var series = new SortedArrayTimeSeries<double>(Period.Hour);
+var series = TimeSeries<double>.Create(Period.Hour);
 
 // ✅ Aligned to the hour
 series[new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero)] = 1.0;
@@ -93,14 +93,11 @@ series[new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero)] = 1.0;
 series[new DateTimeOffset(2024, 1, 1, 12, 30, 0, TimeSpan.Zero)] = 2.0;
 ```
 
-`SlotTimeSeries` with `AlignMode.Truncate` is the exception to strict input validation: it floors point inputs and both `SetSegment` boundaries to canonical bucket boundaries before operating. The other families, and `SlotTimeSeries` with `AlignMode.Strict`, reject off-grid timestamps and segment boundaries.
+Pass `new TimeSeriesOptions { AlignMode = AlignMode.Truncate }` to `Create` to floor point inputs and both segment boundaries. The default `AlignMode.Strict` rejects off-grid inputs. A segment must still have a positive width after truncation.
 
-`Period.NonStandard` has no grid and remains unrestricted. It is supported by `SortedArrayTimeSeries` for arbitrary timestamps.
+`TimeSeries<double>.CreateIrregular()` is equivalent to `TimeSeries<double>.Create(Period.NonStandard)`. It preserves exact UTC ticks. Truncation requires a grid and is rejected for irregular data.
 
-> [!IMPORTANT]
-> This canonical model is a compatibility break from versions that let the first `SortedArrayTimeSeries` write define a reference-relative grid. A timestamp such as `2024-01-01T00:02:03Z` is now rejected immediately for `Period.FiveMinutes`, even if every later timestamp would have repeated that two-minute, three-second phase. Use canonical timestamps, truncate before writing when that matches your application policy, or use `Period.NonStandard` for genuinely irregular data.
-
-The former public `PeriodConverter` validation helper has been removed with this change. Alignment is now an internal invariant of the time-series implementations rather than a caller-configurable reference comparison.
+Use `PeriodGrid.IsAligned`, `PeriodGrid.FloorToBucket` and `PeriodGrid.AddPeriods` to check boundaries and advance timestamps.
 
 ## Bucket Flooring for Aggregation
 

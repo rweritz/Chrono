@@ -1,62 +1,22 @@
-# Choosing A Time-Series Type
+# Choosing a profile
 
-Chrono has several storage types because time-series workloads differ in more than point count. Choose based on the shape of the timeline, the meaning of missing slots, and whether the series has a bounded logical range.
+Choose the timestamp semantics first. If observations arrive at arbitrary instants and must retain their exact timestamps, use `TimeSeries<T>.CreateIrregular()`. A standard period enforces a UTC grid. All three regular profiles support the same point edits, gaps, range operations, runs and arithmetic.
 
-## Quick Choice
+| Workload | Start with | What to watch |
+| --- | --- | --- |
+| Dense measurements with frequent reads, changes or vector arithmetic | `Performance` | Capacity covers the distance between the earliest and latest slots, including gaps. Prepending can shift the window. |
+| Regular observations with gaps, repeated values or bursts of edits | `Balanced` | Each occupied page needs block metadata. Call `Optimize()` after shuffled writes or bulk changes. |
+| Long constant spans or strict limits on retained buffers after edits | `MemoryEfficient` | Eager compaction can increase transient allocation and CPU time, especially during random edits. |
+| Exact event times with no regular period | `CreateIrregular()` | Binary search takes logarithmic time. Inserting in the middle moves the tail of both arrays. Grid-only operations require explicit bucketing. |
 
-| Workload | Recommended type | Why |
-|---|---|---|
-| Dense, fixed-step data with a known regular period | `SlotTimeSeries<T>` | O(1) slot addressing and compact presence tracking make dense reads and arithmetic fast. |
-| Fixed-step data with gaps or misses | `SlotTimeSeries<T>` for a compact window, `SortedArrayTimeSeries<T>` for wide gaps | A slot array reserves space for every position between the first and last observations. |
-| Irregular or very wide sparse timestamps | `SortedArrayTimeSeries<T>` | Stores explicit points without allocating the empty range. Ordered data is compact and predictable. |
-| Calendar periods such as month or year | `SlotTimeSeries<T>` | Calendar addressing uses whole months and supports strict or truncating alignment. |
-| A bounded range with long runs of the same value | `StepwiseTimeSeries<T>` | Stores change points instead of every logical slot and exposes the logical range explicitly. |
-| Operations mixing storage families | Use `Try*As...` when the output shape matters | Chrono routes mixed-family operations safely, while explicit specialization lets callers request a result representation. |
+## How value distribution affects storage
 
-These are starting points, not guarantees. Run the benchmark scenario that matches your data shape with your own point counts, value type, and operation mix before making a production choice.
+The default `Performance` profile uses a contiguous array and one presence bit per slot. With capacity reserved for 4,096 doubles, the two array payloads total 33,280 bytes, regardless of occupancy.
 
-## Storage and performance
+Adaptive profiles divide the grid into 64-slot blocks in pages of 1,024 slots. They allocate pages only where there are observations. A presence mask records gaps independently from the values. Blocks can hold one constant, a sparse array, run values, a small dictionary or 64 dense values.
 
-For example, one day of five-minute readings spans 288 slots. A slot series can address each reading directly. Two readings a year apart span more than 100,000 slots on the same grid. A sorted array stores just the two timestamps and values, with O(log n) lookup.
+- In an ordered load, both adaptive profiles compact the previous block when advancing. `Balanced` can leave edited blocks expanded. `MemoryEfficient` also repacks random edits and stores a full uniform page in one block.
+- For 4,096 identical doubles the measured array payloads were 3,300 bytes for `Balanced` and 420 bytes for `MemoryEfficient`. With a different value in every slot both grew to 36,068 bytes.
+- For 64 scattered observations across 65,536 slots, sorted arrays used 1,024 bytes. The paged profiles needed about 31 KiB and the contiguous window needed 520 KiB. Choose an irregular series only if giving up the grid contract fits the application.
 
-Use `Period.NonStandard` with sorted arrays for arbitrary timestamps. Use a stepwise series when a value persists until the next change. Missing slots in either sparse implementation stay absent.
-
-See the [arithmetic measurements](../../benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticResults.md) and [benchmark guide](benchmarks.md) for timings and workload definitions.
-
-### Dense ordered lookup
-
-Mean time in microseconds to read every observation in a five-minute series of `double` values. The uncertainty is the half-width of BenchmarkDotNet's 99.9% confidence interval. Neither implementation allocated managed memory during lookup.
-
-| Storage | 1,000 points | 10,000 points | 100,000 points |
-|---|---:|---:|---:|
-| `SlotTimeSeries<double>` | 3.39 ± 0.08 | 35.97 ± 3.93 | 344.57 ± 12.87 |
-| `SortedArrayTimeSeries<double>` | 21.43 ± 1.87 | 454.82 ± 40.17 | 4,668.12 ± 73.40 |
-
-Measured on an AMD EPYC 9V74 running Debian 13, .NET SDK 10.0.104 and BenchmarkDotNet 0.13.12. This workload measures a dense scan by timestamp. For sparse data, also measure the memory needed to store the full window.
-
-## Choosing a benchmark
-
-| Question | Run | What to compare |
-|---|---|---|
-| Is a regular dense grid worth a slot array? | `*DenseFixedStepBenchmarks*` | `Slot` versus `SortedArray` for your dominant operation. |
-| How do misses affect a fixed grid? | `*GappedFixedStepBenchmarks*` | Vary `Occupancy` and compare hit/miss/mixed lookup, aggregation, and resampling. |
-| Does the empty range dominate memory or setup? | `*SparseIrregularBenchmarks*` | Compare wide and clustered shapes; include insert, remove, lookup, and aggregate operations. |
-| Are month/year boundaries the bottleneck? | `*CalendarPeriodBenchmarks*` | Compare `Slot` and `SortedArray`. Use truncate-mode cases only when that is your alignment policy. |
-| Is the data mostly runs rather than observations? | `*StepwiseBenchmarks*` | Compare logical lookup and change-point writes against the materialized sparse equivalents. |
-| What happens when inputs use different families? | `*MixedFamily*` | Compare default routing with explicit `Try...AsSlotTimeSeries` and `Try...AsBoundedStepwiseTimeSeries` results. |
-
-## Running The Suite
-
-Run all discovered scenarios with the standard BenchmarkDotNet job. This is a large suite and can take a long time because each parameterized method is measured separately:
-
-```bash
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --filter "*Benchmarks*"
-```
-
-To reproduce the ordered lookup comparison, run the filtered benchmark.
-
-```bash
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --filter "*DenseFixedStepBenchmarks.OrderedLookup*" --inProcess --warmupCount 3 --iterationCount 6 --iterationTime 120
-```
-
-BenchmarkDotNet writes reports below `BenchmarkDotNet.Artifacts/`. Do not compare results across machines without recording the runtime, CPU features, operating system, job, point counts, and scenario parameters.
+Use [the full measurements](../../benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.md) to compare lookup, edits, arithmetic, aggregation and enumeration on the closest data shape. The [benchmark guide](benchmarks.md) explains how to rerun the comparison.

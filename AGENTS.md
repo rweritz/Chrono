@@ -19,28 +19,26 @@ dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Be
 
 ## Architecture
 
-This is a .NET 10 library comparing time-series data structure implementations. All implementations share a single interface and are benchmarked against each other.
+Chrono is a .NET 10 library for numeric time series. `TimeSeries<T>.Create` is the factory for regular periods. `CreateIrregular()` and `Period.NonStandard` select internal sorted arrays. The shared read contract is `IReadOnlyTimeSeries<T>`.
 
-**`ITimeSeries<T> where T : struct`** - the central abstraction. Exposes period-aligned `DateTimeOffset -> T` storage with `MinDate`/`MaxDate` range tracking. The `Add()` method is defined on the interface but intentionally unimplemented (`NotImplementedException`) in all current implementations - use the indexer instead.
+All regular profiles use explicit observations. A point assignment writes one value. A segment fills a half-open interval and gaps break runs. Internal storage lives under `src/Chrono.TimeSeries/Internal/Storage`.
 
-Three implementations exist in `Chrono.TimeSeries`:
-
-| Class | Backend | Notes |
-|---|---|---|
-| `SortedArrayTimeSeries<T>` | Sorted parallel arrays (`long[]` keys + `T[]` values) | General-purpose sparse/irregular storage with binary-search lookup |
-| `SlotTimeSeries<T>` | Contiguous slot array + presence bitset | O(1) addressing for fixed and calendar periods, with strict or truncating alignment |
-| `StepwiseTimeSeries<T>` | Ordered change points | Dense logical reads over a bounded range |
+| Profile | Regular storage |
+| --- | --- |
+| `Performance` (default) | Contiguous slot window and presence bitset |
+| `Balanced` | Adaptive pages with compression of completed blocks |
+| `MemoryEfficient` | Adaptive pages with eager edit compaction and uniform page compression |
 
 **Period geometry** - every standard `Period` uses one canonical UTC-aligned grid across all implementations. Weeks are Monday-aligned, calendar periods begin at their UTC calendar boundary, and `NonStandard` remains unrestricted. Validation, slot conversion, bucket flooring, and progression live in the internal `PeriodGeometry` module.
 
-**Benchmark focus** - current benchmark coverage is organized by workload scenario: dense fixed-step, gapped fixed-step, sparse irregular, calendar-period, bounded stepwise, and mixed-family operations. The benchmark project uses `BenchmarkSwitcher` so filters such as `--filter *DenseFixedStep*` can run individual scenarios.
+**Benchmark focus** - current benchmark coverage is organized by workload scenario: dense fixed-step, gapped fixed-step, sparse irregular, calendar-period, repeated values, and mixed-profile operations. The benchmark project uses `BenchmarkSwitcher` so filters such as `--filter *DenseFixedStep*` can run individual scenarios.
 
 ## Conventions
 
 - **Namespaces**: `Chrono.TimeSeries` (core), `Chrono.TimeSeries.RedBlack` (tree internals)
 - **Private fields**: underscore-prefixed (`_keys`, `_values`, `_reference`)
 - **Test classes**: named `[ClassName]Test`; use xUnit `[Fact]` with FluentAssertions
-- **Custom assertions**: `TimeSeriesAssertions` extends `ReferenceTypeAssertions<ITimeSeries<double>>`; accessed via `ShouldExtensions.Should()` on `ITimeSeries<double>`
+- **Custom assertions**: `TimeSeriesAssertions<T>` in `Chrono.Testing` supports `series.Should()` on `TimeSeries<T>` and `IReadOnlyTimeSeries<T>`
 - **Nullable + implicit usings** are enabled in all three projects
 - **Benchmark classes** are scenario-focused types with `[Benchmark]`-attributed public methods; `Program.cs` runs all discovered benchmarks by default and honors BenchmarkDotNet CLI filters when arguments are provided.
 

@@ -7,9 +7,9 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 ## Features
 
 - **Generic numeric types** — works with `int`, `double`, `decimal`, and any `INumber<T>` type
-- **Two sparse storage strategies** — `SlotTimeSeries<T>`, `SortedArrayTimeSeries<T>`
-- **Bounded stepwise series** — `StepwiseTimeSeries<T>` for dense logical reads with compressed change-points
-- **Calendar-aware storage** — `SlotTimeSeries<T>` supports fixed and calendar periods with strict alignment or truncation
+- **One series class** — create `TimeSeries<T>` for a regular UTC grid or exact irregular timestamps
+- **Three regular profiles** — use contiguous slots for speed or adaptive blocks for gaps and repeated values
+- **Segments and runs** — fill ranges, remove observations and enumerate adjacent equal values
 - **Period alignment** — one canonical UTC grid from 5 minutes to yearly, with Monday weeks and optional truncation (`AlignMode`)
 - **Arithmetic operations** — element-wise Add, Subtract, Multiply, Divide between series, plus scalar operations
 - **SIMD-accelerated math** — vectorized fast paths for `double` and `int` operations
@@ -26,7 +26,7 @@ dotnet add package Chrono.TimeSeries
 using Chrono.TimeSeries;
 
 // Create a 5-minute interval time series
-var series = new SlotTimeSeries<double>(Period.FiveMinutes);
+var series = TimeSeries<double>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
 
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 for (int i = 0; i < 12; i++)
@@ -39,30 +39,27 @@ var hourly = TimeSeriesAggregation.Sum(series, Period.Hour);
 var scaled = TimeSeriesMath.Multiply(series, 2.0);
 ```
 
-## Arithmetic operators
+## Storage and arithmetic
 
-Use `+`, `-`, `*` and `/` with any pair of `SlotTimeSeries<T>`, `SortedArrayTimeSeries<T>` and `StepwiseTimeSeries<T>` in either order. Both series must have the same numeric type `T` and period. All four operators also accept a scalar of type `T` on the right only.
+Choose a profile at creation time. `Performance` is the default for compact, frequently edited grids. `Balanced` compresses completed blocks and skips empty pages. `MemoryEfficient` also compacts random edits and uniform pages. Use `CreateIrregular()` for arbitrary timestamps.
 
 ```csharp
 var hour = DateTimeOffset.UnixEpoch;
-var load = new SlotTimeSeries<double>(Period.Hour) { [hour] = 12 };
-var solar = new SlotTimeSeries<double>(Period.Hour) { [hour] = 3 };
+var load = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+load.SetSegment(hour, hour.AddDays(1), 12);
+load.Remove(hour.AddHours(1)); // A gap splits the run. Count is now 23.
 
-var result = (load - solar) * 2d; // result[hour] is 18
-// Equivalent to TimeSeriesMath.Multiply(TimeSeriesMath.Subtract(load, solar), 2d)
+var solar = TimeSeries<double>.Create(Period.Hour);
+solar[hour] = 3;
+var result = (load - solar) * 2d; // One point with value 18
+
+var events = TimeSeries<double>.CreateIrregular();
+events[hour.AddSeconds(17)] = 4;
 ```
 
-Operators return a new series and leave the inputs unchanged. Series pairs use `MissingValuePolicy.Intersection`, so only timestamps with values in both series contribute. To choose another policy, call a method such as `TimeSeriesMath.Subtract(load, solar, MissingValuePolicy.UnionWithZero)`.
+Operators `+`, `-`, `*` and `/` accept another series with the same period and numeric type or a scalar on the right. They return a new series. Pairs use the intersection of timestamps. Use `TimeSeriesMath.Subtract(load, solar, MissingValuePolicy.UnionWithZero)` to include timestamps present on only one side.
 
-Same-type pairs and scalar operations keep the concrete series type, so you can chain operators. Mixed pairs return `IReadOnlySparseTimeSeries<T>` backed by a sorted array.
-
-C# resolves operators from the declared operand types. These operators are unavailable on interface-typed variables and intermediate results. Use the `TimeSeriesMath` overloads for `IReadOnlySparseTimeSeries<T>` and `IBoundedStepwiseTimeSeries<T>` to continue a calculation.
-
-```csharp
-var adjustment = new SortedArrayTimeSeries<double>(Period.Hour) { [hour] = 1 };
-var mixed = load - adjustment; // IReadOnlySparseTimeSeries<double>
-var scaled = TimeSeriesMath.Multiply(mixed, 2d);
-```
+See the [migration guide](docs/users/time-series-types.md#migrating-from-the-previous-api) for the removed constructors, stepwise ranges and interfaces.
 
 ## Extension packages
 
@@ -78,7 +75,7 @@ The formulas package includes the named series and core packages as dependencies
 For detailed guides and API explanations, see the [**full documentation**](docs/users/index.md):
 
 - [Getting Started](docs/users/getting-started.md) — installation & first time series
-- [Time Series Types](docs/users/time-series-types.md) — sparse types plus `StepwiseTimeSeries<T>`
+- [Time Series Types](docs/users/time-series-types.md) — factories, profiles and migration
 - [Periods & Alignment](docs/users/periods-and-alignment.md) — period enum, validation, and slot math
 - [Arithmetic Operations](docs/users/arithmetic-operations.md) — binary & scalar math, missing value policies
 - [Aggregation](docs/users/aggregation.md) — Sum, Average, Min, Max, Count across time buckets
@@ -86,9 +83,9 @@ For detailed guides and API explanations, see the [**full documentation**](docs/
 
 ## Benchmarks
 
-Measured with [BenchmarkDotNet](https://github.com/dotnet/BenchmarkDotNet) on .NET 10. The current benchmark project uses a scenario suite covering dense fixed-step, gapped fixed-step, sparse irregular, calendar-period, bounded stepwise, and mixed-family workloads. Each scenario class includes memory diagnostics and deterministic data generation.
+See the [profile comparison](benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.md) for timings and memory across dense, gapped, repeated, calendar and irregular data. The [benchmark guide](docs/users/benchmarks.md) explains how to rerun the matrix and filter BenchmarkDotNet scenarios.
 
-Run the full suite:
+Run the full suite with BenchmarkDotNet.
 
 ```bash
 dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release
@@ -101,7 +98,7 @@ dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Be
 dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --filter "*DenseFixedStepBenchmarks*"
 ```
 
-See the [full benchmark guide](docs/users/benchmarks.md) for scenario membership rules and filter examples.
+See the [full benchmark guide](docs/users/benchmarks.md) for measurement details and filter examples.
 
 ## Requirements
 

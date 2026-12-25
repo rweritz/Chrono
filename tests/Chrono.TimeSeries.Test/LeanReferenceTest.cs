@@ -16,7 +16,7 @@ public class LeanReferenceTest
     };
 
     private record Step(int Start, int EndExclusive, int Value, int[] Reads, int?[] Points);
-    private record StepwiseCase(int Size, int Initial, Step[] Steps);
+    private record SegmentCase(int Size, int Initial, Step[] Steps);
     private record GeometryCase(string Period, bool Months, long Offset, long Slot, long Floor);
     private record Change(int Index, int? Value);
     private record SparseCase(Change[] Left, Change[] Right, int?[] LeftReads, int?[] RightReads,
@@ -32,24 +32,46 @@ public class LeanReferenceTest
 
     private static DateTimeOffset At(int slot) => DateTimeOffset.UnixEpoch.AddMinutes(5 * slot);
 
-    [Fact]
-    public void SegmentWrites_ShouldMatchLeanReadsAndCanonicalChangePointsAfterEveryWrite()
+    [Theory]
+    [InlineData(TimeSeriesProfile.Performance)]
+    [InlineData(TimeSeriesProfile.Balanced)]
+    [InlineData(TimeSeriesProfile.MemoryEfficient)]
+    public void SegmentWrites_ShouldMatchLeanPointsAndRunsAfterEveryWrite(TimeSeriesProfile profile)
     {
-        foreach (var (index, row) in Cases<StepwiseCase>("stepwise").Index())
+        foreach (var (index, row) in Cases<SegmentCase>("stepwise").Index())
         {
-            var series = new StepwiseTimeSeries<int>(Period.FiveMinutes, At(0), At(row.Size - 1), row.Initial);
+            var series = TimeSeries<int>.Create(Period.FiveMinutes, profile);
+            series.SetSegment(At(0), At(row.Size), row.Initial);
             row.Steps.Should().NotBeEmpty();
             foreach (var (number, step) in row.Steps.Index())
             {
-                using var scope = new AssertionScope($"stepwise case {index}, write {number}");
+                using var scope = new AssertionScope($"segment case {index}, write {number}");
                 series.SetSegment(At(step.Start), At(step.EndExclusive), step.Value);
+                series.Optimize();
 
-                series.LogicalSlotCount.Should().Be(row.Size);
+                series.Count.Should().Be(row.Size);
                 Enumerable.Range(0, row.Size).Select(i => series[At(i)]).Should().Equal(step.Reads);
+                series.GetPoints().Should().Equal(step.Reads.Select((v, i) => new TimeSeriesPoint<int>(At(i), v)));
                 step.Points.Should().HaveCount(row.Size);
-                series.GetChangePoints().Should().Equal(StoredPoints(step.Points, 1));
+                series.GetRuns().Should().Equal(ExpectedRuns(step.Points));
             }
         }
+    }
+
+    private static IEnumerable<TimeSeriesRun<int>> ExpectedRuns(int?[] points)
+    {
+        // Lean includes an inclusive terminal marker, even if the last value is unchanged.
+        var start = 0;
+        var current = points[0]!.Value;
+        for (var i = 1; i < points.Length; i++)
+        {
+            if (points[i] is not int next || next == current)
+                continue;
+            yield return new TimeSeriesRun<int>(At(start), At(i), current);
+            start = i;
+            current = next;
+        }
+        yield return new TimeSeriesRun<int>(At(start), At(points.Length), current);
     }
 
     [Fact]
@@ -73,20 +95,20 @@ public class LeanReferenceTest
     }
 
     [Fact]
-    public void SparseStorageAdditionAndSums_ShouldMatchLeanAcrossBackends()
+    public void SparseStorageAdditionAndSums_ShouldMatchLeanAcrossProfiles()
     {
         foreach (var (index, row) in Cases<SparseCase>("sparse").Index())
         {
-            foreach (var left in CreateBackends())
+            foreach (var left in CreateSeries())
             {
-                using var scope = new AssertionScope($"sparse case {index}, {left.GetType().Name}");
+                using var scope = new AssertionScope($"sparse case {index}, {left.Profile}");
                 Replay(left, row.Left);
                 CheckSparse(left, row.LeftReads, 1);
                 CheckSparse(TimeSeriesAggregation.Sum(left, Period.QuaterHour), row.Sums, 3);
 
-                foreach (var right in CreateBackends())
+                foreach (var right in CreateSeries())
                 {
-                    using var pair = new AssertionScope($"right {right.GetType().Name}");
+                    using var pair = new AssertionScope($"right {right.Profile}");
                     Replay(right, row.Right);
                     CheckSparse(right, row.RightReads, 1);
                     CheckSparse(TimeSeriesMath.Add(left, right, MissingValuePolicy.Intersection), row.Intersection, 1);
@@ -96,13 +118,10 @@ public class LeanReferenceTest
         }
     }
 
-    private static ISparseTimeSeries<int>[] CreateBackends() =>
-    [
-        new SortedArrayTimeSeries<int>(Period.FiveMinutes),
-        new SlotTimeSeries<int>(Period.FiveMinutes)
-    ];
+    private static IEnumerable<TimeSeries<int>> CreateSeries() =>
+        Enum.GetValues<TimeSeriesProfile>().Select(profile => TimeSeries<int>.Create(Period.FiveMinutes, profile));
 
-    private static void Replay(ISparseTimeSeries<int> series, Change[] changes)
+    private static void Replay(TimeSeries<int> series, Change[] changes)
     {
         foreach (var change in changes)
         {
@@ -113,7 +132,7 @@ public class LeanReferenceTest
         }
     }
 
-    private static void CheckSparse(IReadOnlySparseTimeSeries<int> series, int?[] expected, int stride)
+    private static void CheckSparse(TimeSeries<int> series, int?[] expected, int stride)
     {
         series.GetPoints().Should().Equal(StoredPoints(expected, stride));
         foreach (var (i, value) in expected.Index())

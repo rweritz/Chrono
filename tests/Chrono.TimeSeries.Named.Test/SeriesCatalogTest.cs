@@ -37,7 +37,7 @@ public class SeriesCatalogTest
     [Fact]
     public void InMemoryCatalogInfersPeriodAndKeepsLiveData()
     {
-        var data = new SortedArrayTimeSeries<decimal>(Period.Day);
+        var data = TimeSeries<decimal>.Create(Period.Day);
         var catalog = new SeriesCatalog<decimal>();
 
         var descriptor = catalog.Add("price", "Daily price", "EUR", data);
@@ -57,11 +57,11 @@ public class SeriesCatalogTest
         var original = new SeriesDescriptor(Guid.NewGuid(), "a", "One", "", Period.Day);
         var duplicate = new SeriesDescriptor(repeatId ? original.Id : Guid.NewGuid(),
             repeatId ? "b" : original.Name, "Two", "", Period.Day);
-        var data = new SortedArrayTimeSeries<int>(Period.Day);
+        var data = TimeSeries<int>.Create(Period.Day);
         var catalog = new SeriesCatalog<int>();
         catalog.Add(new NamedTimeSeries<int>(original, data));
 
-        var conflict = new NamedTimeSeries<int>(duplicate, new SortedArrayTimeSeries<int>(Period.Day));
+        var conflict = new NamedTimeSeries<int>(duplicate, TimeSeries<int>.Create(Period.Day));
         catalog.Invoking(c => c.Add(conflict)).Should().Throw<ArgumentException>();
 
         catalog.GetAll().Should().ContainSingle().Which.Should().Be(original);
@@ -76,7 +76,7 @@ public class SeriesCatalogTest
     public void RequiresMatchingPeriods()
     {
         var descriptor = new SeriesDescriptor(Guid.NewGuid(), "a", "One", "", Period.Day);
-        var data = new SortedArrayTimeSeries<int>(Period.Hour);
+        var data = TimeSeries<int>.Create(Period.Hour);
 
         Action create = () => new NamedTimeSeries<int>(descriptor, data);
         create.Should().Throw<ArgumentException>();

@@ -5,7 +5,7 @@ The `TimeSeriesAggregation` static class rolls up time series data from a finer 
 ## Quick Example
 
 ```csharp
-var series = new SlotTimeSeries<int>(Period.FiveMinutes);
+var series = TimeSeries<int>.Create(Period.FiveMinutes);
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
 // 12 five-minute data points (one hour of data)
@@ -32,14 +32,14 @@ Five built-in aggregation kinds are available, each with a convenience method:
 | `TimeSeriesAggregation.Average(source, targetPeriod)` | Arithmetic mean of values in each bucket | Same as input |
 | `TimeSeriesAggregation.Min(source, targetPeriod)` | Minimum value in each bucket | Same as input |
 | `TimeSeriesAggregation.Max(source, targetPeriod)` | Maximum value in each bucket | Same as input |
-| `TimeSeriesAggregation.Count(source, targetPeriod)` | Number of explicit sparse points or bounded-stepwise logical slots in each bucket, depending on the source family | `int` |
+| `TimeSeriesAggregation.Count(source, targetPeriod)` | Number of present observations in each bucket | `int` |
 
 ### Min and Max
 
 `Min` and `Max` require the additional `IMinMaxValue<T>` constraint. All built-in numeric types (`int`, `double`, `decimal`, etc.) satisfy this:
 
 ```csharp
-var series = new SortedArrayTimeSeries<decimal>(Period.FiveMinutes);
+var series = TimeSeries<decimal>.Create(Period.FiveMinutes);
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
 for (int i = 0; i < 12; i++)
@@ -64,7 +64,7 @@ public interface IAggregator<TIn, TOut>
 }
 ```
 
-### Example: Weighted Average Aggregator
+### Example of a weighted sum
 
 ```csharp
 public struct WeightedSumAggregator : IAggregator<double, double>
@@ -129,52 +129,30 @@ When aggregating a fixed-length period into a calendar period (e.g., hourly → 
 var monthly = TimeSeriesAggregation.Sum(hourlySeries, Period.Month);
 ```
 
-### Sparse Aggregation
+### Gaps, repeated values and irregular observations
 
-`SortedArrayTimeSeries` aggregation always uses bucket flooring (either fixed or calendar). The output is a new `SortedArrayTimeSeries`:
+Every present observation contributes once. A filled day of 24 hourly values of 5 gives a count of 24, a sum of 120 and an average of 5. Removing an hour reduces the count to 23 and sum to 115. Compression preserves the order of values passed to sums, averages and custom aggregators.
 
-```csharp
-var sparse = new SortedArrayTimeSeries<double>(Period.FiveMinutes);
-// ... populate ...
-
-var hourly = TimeSeriesAggregation.Sum(sparse, Period.Hour);
-// Returns SortedArrayTimeSeries<double> with Period.Hour
-```
-
-The same sparse semantics are also available through `IReadOnlySparseTimeSeries<T>` overloads. Aggregation only sees explicitly stored points; it does not infer carried-forward values between them.
-
-### Bounded Stepwise Aggregation
-
-`IBoundedStepwiseTimeSeries<T>` aggregation rolls up dense logical reads across the source logical range and returns a `StepwiseTimeSeries<T>` at the target period. Because every aligned slot inside the logical range contributes, aggregation reflects the effective stepwise values rather than only the stored change-points.
-
-That family distinction also applies to `TimeSeriesAggregation.Count(...)`: sparse inputs count explicit points, while bounded stepwise inputs count logical slots inside the logical range.
-
-For example, an hourly value of 5 held over one full UTC day gives a daily count of 24, a sum of 120 and an average of 5. Explicit resampling to a day rejects those 24 observations in one bucket.
-
-`StepwiseTimeSeries<T>` splits constant runs at bucket boundaries and writes canonical change-points directly. Count uses the number of slots in each bucket. Min and max compare once per run fragment. Sum, average and custom aggregators still process each observation in order to preserve rounding, overflow and custom behavior.
-
-## SlotTimeSeries vs SortedArrayTimeSeries Aggregation
-
-Both series types have full aggregation support with the same method names:
+Regular inputs retain their profile. For irregular inputs the target uses `Balanced` to avoid reserving an entire window between distant observations. All results use strict alignment. `Period.NonStandard` cannot be a target because it has no bucket boundaries.
 
 ```csharp
-// SlotTimeSeries input → SlotTimeSeries output
-SlotTimeSeries<T> result = TimeSeriesAggregation.Sum(regularSeries, Period.Hour);
-
-// SortedArrayTimeSeries input → SortedArrayTimeSeries output
-SortedArrayTimeSeries<T> sparseResult = TimeSeriesAggregation.Sum(sparseSeries, Period.Hour);
+var events = TimeSeries<double>.CreateIrregular();
+events[DateTimeOffset.UnixEpoch.AddSeconds(17)] = 3;
+var hourly = events.Sum(Period.Hour);
 ```
 
-These concrete overloads preserve the storage type. Passing a series as `IReadOnlySparseTimeSeries<T>` yields a sorted array. Use `TryAggregateAsSlotTimeSeries` or `TryResampleAsSlotTimeSeries` to request slot storage for a standard target period.
+### Explicit resampling
+
+`source.Resample(targetPeriod)` floors each timestamp to its target bucket. Empty buckets remain absent. A second observation in a bucket throws `InvalidOperationException`. Choose an aggregation function when multiple values can land together.
 
 ## Empty Series
 
 Aggregating an empty series returns a new empty series of the target period:
 
 ```csharp
-var empty = new SlotTimeSeries<double>(Period.FiveMinutes);
+var empty = TimeSeries<double>.Create(Period.FiveMinutes);
 var result = TimeSeriesAggregation.Sum(empty, Period.Hour);
-Console.WriteLine(result.ExplicitPointCount); // 0
+Console.WriteLine(result.Count); // 0
 ```
 
 ## Handling Gaps
@@ -182,7 +160,7 @@ Console.WriteLine(result.ExplicitPointCount); // 0
 Aggregation only produces output buckets that contain at least one source data point. If a bucket has no source values (e.g., an hour with no 5-minute readings), it is simply absent from the result:
 
 ```csharp
-var series = new SlotTimeSeries<int>(Period.FiveMinutes);
+var series = TimeSeries<int>.Create(Period.FiveMinutes);
 series[hour0.AddMinutes(0)] = 1;
 series[hour0.AddMinutes(5)] = 2;
 // hour1 has no data

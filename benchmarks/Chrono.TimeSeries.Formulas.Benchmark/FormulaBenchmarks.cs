@@ -18,8 +18,8 @@ public class FormulaBenchmarks
     public void Setup()
     {
         var catalog = new SeriesCatalog<double>();
-        var demand = new SlotTimeSeries<double>(Period.Hour);
-        var generation = new SortedArrayTimeSeries<double>(Period.Hour);
+        var demand = TimeSeries<double>.Create(Period.Hour);
+        var generation = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.Balanced);
         for (int i = 0; i < Hours; i++)
         {
             var at = DateTimeOffset.UnixEpoch.AddHours(i);
@@ -46,5 +46,5 @@ public class FormulaBenchmarks
     public int StreamDailyAverages() => FormulaEngine.Evaluate(_formula, _inputs).Count();
 
     [Benchmark]
-    public IReadOnlySparseTimeSeries<double> MaterializeDailyAverages() => _engine.Evaluate(_formula);
+    public IReadOnlyTimeSeries<double> MaterializeDailyAverages() => _engine.Evaluate(_formula);
 }

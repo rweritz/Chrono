@@ -9,11 +9,9 @@ public sealed class TimeSeriesFluentAssertionsUsageTest
     public void DoubleSeriesShouldResolveToPublicChronoTestingFluentAssertions()
     {
         var start = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = new SortedArrayTimeSeries<double>(Period.Hour)
-        {
-            [start] = 1.0,
-            [start.AddHours(1)] = 2.0
-        };
+        var series = TimeSeries<double>.Create(Period.Hour);
+        series[start] = 1.0;
+        series[start.AddHours(1)] = 2.0;
 
         series.Should()
             .HaveCount(2)

@@ -8,7 +8,7 @@ namespace Chrono.Testing.Test;
 public sealed class ChronoTimeSeriesGeneratorTest
 {
     [Fact]
-    public void ConstantBuildsRequestedShapeWithConfiguredPeriodStartCountAndValue()
+    public void ConstantBuildsRequestedProfileWithConfiguredPeriodStartCountAndValue()
     {
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -18,12 +18,12 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithStart(start)
             .WithCount(3)
             .Constant(12.5)
-            .AsSlot()
+            .WithProfile(TimeSeriesProfile.Balanced)
             .Build();
 
-        series.Should().BeOfType<SlotTimeSeries<double>>();
+        series.Profile.Should().Be(TimeSeriesProfile.Balanced);
         series.Period.Should().Be(Period.Day);
-        series.ExplicitPointCount.Should().Be(3);
+        series.Count.Should().Be(3);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 12.5),
             new TimeSeriesPoint<double>(start.AddDays(1), 12.5),
@@ -42,7 +42,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithCount(5)
             .WithSeed(42)
             .RandomWalk(100m, 2m)
-            .AsSortedArray()
+            .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
         var second = ChronoTimeSeriesGenerator
@@ -52,12 +52,12 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithCount(5)
             .WithSeed(42)
             .RandomWalk(100m, 2m)
-            .AsSortedArray()
+            .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        first.Should().BeOfType<SortedArrayTimeSeries<decimal>>();
+        first.Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
         first.Period.Should().Be(Period.Hour);
-        first.ExplicitPointCount.Should().Be(5);
+        first.Count.Should().Be(5);
         first.GetPoints().Select(point => point.Timestamp).Should().Equal(
             start,
             start.AddHours(1),
@@ -78,10 +78,10 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithStart(start)
             .WithCount(4)
             .LinearTrend(10, 3)
-            .AsSlot()
+            .WithProfile(TimeSeriesProfile.Balanced)
             .Build();
 
-        series.Should().BeOfType<SlotTimeSeries<int>>();
+        series.Profile.Should().Be(TimeSeriesProfile.Balanced);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 10),
             new TimeSeriesPoint<int>(start.AddMonths(1), 13),
@@ -100,7 +100,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithStart(start)
             .WithCount(5)
             .StepFunction(2, 1, 5, 2)
-            .AsSortedArray()
+            .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
         series.GetPoints().Should().Equal(
@@ -124,7 +124,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithSeed(99)
             .Constant(7.0)
             .Sparse(0.45)
-            .AsSortedArray()
+            .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
         var second = ChronoTimeSeriesGenerator
@@ -135,7 +135,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithSeed(99)
             .Constant(7.0)
             .Sparse(0.45)
-            .AsSortedArray()
+            .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
         var differentSeed = ChronoTimeSeriesGenerator
@@ -146,12 +146,12 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithSeed(100)
             .Constant(7.0)
             .Sparse(0.45)
-            .AsSortedArray()
+            .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
         first.GetPoints().Should().Equal(second.GetPoints());
         first.GetPoints().Should().NotEqual(differentSeed.GetPoints());
-        first.ExplicitPointCount.Should().BeGreaterThan(0).And.BeLessThan(12);
+        first.Count.Should().BeGreaterThan(0).And.BeLessThan(12);
 
         var explicitTimestamps = first.GetPoints().Select(point => point.Timestamp).ToHashSet();
         var missingTimestamp = Enumerable.Range(0, 12)
@@ -212,7 +212,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithAmplitude(10.0)
             .WithCycleLength(4)
             .WithBaseline(50.0)
-            .AsSlot()
+            .WithProfile(TimeSeriesProfile.Balanced)
             .Build();
 
         var second = TimeSeriesGenerator
@@ -223,10 +223,10 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithAmplitude(10.0)
             .WithCycleLength(4)
             .WithBaseline(50.0)
-            .AsSlot()
+            .WithProfile(TimeSeriesProfile.Balanced)
             .Build();
 
-        first.Should().BeOfType<SlotTimeSeries<double>>();
+        first.Profile.Should().Be(TimeSeriesProfile.Balanced);
         first.GetPoints().Should().Equal(second.GetPoints());
         var values = first.GetPoints().Select(point => point.Value).ToArray();
         values[0].Should().BeApproximately(50.0, 0.000001);
@@ -280,7 +280,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
     }
 
     [Fact]
-    public void ImpulseFacadeBuildsRequestedShapeWithConfiguredSpikes()
+    public void ImpulseFacadeBuildsRequestedProfileWithConfiguredSpikes()
     {
         var start = new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -290,10 +290,10 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithCount(5)
             .WithBaseline(1.5)
             .WithSpikes((2, 9.0), (4, -2.0))
-            .AsSlot()
+            .WithProfile(TimeSeriesProfile.Balanced)
             .Build();
 
-        series.Should().BeOfType<SlotTimeSeries<double>>();
+        series.Profile.Should().Be(TimeSeriesProfile.Balanced);
         series.Period.Should().Be(Period.HalfHour);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 1.5),
@@ -310,6 +310,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
         var baseline = ChronoTimeSeriesGenerator
             .For<double>()
             .WithPeriod(Period.Hour)
+            .WithProfile(TimeSeriesProfile.Balanced)
             .WithStart(start)
             .WithCount(4)
             .Constant(10.0);
@@ -324,6 +325,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .Composite(baseline, spikes, static (left, right) => left + right)
             .Build();
 
+        series.Profile.Should().Be(TimeSeriesProfile.Balanced);
         series.Period.Should().Be(Period.Hour);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 10.0),
@@ -333,7 +335,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
     }
 
     [Fact]
-    public void BuildMaterializesDeterministicSortedArraySeries()
+    public void BuildMaterializesDeterministicSeries()
     {
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -343,7 +345,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithCount(4)
             .StartingAt(start)
             .WithSeed(1234)
-            .As(ChronoSeriesShape.SortedArray)
+            .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
         var second = ChronoTimeSeriesGenerator
@@ -352,37 +354,48 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithCount(4)
             .StartingAt(start)
             .WithSeed(1234)
-            .As(ChronoSeriesShape.SortedArray)
+            .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        first.Should().BeOfType<SortedArrayTimeSeries<double>>();
+        first.Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
         first.Period.Should().Be(Period.Hour);
-        first.ExplicitPointCount.Should().Be(4);
+        first.Count.Should().Be(4);
         first.MinDate.Should().Be(start);
         first.MaxDate.Should().Be(start.AddHours(3));
         first.GetPoints().Should().Equal(second.GetPoints());
     }
 
-    [Fact]
-    public void BuildMaterializesSupportedSparseShapesAcrossNumericTypes()
+    [Theory]
+    [InlineData(TimeSeriesProfile.Performance)]
+    [InlineData(TimeSeriesProfile.Balanced)]
+    [InlineData(TimeSeriesProfile.MemoryEfficient)]
+    public void BuildMaterializesSupportedProfilesAcrossNumericTypes(TimeSeriesProfile profile)
     {
-        BuildAndAssert<int>(ChronoSeriesShape.SortedArray).Should().BeOfType<SortedArrayTimeSeries<int>>();
-        BuildAndAssert<int>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<int>>();
-        BuildAndAssert<long>(ChronoSeriesShape.SortedArray).Should().BeOfType<SortedArrayTimeSeries<long>>();
-        BuildAndAssert<float>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<float>>();
-        BuildAndAssert<decimal>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<decimal>>();
+        BuildAndAssert<int>(profile);
+        BuildAndAssert<long>(profile);
+        BuildAndAssert<float>(profile);
+        BuildAndAssert<decimal>(profile);
+        BuildAndAssert<byte>(profile);
+        BuildAndAssert<sbyte>(profile);
     }
 
     [Fact]
-    public void BuildMaterializesBoundaryNumericTypesReproducibly()
+    public void NonStandardGeneratorsPreserveArbitraryTimestamps()
     {
-        BuildAndAssert<byte>(ChronoSeriesShape.SortedArray).Should().BeOfType<SortedArrayTimeSeries<byte>>();
-        BuildAndAssert<sbyte>(ChronoSeriesShape.SortedArray).Should().BeOfType<SortedArrayTimeSeries<sbyte>>();
-        BuildAndAssert<byte>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<byte>>();
-        BuildAndAssert<sbyte>(ChronoSeriesShape.Slot).Should().BeOfType<SlotTimeSeries<sbyte>>();
+        var start = DateTimeOffset.UnixEpoch.AddTicks(3);
+        var series = TimeSeriesGenerator.Constant<int>(Period.NonStandard)
+            .WithStart(start)
+            .WithCount(2)
+            .WithValue(42)
+            .Build();
+
+        series.Period.Should().Be(Period.NonStandard);
+        series.GetPoints().Should().Equal(
+            new TimeSeriesPoint<int>(start, 42),
+            new TimeSeriesPoint<int>(start.AddDays(1), 42));
     }
 
-    private static ISparseTimeSeries<T> BuildAndAssert<T>(ChronoSeriesShape shape)
+    private static void BuildAndAssert<T>(TimeSeriesProfile profile)
         where T : struct, INumber<T>
     {
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -393,7 +406,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithCount(3)
             .StartingAt(start)
             .WithSeed(5678)
-            .As(shape)
+            .WithProfile(profile)
             .Build();
 
         series.GetPoints().Should().HaveCount(3);
@@ -408,10 +421,10 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithCount(3)
             .StartingAt(start)
             .WithSeed(5678)
-            .As(shape)
+            .WithProfile(profile)
             .Build();
 
         series.GetPoints().Should().Equal(repeated.GetPoints());
-        return series;
+        series.Profile.Should().Be(profile);
     }
 }

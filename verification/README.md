@@ -87,9 +87,10 @@ slot still gives 1. Slot 3 must be stored because it is the last boundary.
 5. The generator's `stepCase` runs `Stepwise.write` and exports the results
    of `read` and the optional stored points after every write. It serializes
    **values**, not proof terms. The [xUnit tests](../tests/Chrono.TimeSeries.Test/LeanReferenceTest.cs)
-   replay each history on a fresh `StepwiseTimeSeries<int>`. They map slot
-   zero to the Unix epoch, compare every indexer read and check the ordered
-   timestamps and values returned by `GetChangePoints()`.
+   replay each history on all three regular profiles of `TimeSeries<int>`.
+   They compare reads and explicit points, then convert the Lean markers
+   into maximal runs for comparison with `GetRuns()`. A redundant final
+   boundary is omitted and the final run ends one slot past the last read.
 
 The 147 histories include every ordered pair of nonempty writes over three
 slots using values −1 and 2, plus a single-slot range, the restoration case
@@ -100,8 +101,8 @@ above and an overlapping sequence that ends with a uniform series.
 | Lean module | What the proof establishes | What xUnit checks |
 | --- | --- | --- |
 | [PeriodGeometry](Chrono/PeriodGeometry.lean) | For positive widths, encoding a slot then decoding it recovers the index. Flooring twice is equivalent to flooring once. A slot contains exactly the offsets in its half-open interval. | `FromSlot`, `ToSlot`, `FloorToBucket` and `IsAligned` on 85 cases across all 11 standard periods. |
-| [Sparse](Chrono/Sparse.lean) | Looking up a replayed history agrees with the last assignment at that index. Removal assigns absence, even if a value existed earlier. | Replay assignments and removals on sorted-array and slot storage. Compare reads, presence and ordered explicit points. |
-| [Arithmetic](Chrono/Arithmetic.lean) | Intersection addition requires both operands. Union requires at least one. Each present result equals the sum with missing operands replaced by zero. | Compare `TimeSeriesMath.Add` for both policies on all nine ordered pairs of sparse backends. |
+| [Sparse](Chrono/Sparse.lean) | Looking up a replayed history agrees with the last assignment at that index. Removal assigns absence, even if a value existed earlier. | Replay assignments and removals on the three regular profiles. Compare reads, presence and ordered explicit points. |
+| [Arithmetic](Chrono/Arithmetic.lean) | Intersection addition requires both operands. Union requires at least one. Each present result equals the sum with missing operands replaced by zero. | Compare `TimeSeriesMath.Add` for both policies on all nine ordered pairs of regular profiles. |
 | [Aggregation](Chrono/Aggregation.lean) | Selecting by quotient gives the same sparse sum as filtering by the bucket's half-open interval. The model omits empty buckets and preserves zero sums. | Compare `TimeSeriesAggregation.Sum` from five-minute slots to quarter-hour buckets on each left input. |
 | [Equivalence](Chrono/Equivalence.lean) | Two sparse snapshots are equal exactly when their optional values agree at every index in the exported window. | Compare each backend with the same expected window, including absent slots, and check enumeration for extra points. |
 

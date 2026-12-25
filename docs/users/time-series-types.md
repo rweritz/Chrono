@@ -1,49 +1,71 @@
-# Time Series Types
+# Creating and using a time series
 
-Chrono provides sparse time series and bounded stepwise time series with family-specific count and enumeration semantics.
-
-At the shared read-only level, `IReadOnlyTimeSeries<T>` exposes `MinDate` and `MaxDate` as explicit-point bounds for compatibility-style checks. For sparse series those bounds describe the first and last stored points. For bounded stepwise series they describe the stored change-point bounds, while `LogicalRangeStart` and `LogicalRangeEnd` remain the family-specific way to talk about dense logical coverage.
-
-## Sparse time series
-
-Sparse time series only contain explicitly stored points. They implement `ISparseTimeSeries<T>`, expose `ExplicitPointCount`, and enumerate stored points through `GetPoints()`.
-
-### SlotTimeSeries\<T\>
-
-A contiguous array holds values and a bitset records which slots are present. All 11 standard periods support strict UTC alignment (the default) and `AlignMode.Truncate`.
-
-- Reads and writes inside the allocated window use O(1) indexing by ticks or calendar months.
-- Expanding the window can reallocate storage. Memory scales with the span between observations, including gaps.
-- Truncation floors timestamps to the enclosing UTC bucket. Arithmetic and aggregation produce strictly aligned results.
+`TimeSeries<T>` stores numeric observations in UTC order. It supports value types implementing `INumber<T>`, including `int`, `double` and `decimal`. Use the same class for regular and irregular data.
 
 ```csharp
-var samples = new SlotTimeSeries<double>(Period.FiveMinutes, capacity: 10_000);
-var invoices = new SlotTimeSeries<double>(Period.Month, AlignMode.Truncate);
+using Chrono.TimeSeries;
+
+var fast = TimeSeries<double>.Create(Period.Hour);
+var meters = TimeSeries<double>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
+var tariff = TimeSeries<decimal>.Create(Period.Hour, new TimeSeriesOptions
+{
+    Profile = TimeSeriesProfile.MemoryEfficient,
+    AlignMode = AlignMode.Strict,
+    Capacity = 8760
+});
+var events = TimeSeries<double>.CreateIrregular(capacity: 500);
 ```
 
-### SortedArrayTimeSeries\<T\>
+[Choose a profile](choosing-a-time-series.md) based on the distribution of values, length of gaps and frequency of edits. Capacity is an initial hint in slots or irregular observations. It never limits future growth. The default profile is `Performance` and the default alignment is strict.
 
-Sorted parallel arrays (`long` ticks + values), with binary-search access.
+`Period.NonStandard` selects internal sorted arrays regardless of the supplied profile. Use `CreateIrregular()` for this case. All other periods select internal slot storage. A profile changes the storage cost and preserves the same observations.
 
-- Supports all periods, including `NonStandard`
-- Memory usage proportional to point count
-- Canonical UTC-grid validation for every standard period
+## Observations and gaps
 
-## Bounded stepwise time series
+- An indexer assignment or `Set(timestamp, value)` writes one observation. Writing the same timestamp again replaces the previous value.
+- `Count` counts present observations, including zeroes. `GetPoints()` and `foreach` enumerate them in UTC order.
+- Use `TryGetValue` to distinguish a gap from a stored zero. The indexer throws `KeyNotFoundException` on a gap. Strict regular grids reject misaligned timestamps even on reads.
+- `MinDate` and `MaxDate` describe the earliest and latest present observations. Both throw `InvalidOperationException` for an empty series.
+- `Remove` returns whether the observation existed. `RemoveSegment(start, end)` deletes all observations in a half-open interval, including on irregular series. `Clear()` removes everything.
 
-`StepwiseTimeSeries<T>` implements `IBoundedStepwiseTimeSeries<T>`. It exposes an explicit logical range through `LogicalRangeStart`, `LogicalRangeEnd`, and `LogicalSlotCount`, while stored change-points are surfaced separately through `ChangePointCount` and `GetChangePoints()`. The shared `MinDate`/`MaxDate` metadata does not replace that logical-range vocabulary; use the logical-range members when you need dense coverage semantics.
+## Segments and runs
 
-- Dense logical reads within the logical range
-- Canonical compression of stored change-points
-- Contiguous-only logical range expansion
+```csharp
+var start = DateTimeOffset.UnixEpoch;
+tariff.SetSegment(start, start.AddDays(1), 0.19m);
+tariff.RemoveSegment(start.AddHours(8), start.AddHours(10));
 
-## Quick Comparison
+Console.WriteLine(tariff.Count); // 22
+foreach (var run in tariff.GetRuns())
+    Console.WriteLine($"{run.StartInclusive:HH:mm} to {run.EndExclusive:HH:mm} at {run.Value}");
+// 00:00 to 08:00 at 0.19
+// 10:00 to 00:00 at 0.19
+```
 
-| Criterion | SlotTimeSeries | SortedArrayTimeSeries | StepwiseTimeSeries |
-|---|---|---|---|
-| Family | Sparse | Sparse | Bounded stepwise |
-| Period support | All standard | All including NonStandard | All standard |
-| Read semantics | Explicit points only | Explicit points only | Dense logical reads in logical range |
-| Count surface | `ExplicitPointCount` | `ExplicitPointCount` | `LogicalSlotCount` + `ChangePointCount` |
-| Enumeration surface | `GetPoints()` | `GetPoints()` | `GetChangePoints()` |
-| UTC alignment | Strict or truncate | Strict for standard periods | Strict |
+`SetSegment` fills every regular slot from the start up to, but excluding, the end. Writes can be disjoint. Both segment methods require a positive interval after [alignment](periods-and-alignment.md). A gap ends a run even when the next value is identical. If the boundary after the final observation exceeds the supported date range, the last run has a null `EndExclusive`.
+
+An irregular timestamp has no defined next slot. `SetSegment` and `GetRuns` throw `NotSupportedException` on irregular series. Aggregate events onto a regular grid when you need these operations.
+
+## Compaction and diagnostics
+
+Call `Optimize()` after bulk edits to repack adaptive blocks or trim irregular arrays. It leaves the contiguous window unchanged. You can continue editing afterwards. Built-in numeric compression preserves distinctions such as signed zero, NaN payloads and decimal scale. Unknown numeric structs use dense or sparse values without deduplication.
+
+`GetStatistics()` reports the number of allocated blocks by encoding. One uniform page stored as a single constant block contributes one physical block. `BufferBytes` counts block, mask, timestamp, selector and value array payloads at capacity. Object headers, the page directory and cached page keys are excluded. The [benchmark matrix](benchmarks.md) also counts the directory and key arrays.
+
+## Migrating from the previous API
+
+This release makes a breaking change. Migrate construction and methods together.
+
+| Previous use | Replacement |
+| --- | --- |
+| `new SlotTimeSeries<T>(period)` | `TimeSeries<T>.Create(period)` |
+| `new SortedArrayTimeSeries<T>(Period.NonStandard)` | `TimeSeries<T>.CreateIrregular()` |
+| Sorted arrays with an aligned period | `TimeSeries<T>.Create(period, TimeSeriesProfile.Balanced)` for a gapped grid |
+| `StepwiseTimeSeries<T>` | `TimeSeries<T>.Create(period, TimeSeriesProfile.MemoryEfficient)` followed by explicit segment writes |
+| `ExplicitPointCount` or `LogicalSlotCount` | `Count` for the number of observations |
+| `GetChangePoints()` | `GetRuns()` for adjacent equal values with an explicit end |
+| Mutable or family-specific interfaces | `TimeSeries<T>` for creation, editing and calculations, or `IReadOnlyTimeSeries<T>` for reading |
+| `ChronoSeriesShape` in test generators | [Use `WithProfile` for regular data and `Period.NonStandard` for irregular fixtures](testing.md) |
+| Specialized result conversion methods | [Arithmetic](arithmetic-operations.md) and [aggregation](aggregation.md) return `TimeSeries<T>` directly |
+
+To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `PeriodGrid.AddPeriods(last, period)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. Keep application-specific bounds separately if you need to prohibit gaps or range growth.

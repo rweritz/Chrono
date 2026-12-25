@@ -1,4 +1,11 @@
+using Chrono.TimeSeries.Benchmark;
 using BenchmarkDotNet.Running;
+
+if (args is ["--adaptive-matrix", ..])
+{
+    ProfileMatrix.Run(args);
+    return;
+}
 
 var switcher = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly);
 

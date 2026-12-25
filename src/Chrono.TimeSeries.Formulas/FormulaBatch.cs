@@ -1,4 +1,4 @@
-using Series = Chrono.TimeSeries.SortedArrayTimeSeries<double>;
+using Series = Chrono.TimeSeries.SortedArrayStorage<double>;
 
 namespace Chrono.TimeSeries.Formulas;
 
@@ -36,7 +36,7 @@ internal sealed class FormulaBatch
                     _scalars[i] = literal.Value;
                 else if (series[i])
                 {
-                    _columns[i] = available.TryPop(out var column) ? column : new Series(Period.NonStandard, 0);
+                    _columns[i] = available.TryPop(out var column) ? column : new Series();
                     if (tree.Nodes[i] is Unary unary)
                         Release(unary.Operand);
                     else if (tree.Nodes[i] is Binary binary)
@@ -60,7 +60,7 @@ internal sealed class FormulaBatch
             {
                 case Unary unary:
                     if (_columns[unary.Operand] is { } operand)
-                        TimeSeriesMath.Multiply(operand, unary.Operator == '-' ? -1d : 1d, _columns[i]);
+                        SortedArrayMath.Multiply(operand, unary.Operator == '-' ? -1d : 1d, _columns[i]);
                     else
                         _scalars[i] = unary.Operator == '-' ? -_scalars[unary.Operand] : _scalars[unary.Operand];
                     break;
@@ -93,10 +93,10 @@ internal sealed class FormulaBatch
                 return false;
             _ = binary.Operator switch
             {
-                '+' => TimeSeriesMath.Add(left, right, _policy, output),
-                '-' => TimeSeriesMath.Subtract(left, right, _policy, output),
-                '*' => TimeSeriesMath.Multiply(left, right, _policy, output),
-                '/' => TimeSeriesMath.Divide(left, right, _policy, output),
+                '+' => SortedArrayMath.Add(left, right, _policy, output),
+                '-' => SortedArrayMath.Subtract(left, right, _policy, output),
+                '*' => SortedArrayMath.Multiply(left, right, _policy, output),
+                '/' => SortedArrayMath.Divide(left, right, _policy, output),
                 _ => throw new InvalidOperationException()
             };
         }
@@ -107,10 +107,10 @@ internal sealed class FormulaBatch
             double scalar = _scalars[left == null ? binary.Left : binary.Right];
             _ = binary.Operator switch
             {
-                '+' => TimeSeriesMath.Add(series, scalar, output),
-                '-' => TimeSeriesMath.Add(series, -scalar, output),
-                '*' => TimeSeriesMath.Multiply(series, scalar, output),
-                '/' => TimeSeriesMath.Divide(series, scalar, output),
+                '+' => SortedArrayMath.Add(series, scalar, output),
+                '-' => SortedArrayMath.Add(series, -scalar, output),
+                '*' => SortedArrayMath.Multiply(series, scalar, output),
+                '/' => SortedArrayMath.Divide(series, scalar, output),
                 _ => throw new InvalidOperationException()
             };
         }

@@ -5,13 +5,13 @@ namespace Chrono.TimeSeries.Test;
 public class PeriodAlignmentTest
 {
     [Fact]
-    public void FixedPeriods_ShouldUseTheSameCanonicalUtcGridAcrossFamilies()
+    public void FixedPeriods_ShouldUseTheSameCanonicalUtcGridAcrossProfiles()
     {
         var canonical = new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero);
         var sameInstantWithOffset = new DateTimeOffset(2024, 1, 1, 14, 0, 0, TimeSpan.FromHours(2));
         var offGrid = canonical.AddMinutes(30);
 
-        foreach (var series in CreateSparseSeries(Period.Hour))
+        foreach (var series in CreateSeries(Period.Hour))
         {
             series[sameInstantWithOffset] = 7;
 
@@ -25,22 +25,16 @@ public class PeriodAlignmentTest
             FluentActions.Invoking(() => series.Remove(offGrid))
                 .Should().Throw<ArgumentException>();
         }
-
-        var stepwise = new StepwiseTimeSeries<int>(Period.Hour, canonical, canonical.AddHours(2), 1);
-        stepwise[sameInstantWithOffset] = 7;
-        stepwise[canonical].Should().Be(7);
-        FluentActions.Invoking(() => stepwise[offGrid] = 9)
-            .Should().Throw<ArgumentException>();
     }
 
     [Fact]
-    public void CalendarPeriods_ShouldUseUtcCalendarStartsAcrossFamilies()
+    public void CalendarPeriods_ShouldUseUtcCalendarStartsAcrossProfiles()
     {
         var canonical = new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero);
         var sameInstantWithOffset = new DateTimeOffset(2024, 4, 1, 2, 0, 0, TimeSpan.FromHours(2));
         var offGrid = canonical.AddDays(1);
 
-        foreach (var series in CreateSparseSeries(Period.QuaterYear))
+        foreach (var series in CreateSeries(Period.QuaterYear))
         {
             series[sameInstantWithOffset] = 7;
 
@@ -50,22 +44,16 @@ public class PeriodAlignmentTest
             FluentActions.Invoking(() => series[offGrid] = 9)
                 .Should().Throw<ArgumentException>();
         }
-
-        var stepwise = new StepwiseTimeSeries<int>(Period.QuaterYear, canonical, canonical.AddMonths(6), 1);
-        stepwise[sameInstantWithOffset] = 7;
-        stepwise[canonical].Should().Be(7);
-        FluentActions.Invoking(() => stepwise[offGrid] = 9)
-            .Should().Throw<ArgumentException>();
     }
 
     [Fact]
-    public void WeeklyPeriods_ShouldUseMondayUtcAcrossFamilies()
+    public void WeeklyPeriods_ShouldUseMondayUtcAcrossProfiles()
     {
         var monday = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var sameInstantWithOffset = new DateTimeOffset(2024, 1, 1, 1, 0, 0, TimeSpan.FromHours(1));
         var sunday = monday.AddDays(-1);
 
-        foreach (var series in CreateSparseSeries(Period.Week))
+        foreach (var series in CreateSeries(Period.Week))
         {
             series[sameInstantWithOffset] = 7;
 
@@ -75,12 +63,6 @@ public class PeriodAlignmentTest
             FluentActions.Invoking(() => series[sunday] = 9)
                 .Should().Throw<ArgumentException>();
         }
-
-        var stepwise = new StepwiseTimeSeries<int>(Period.Week, monday, monday.AddDays(14), 1);
-        stepwise[sameInstantWithOffset] = 7;
-        stepwise[monday].Should().Be(7);
-        FluentActions.Invoking(() => stepwise[sunday] = 9)
-            .Should().Throw<ArgumentException>();
     }
 
     [Fact]
@@ -88,8 +70,8 @@ public class PeriodAlignmentTest
     {
         var mondayBeforeEpoch = new DateTimeOffset(1969, 12, 29, 0, 0, 0, TimeSpan.Zero);
         var sundayBeforeEpoch = new DateTimeOffset(1970, 1, 4, 23, 59, 59, TimeSpan.Zero);
-        var strict = new SlotTimeSeries<int>(Period.Week);
-        var truncate = new SlotTimeSeries<int>(Period.Week, AlignMode.Truncate);
+        var strict = TimeSeries<int>.Create(Period.Week);
+        var truncate = TimeSeries<int>.Create(Period.Week, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
 
         strict[mondayBeforeEpoch] = 3;
         truncate[sundayBeforeEpoch] = 5;
@@ -105,8 +87,8 @@ public class PeriodAlignmentTest
     {
         var quarterBeforeEpoch = new DateTimeOffset(1969, 10, 1, 0, 0, 0, TimeSpan.Zero);
         var timestampBeforeEpoch = new DateTimeOffset(1969, 12, 31, 23, 59, 59, TimeSpan.Zero);
-        var strict = new SlotTimeSeries<int>(Period.QuaterYear);
-        var truncate = new SlotTimeSeries<int>(Period.QuaterYear, AlignMode.Truncate);
+        var strict = TimeSeries<int>.Create(Period.QuaterYear);
+        var truncate = TimeSeries<int>.Create(Period.QuaterYear, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
 
         strict[quarterBeforeEpoch] = 3;
         truncate[timestampBeforeEpoch] = 5;
@@ -118,12 +100,12 @@ public class PeriodAlignmentTest
     }
 
     [Fact]
-    public void StrictSparseFamilies_ShouldRejectOffGridSegmentBoundaries()
+    public void StrictProfiles_ShouldRejectOffGridSegmentBoundaries()
     {
         var canonical = new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero);
         var offGrid = canonical.AddMinutes(30);
 
-        foreach (var series in CreateSparseSeries(Period.Hour))
+        foreach (var series in CreateSeries(Period.Hour))
         {
             FluentActions.Invoking(() => series.SetSegment(offGrid, canonical.AddHours(2), 7))
                 .Should().Throw<ArgumentException>();
@@ -132,32 +114,29 @@ public class PeriodAlignmentTest
     }
 
     [Fact]
-    public void FixedToWeeklyAggregation_ShouldFormMondayUtcBucketsAcrossSparseFamilies()
+    public void FixedToWeeklyAggregation_ShouldFormMondayUtcBucketsAcrossProfiles()
     {
         var wednesday = new DateTimeOffset(2024, 1, 3, 12, 0, 0, TimeSpan.Zero);
         var monday = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var sorted = new SortedArrayTimeSeries<int>(Period.Hour);
-        var slots = new SlotTimeSeries<int>(Period.Hour);
-        sorted[wednesday] = 1;
-        slots[wednesday] = 1;
-
-        TimeSeriesAggregation.Sum(sorted, Period.Week).GetPoints().Should().ContainSingle()
-            .Which.Timestamp.Should().Be(monday);
-        TimeSeriesAggregation.Sum(slots, Period.Week).GetPoints().Should().ContainSingle()
-            .Which.Timestamp.Should().Be(monday);
+        foreach (var series in CreateSeries(Period.Hour))
+        {
+            series[wednesday] = 1;
+            TimeSeriesAggregation.Sum(series, Period.Week).GetPoints().Should().ContainSingle()
+                .Which.Timestamp.Should().Be(monday);
+        }
     }
 
     [Fact]
-    public void SortedArray_ShouldRejectLegacyReferenceRelativeAlignmentFromTheFirstWrite()
+    public void FirstWrite_ShouldRejectAnUnalignedTimestamp()
     {
         var legacyReference = new DateTimeOffset(2024, 1, 1, 0, 2, 3, TimeSpan.Zero);
-        var series = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
+        var series = TimeSeries<int>.Create(Period.FiveMinutes);
 
         FluentActions.Invoking(() => series[legacyReference] = 1)
             .Should().Throw<ArgumentException>();
 
-        series.ExplicitPointCount.Should().Be(0);
+        series.Count.Should().Be(0);
     }
 
     [Fact]
@@ -165,14 +144,14 @@ public class PeriodAlignmentTest
     {
         var first = new DateTimeOffset(2024, 1, 1, 0, 2, 3, 4, TimeSpan.FromHours(1));
         var second = new DateTimeOffset(2024, 2, 3, 7, 11, 13, 17, TimeSpan.FromHours(-3));
-        var series = new SortedArrayTimeSeries<int>(Period.NonStandard);
+        var series = TimeSeries<int>.Create(Period.NonStandard);
 
         series[first] = 1;
         series[second] = 2;
 
         series[first].Should().Be(1);
         series[second].Should().Be(2);
-        series.ExplicitPointCount.Should().Be(2);
+        series.Count.Should().Be(2);
     }
 
     [Fact]
@@ -182,9 +161,6 @@ public class PeriodAlignmentTest
             .Should().BeNull();
     }
 
-    private static ISparseTimeSeries<int>[] CreateSparseSeries(Period period) =>
-    [
-        new SortedArrayTimeSeries<int>(period),
-        new SlotTimeSeries<int>(period)
-    ];
+    private static IEnumerable<TimeSeries<int>> CreateSeries(Period period) =>
+        Enum.GetValues<TimeSeriesProfile>().Select(profile => TimeSeries<int>.Create(period, profile));
 }
