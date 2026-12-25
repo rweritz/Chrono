@@ -39,6 +39,31 @@ var hourly = TimeSeriesAggregation.Sum(series, Period.Hour);
 var scaled = TimeSeriesMath.Multiply(series, 2.0);
 ```
 
+## Arithmetic operators
+
+Use `+`, `-`, `*` and `/` with any pair of `SlotTimeSeries<T>`, `SortedArrayTimeSeries<T>` and `StepwiseTimeSeries<T>` in either order. Both series must have the same numeric type `T` and period. All four operators also accept a scalar of type `T` on the right only.
+
+```csharp
+var hour = DateTimeOffset.UnixEpoch;
+var load = new SlotTimeSeries<double>(Period.Hour) { [hour] = 12 };
+var solar = new SlotTimeSeries<double>(Period.Hour) { [hour] = 3 };
+
+var result = (load - solar) * 2d; // result[hour] is 18
+// Equivalent to TimeSeriesMath.Multiply(TimeSeriesMath.Subtract(load, solar), 2d)
+```
+
+Operators return a new series and leave the inputs unchanged. Series pairs use `MissingValuePolicy.Intersection`, so only timestamps with values in both series contribute. To choose another policy, call a method such as `TimeSeriesMath.Subtract(load, solar, MissingValuePolicy.UnionWithZero)`.
+
+Same-type pairs and scalar operations keep the concrete series type, so you can chain operators. Mixed pairs return `IReadOnlySparseTimeSeries<T>` backed by a sorted array.
+
+C# resolves operators from the declared operand types. These operators are unavailable on interface-typed variables and intermediate results. Use the `TimeSeriesMath` overloads for `IReadOnlySparseTimeSeries<T>` and `IBoundedStepwiseTimeSeries<T>` to continue a calculation.
+
+```csharp
+var adjustment = new SortedArrayTimeSeries<double>(Period.Hour) { [hour] = 1 };
+var mixed = load - adjustment; // IReadOnlySparseTimeSeries<double>
+var scaled = TimeSeriesMath.Multiply(mixed, 2d);
+```
+
 ## Extension packages
 
 | Package | Use it for |

@@ -107,6 +107,70 @@ public sealed class SlotTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<TimeSe
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
+    /// <summary>Returns the sum at timestamps where both series have a value.</summary>
+    public static SlotTimeSeries<T> operator +(SlotTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Add(left, right);
+
+    /// <summary>Returns the difference at timestamps where both series have a value.</summary>
+    public static SlotTimeSeries<T> operator -(SlotTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Subtract(left, right);
+
+    /// <summary>Returns the product at timestamps where both series have a value.</summary>
+    public static SlotTimeSeries<T> operator *(SlotTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Multiply(left, right);
+
+    /// <summary>Returns the quotient at timestamps where both series have a value.</summary>
+    public static SlotTimeSeries<T> operator /(SlotTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Divide(left, right);
+
+    /// <summary>Returns the sum at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator +(SlotTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Add(left, right);
+
+    /// <summary>Returns the difference at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator -(SlotTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Subtract(left, right);
+
+    /// <summary>Returns the product at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator *(SlotTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Multiply(left, right);
+
+    /// <summary>Returns the quotient at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator /(SlotTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Divide(left, right);
+
+    /// <summary>Returns the sum at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator +(SlotTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Add(left, right);
+
+    /// <summary>Returns the difference at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator -(SlotTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Subtract(left, right);
+
+    /// <summary>Returns the product at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator *(SlotTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Multiply(left, right);
+
+    /// <summary>Returns the quotient at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator /(SlotTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Divide(left, right);
+
+    /// <summary>Adds the scalar to each value.</summary>
+    public static SlotTimeSeries<T> operator +(SlotTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Add(source, scalar);
+
+    /// <summary>Subtracts the scalar from each value.</summary>
+    public static SlotTimeSeries<T> operator -(SlotTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Subtract(source, scalar);
+
+    /// <summary>Multiplies each value by the scalar.</summary>
+    public static SlotTimeSeries<T> operator *(SlotTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Multiply(source, scalar);
+
+    /// <summary>Divides each value by the scalar.</summary>
+    public static SlotTimeSeries<T> operator /(SlotTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Divide(source, scalar);
+
     internal SlotTimeSeries<TOut> AggregateSlots<TOut, TAggregator>(
         Period targetPeriod,
         int factor,

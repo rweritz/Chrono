@@ -133,6 +133,70 @@ public class SortedArrayTimeSeries<T> : ISparseTimeSeries<T>, IEnumerable<TimeSe
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
+    /// <summary>Returns the sum at timestamps where both series have a value.</summary>
+    public static SortedArrayTimeSeries<T> operator +(SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Add(left, right);
+
+    /// <summary>Returns the difference at timestamps where both series have a value.</summary>
+    public static SortedArrayTimeSeries<T> operator -(SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Subtract(left, right);
+
+    /// <summary>Returns the product at timestamps where both series have a value.</summary>
+    public static SortedArrayTimeSeries<T> operator *(SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Multiply(left, right);
+
+    /// <summary>Returns the quotient at timestamps where both series have a value.</summary>
+    public static SortedArrayTimeSeries<T> operator /(SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T> right)
+        => TimeSeriesMath.Divide(left, right);
+
+    /// <summary>Returns the sum at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator +(SortedArrayTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Add(left, right);
+
+    /// <summary>Returns the difference at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator -(SortedArrayTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Subtract(left, right);
+
+    /// <summary>Returns the product at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator *(SortedArrayTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Multiply(left, right);
+
+    /// <summary>Returns the quotient at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator /(SortedArrayTimeSeries<T> left, SlotTimeSeries<T> right)
+        => TimeSeriesMath.Divide(left, right);
+
+    /// <summary>Returns the sum at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator +(SortedArrayTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Add(left, right);
+
+    /// <summary>Returns the difference at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator -(SortedArrayTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Subtract(left, right);
+
+    /// <summary>Returns the product at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator *(SortedArrayTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Multiply(left, right);
+
+    /// <summary>Returns the quotient at timestamps where both series have a value.</summary>
+    public static IReadOnlySparseTimeSeries<T> operator /(SortedArrayTimeSeries<T> left, StepwiseTimeSeries<T> right)
+        => TimeSeriesMath.Divide(left, right);
+
+    /// <summary>Adds the scalar to each value.</summary>
+    public static SortedArrayTimeSeries<T> operator +(SortedArrayTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Add(source, scalar);
+
+    /// <summary>Subtracts the scalar from each value.</summary>
+    public static SortedArrayTimeSeries<T> operator -(SortedArrayTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Subtract(source, scalar);
+
+    /// <summary>Multiplies each value by the scalar.</summary>
+    public static SortedArrayTimeSeries<T> operator *(SortedArrayTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Multiply(source, scalar);
+
+    /// <summary>Divides each value by the scalar.</summary>
+    public static SortedArrayTimeSeries<T> operator /(SortedArrayTimeSeries<T> source, T scalar)
+        => TimeSeriesMath.Divide(source, scalar);
+
     // Sparse arithmetic can reuse a scratch series once its previous result is consumed.
     internal void PrepareOutput(SortedArrayTimeSeries<T> left, SortedArrayTimeSeries<T>? right,
         int capacity, out Span<long> keys, out Span<T> values)
