@@ -96,10 +96,10 @@ public sealed class CalculationGraph(SeriesCatalog<double> catalog)
     }
 
     /// <summary>Evaluates every definition once using the current source data.</summary>
-    public IReadOnlyDictionary<string, IReadOnlySparseTimeSeries<double>> Calculate(CancellationToken cancellationToken = default)
+    public IReadOnlyDictionary<string, IReadOnlyTimeSeries<double>> Calculate(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var results = new Dictionary<string, IReadOnlySparseTimeSeries<double>>(StringComparer.Ordinal);
+        var results = new Dictionary<string, IReadOnlyTimeSeries<double>>(StringComparer.Ordinal);
         IReadOnlyTimeSeries<double> Resolve(Guid id) =>
             _definitions.TryGetValue(id, out var definition) ? results[definition.Series.Name] : _catalog.GetData(id);
 

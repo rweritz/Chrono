@@ -1,5 +1,5 @@
 using Point = Chrono.TimeSeries.TimeSeriesPoint<double>;
-using Series = Chrono.TimeSeries.SortedArrayTimeSeries<double>;
+using Series = Chrono.TimeSeries.SortedArrayStorage<double>;
 
 namespace Chrono.TimeSeries.Formulas;
 
@@ -176,7 +176,7 @@ internal sealed class FormulaEvaluator
         if (frame.Results is { } results)
         {
             int i = frame.Position;
-            if (i == results.ExplicitPointCount || results.TickKeys[i] != at.Ticks)
+            if (i == results.Count || results.TickKeys[i] != at.Ticks)
                 return null;
             frame.Position++;
             return Emit(frame, at, results.Values[i]);
@@ -262,7 +262,7 @@ internal sealed class FormulaEvaluator
     {
         // Bind already checked the grid. Batch keys are exact UTC ticks, including
         // irregular timestamps, and are never rounded to a storage period.
-        public readonly Series Column = new(Period.NonStandard);
+        public readonly Series Column = new();
         private IEnumerator<Point>? _source;
         private Point? _point;
         private bool _advance;

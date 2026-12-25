@@ -25,11 +25,11 @@ public class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeri
     protected override string Identifier => "time series";
 
     /// <summary>
-    /// Asserts that the sparse time series has the expected explicit point count.
+    /// Asserts that the time series has the expected explicit point count.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> HaveCount(int expectedCount)
     {
-        RunAssertion(() => TimeSeriesAssert.HasCount(GetSparseSubject(), expectedCount));
+        RunAssertion(() => TimeSeriesAssert.HasCount(Subject, expectedCount));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);
     }
 
@@ -43,22 +43,20 @@ public class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeri
     }
 
     /// <summary>
-    /// Asserts that the sparse time series has the expected minimum explicit point timestamp.
+    /// Asserts that the time series has the expected minimum explicit point timestamp.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> HaveMinDate(DateTimeOffset expectedMinDate)
     {
-        var sparse = GetSparseSubject();
-        RunAssertion(() => TimeSeriesAssert.HasDateRange(sparse, expectedMinDate, sparse.MaxDate));
+        RunAssertion(() => TimeSeriesAssert.HasDateRange(Subject, expectedMinDate, Subject.MaxDate));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);
     }
 
     /// <summary>
-    /// Asserts that the sparse time series has the expected maximum explicit point timestamp.
+    /// Asserts that the time series has the expected maximum explicit point timestamp.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> HaveMaxDate(DateTimeOffset expectedMaxDate)
     {
-        var sparse = GetSparseSubject();
-        RunAssertion(() => TimeSeriesAssert.HasDateRange(sparse, sparse.MinDate, expectedMaxDate));
+        RunAssertion(() => TimeSeriesAssert.HasDateRange(Subject, Subject.MinDate, expectedMaxDate));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);
     }
 
@@ -78,67 +76,58 @@ public class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeri
     }
 
     /// <summary>
-    /// Asserts that the sparse time series has the same period, explicit timestamps, and values as another series.
+    /// Asserts that the time series has the same period, explicit timestamps, and values as another series.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> BeStructurallyEquivalentTo(
-        IReadOnlySparseTimeSeries<T> expected,
+        IReadOnlyTimeSeries<T> expected,
         T tolerance)
     {
-        RunAssertion(() => TimeSeriesAssert.Equal(expected, GetSparseSubject(), tolerance));
+        RunAssertion(() => TimeSeriesAssert.Equal(expected, Subject, tolerance));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);
     }
 
     /// <summary>
-    /// Asserts that the sparse time series has the same period, explicit timestamps, and values as another series.
+    /// Asserts that the time series has the same period, explicit timestamps, and values as another series.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> BeEquivalentTo(
-        IReadOnlySparseTimeSeries<T> expected,
+        IReadOnlyTimeSeries<T> expected,
         T tolerance) =>
         BeStructurallyEquivalentTo(expected, tolerance);
 
     /// <summary>
-    /// Asserts that every adjacent explicit sparse time-series point is separated by exactly one period.
+    /// Asserts that every adjacent time-series point is separated by exactly one period.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> HaveNoGaps()
     {
-        RunAssertion(() => TimeSeriesAssert.HasNoGaps(GetSparseSubject()));
+        RunAssertion(() => TimeSeriesAssert.HasNoGaps(Subject));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);
     }
 
     /// <summary>
-    /// Asserts that the sum of explicit sparse time-series values is within the supplied tolerance.
+    /// Asserts that the sum of explicit time-series values is within the supplied tolerance.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> HaveSumCloseTo(T expectedSum, T tolerance)
     {
-        RunAssertion(() => TimeSeriesAssert.SumCloseTo(GetSparseSubject(), expectedSum, tolerance));
+        RunAssertion(() => TimeSeriesAssert.SumCloseTo(Subject, expectedSum, tolerance));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);
     }
 
     /// <summary>
-    /// Asserts that every explicit sparse time-series value is within the inclusive range.
+    /// Asserts that every explicit time-series value is within the inclusive range.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> OnlyContainValuesInRange(T min, T max)
     {
-        RunAssertion(() => TimeSeriesAssert.AllValuesInRange(GetSparseSubject(), min, max));
+        RunAssertion(() => TimeSeriesAssert.AllValuesInRange(Subject, min, max));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);
     }
 
     /// <summary>
-    /// Asserts that every explicit sparse time-series value is strictly greater than the supplied threshold.
+    /// Asserts that every explicit time-series value is strictly greater than the supplied threshold.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> HaveAllValuesGreaterThan(T threshold)
     {
-        RunAssertion(() => TimeSeriesAssert.AllValuesGreaterThan(GetSparseSubject(), threshold));
+        RunAssertion(() => TimeSeriesAssert.AllValuesGreaterThan(Subject, threshold));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);
-    }
-
-    private IReadOnlySparseTimeSeries<T> GetSparseSubject()
-    {
-        Execute.Assertion
-            .ForCondition(Subject is IReadOnlySparseTimeSeries<T>)
-            .FailWith("Expected {context:time series} to be a sparse Chrono time series.");
-
-        return (IReadOnlySparseTimeSeries<T>)Subject;
     }
 
     private static void RunAssertion(Action assertion)

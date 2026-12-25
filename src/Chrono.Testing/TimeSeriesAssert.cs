@@ -10,11 +10,11 @@ namespace Chrono.Testing;
 public static class TimeSeriesAssert
 {
     /// <summary>
-    /// Asserts that two sparse time series have the same metadata and values within the supplied tolerance.
+    /// Asserts that two time series have the same metadata and values within the supplied tolerance.
     /// </summary>
     public static void Equal<T>(
-        IReadOnlySparseTimeSeries<T> expected,
-        IReadOnlySparseTimeSeries<T> actual,
+        IReadOnlyTimeSeries<T> expected,
+        IReadOnlyTimeSeries<T> actual,
         T tolerance)
         where T : struct, INumber<T>
     {
@@ -27,8 +27,8 @@ public static class TimeSeriesAssert
         if (expected.Period != actual.Period)
             Fail($"Time series period mismatch. Expected {expected.Period}. Actual {actual.Period}.");
 
-        if (expected.ExplicitPointCount != actual.ExplicitPointCount)
-            Fail($"Time series count mismatch. Expected {expected.ExplicitPointCount}. Actual {actual.ExplicitPointCount}.");
+        if (expected.Count != actual.Count)
+            Fail($"Time series count mismatch. Expected {expected.Count}. Actual {actual.Count}.");
 
         var expectedPoints = expected.GetPoints().ToArray();
         var actualPoints = actual.GetPoints().ToArray();
@@ -54,9 +54,9 @@ public static class TimeSeriesAssert
     }
 
     /// <summary>
-    /// Asserts that every explicit sparse time-series value is within the inclusive range.
+    /// Asserts that every explicit time-series value is within the inclusive range.
     /// </summary>
-    public static void AllValuesInRange<T>(IReadOnlySparseTimeSeries<T> series, T min, T max)
+    public static void AllValuesInRange<T>(IReadOnlyTimeSeries<T> series, T min, T max)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
@@ -75,9 +75,9 @@ public static class TimeSeriesAssert
     }
 
     /// <summary>
-    /// Asserts that every explicit sparse time-series value is strictly greater than the supplied threshold.
+    /// Asserts that every explicit time-series value is strictly greater than the supplied threshold.
     /// </summary>
-    public static void AllValuesGreaterThan<T>(IReadOnlySparseTimeSeries<T> series, T threshold)
+    public static void AllValuesGreaterThan<T>(IReadOnlyTimeSeries<T> series, T threshold)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
@@ -93,17 +93,17 @@ public static class TimeSeriesAssert
     }
 
     /// <summary>
-    /// Asserts that a sparse time series has the expected explicit point count.
+    /// Asserts that a time series has the expected explicit point count.
     /// </summary>
-    public static void HasCount<T>(IReadOnlySparseTimeSeries<T> series, int expectedCount)
+    public static void HasCount<T>(IReadOnlyTimeSeries<T> series, int expectedCount)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
 
-        if (series.ExplicitPointCount != expectedCount)
+        if (series.Count != expectedCount)
         {
             Fail(
-                $"Time series count mismatch. Expected {expectedCount}. Actual {series.ExplicitPointCount}.");
+                $"Time series count mismatch. Expected {expectedCount}. Actual {series.Count}.");
         }
     }
 
@@ -120,10 +120,10 @@ public static class TimeSeriesAssert
     }
 
     /// <summary>
-    /// Asserts that a sparse time series has the expected minimum and maximum dates.
+    /// Asserts that a time series has the expected minimum and maximum dates.
     /// </summary>
     public static void HasDateRange<T>(
-        IReadOnlySparseTimeSeries<T> series,
+        IReadOnlyTimeSeries<T> series,
         DateTimeOffset expectedMinDate,
         DateTimeOffset expectedMaxDate)
         where T : struct, INumber<T>
@@ -138,9 +138,9 @@ public static class TimeSeriesAssert
     }
 
     /// <summary>
-    /// Asserts that the sum of explicit sparse time-series values is within the supplied tolerance.
+    /// Asserts that the sum of explicit time-series values is within the supplied tolerance.
     /// </summary>
-    public static void SumCloseTo<T>(IReadOnlySparseTimeSeries<T> series, T expectedSum, T tolerance)
+    public static void SumCloseTo<T>(IReadOnlyTimeSeries<T> series, T expectedSum, T tolerance)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
@@ -161,9 +161,9 @@ public static class TimeSeriesAssert
     }
 
     /// <summary>
-    /// Asserts that every adjacent explicit sparse time-series point is separated by exactly one period.
+    /// Asserts that every adjacent time-series point is separated by exactly one period.
     /// </summary>
-    public static void HasNoGaps<T>(IReadOnlySparseTimeSeries<T> series)
+    public static void HasNoGaps<T>(IReadOnlyTimeSeries<T> series)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);

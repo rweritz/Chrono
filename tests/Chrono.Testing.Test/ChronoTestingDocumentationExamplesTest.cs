@@ -33,7 +33,7 @@ public sealed class ChronoTestingDocumentationExamplesTest
 
         TimeSeriesAssert.HasPeriod(series, Period.Hour);
         TimeSeriesAssert.AllValuesInRange(series, min: 10.0, max: 14.0);
-        Assert.True(series.ExplicitPointCount is > 0 and < 5);
+        Assert.True(series.Count is > 0 and < 5);
         Assert.False(series.TryGetValue(start.AddHours(2), out _));
     }
 

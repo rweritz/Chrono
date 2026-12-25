@@ -17,8 +17,8 @@ public class StorageArithmeticTest
     [InlineData(300)]
     public void ShiftedWindows_ShouldMatchExplicitPointsAcrossWordBoundaries(int shift)
     {
-        var left = new SlotTimeSeries<int>(Period.Hour, 512);
-        var right = new SlotTimeSeries<int>(Period.Hour, 512);
+        var left = TimeSeries<int>.Create(Period.Hour, capacity: 512);
+        var right = TimeSeries<int>.Create(Period.Hour, capacity: 512);
         // Grow left first, then extend through several words within reserved capacity.
         left[Hour(1)] = 0;
         for (var i = 0; i <= 192; i++)
@@ -38,63 +38,28 @@ public class StorageArithmeticTest
 
         union.GetPoints().Should().Equal(a.Keys.Union(b.Keys).Order().Select(t =>
             new TimeSeriesPoint<int>(t, a.GetValueOrDefault(t) - b.GetValueOrDefault(t))));
-        union.ExplicitPointCount.Should().Be(a.Keys.Union(b.Keys).Count());
+        union.Count.Should().Be(a.Keys.Union(b.Keys).Count());
         intersection.GetPoints().Should().Equal(a.Keys.Intersect(b.Keys).Order().Select(t =>
             new TimeSeriesPoint<int>(t, a[t] * b[t])));
-        intersection.ExplicitPointCount.Should().Be(a.Keys.Intersect(b.Keys).Count());
+        intersection.Count.Should().Be(a.Keys.Intersect(b.Keys).Count());
         TimeSeriesMath.Add(left, left, MissingValuePolicy.Throw).GetPoints().Should()
             .Equal(a.Select(p => new TimeSeriesPoint<int>(p.Key, 2 * p.Value)));
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(left, right, MissingValuePolicy.Throw));
     }
 
     [Fact]
-    public void Stepwise_ShouldMergeSimultaneousChangesAndPreserveLastSlot()
+    public void Division_ShouldPreserveGapsAndReturnIndependentStorage()
     {
-        var a = new StepwiseTimeSeries<int>(Period.Hour, Hour(-10), Hour(100), 3);
-        var b = new StepwiseTimeSeries<int>(Period.Hour, Hour(0), Hour(100), 2);
-        a.SetSegment(Hour(-5), Hour(50), 7);
-        b.SetSegment(Hour(0), Hour(50), 6);
-        b[Hour(100)] = 9;
-
-        var result = TimeSeriesMath.Subtract(a, b);
-        result.GetChangePoints().Should().Equal(
-            new TimeSeriesPoint<int>(Hour(0), 1),
-            new TimeSeriesPoint<int>(Hour(100), -6));
-        result[Hour(99)].Should().Be(1);
-        TimeSeriesMath.Multiply(result, 0).GetChangePoints().Should().Equal(
-            new TimeSeriesPoint<int>(Hour(0), 0),
-            new TimeSeriesPoint<int>(Hour(100), 0));
-        result.Clear();
-        result[Hour(100)].Should().Be(1);
-        b[Hour(100)].Should().Be(9);
-    }
-
-    [Fact]
-    public void StepwiseUnion_ShouldSwitchToZeroAfterTheInclusiveEnd()
-    {
-        var start = DateTimeOffset.UnixEpoch;
-        var a = new StepwiseTimeSeries<int>(Period.Month, start, start.AddMonths(2), 3);
-        var b = new StepwiseTimeSeries<int>(Period.Month, start.AddMonths(3), start.AddMonths(3), 5);
-        var result = TimeSeriesMath.Subtract(b, a, MissingValuePolicy.UnionWithZero);
-
-        result.GetChangePoints().Should().Equal(
-            new TimeSeriesPoint<int>(start, -3),
-            new TimeSeriesPoint<int>(start.AddMonths(3), 5));
-        TimeSeriesMath.Add(b, b).ChangePointCount.Should().Be(1);
-    }
-
-    [Fact]
-    public void SlotSpecialization_ShouldPreserveGapsAndReturnIndependentStorage()
-    {
-        var a = new SlotTimeSeries<int>(Period.Hour, AlignMode.Truncate);
-        var b = new SlotTimeSeries<int>(Period.Hour);
+        var a = TimeSeries<int>.Create(Period.Hour, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
+        var b = TimeSeries<int>.Create(Period.Hour);
         a[Hour(-2)] = 12;
         a[Hour(70)] = 27;
         b[Hour(-2)] = 2;
         b[Hour(70)] = 3;
 
-        TimeSeriesMath.TryDivideAsSlotTimeSeries(a, b, out var result).Should().BeTrue();
-        result!.GetPoints().Should().Equal(
+        var result = TimeSeriesMath.Divide(a, b);
+        result.AlignMode.Should().Be(AlignMode.Strict);
+        result.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(Hour(-2), 6),
             new TimeSeriesPoint<int>(Hour(70), 9));
         result[Hour(70)] = 0;
@@ -106,22 +71,22 @@ public class StorageArithmeticTest
     [Fact]
     public void SparseThrow_ShouldRejectUnmatchedTrailingPoints()
     {
-        var sorted = new SortedArrayTimeSeries<int>(Period.Hour);
-        var shorter = new SortedArrayTimeSeries<int>(Period.Hour);
-        var slots = new SlotTimeSeries<int>(Period.Hour);
-        sorted[Hour(0)] = shorter[Hour(0)] = slots[Hour(0)] = 1;
-        sorted[Hour(1)] = 2;
-        Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(sorted, shorter, MissingValuePolicy.Throw));
-        Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(slots, sorted, MissingValuePolicy.Throw));
+        var compact = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var shorter = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var slots = TimeSeries<int>.Create(Period.Hour);
+        compact[Hour(0)] = shorter[Hour(0)] = slots[Hour(0)] = 1;
+        compact[Hour(1)] = 2;
+        Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(compact, shorter, MissingValuePolicy.Throw));
+        Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(slots, compact, MissingValuePolicy.Throw));
     }
 
     [Theory]
     [InlineData(Period.Week)]
     [InlineData(Period.Month)]
-    public void InterfaceArithmetic_ShouldWriteSortedKeysOnTheCorrectGrid(Period period)
+    public void MixedProfileArithmetic_ShouldWriteSortedKeysOnTheCorrectGrid(Period period)
     {
-        ISparseTimeSeries<int> a = new SlotTimeSeries<int>(period, 256);
-        ISparseTimeSeries<int> b = new SlotTimeSeries<int>(period);
+        var a = TimeSeries<int>.Create(period, TimeSeriesProfile.Balanced, capacity: 256);
+        var b = TimeSeries<int>.Create(period);
         var start = new DateTimeOffset(1968, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var times = Enumerable.Range(0, 67).Select(i =>
             period == Period.Week ? start.AddDays(i * 7) : start.AddMonths(i)).ToArray();
@@ -132,15 +97,15 @@ public class StorageArithmeticTest
         }
 
         var result = TimeSeriesMath.Subtract(a, b, MissingValuePolicy.Throw);
-        result.Should().BeOfType<SortedArrayTimeSeries<int>>();
+
         result.GetPoints().Should().Equal(times.Select((time, i) => new TimeSeriesPoint<int>(time, i + 1)));
     }
 
     [Fact]
     public void EmptyAndClearedWindows_ShouldContributeOnlyZeroInUnion()
     {
-        var a = new SlotTimeSeries<int>(Period.Hour);
-        var b = new SlotTimeSeries<int>(Period.Hour);
+        var a = TimeSeries<int>.Create(Period.Hour);
+        var b = TimeSeries<int>.Create(Period.Hour);
         b[Hour(-50)] = 2;
         b[Hour(73)] = 5;
         var expected = new[] { new TimeSeriesPoint<int>(Hour(-50), -2), new TimeSeriesPoint<int>(Hour(73), -5) };
@@ -148,15 +113,15 @@ public class StorageArithmeticTest
         a[Hour(-100)] = 9;
         a.Clear();
         TimeSeriesMath.Subtract(a, b, MissingValuePolicy.UnionWithZero).GetPoints().Should().Equal(expected);
-        TimeSeriesMath.Add(a, b).ExplicitPointCount.Should().Be(0);
+        TimeSeriesMath.Add(a, b).Count.Should().Be(0);
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(a, b, MissingValuePolicy.Throw));
     }
 
     [Fact]
     public void DenseOperations_ShouldHandleOffsetsAndVectorTails()
     {
-        var left = new SlotTimeSeries<double>(Period.Hour);
-        var right = new SlotTimeSeries<double>(Period.Hour);
+        var left = TimeSeries<double>.Create(Period.Hour);
+        var right = TimeSeries<double>.Create(Period.Hour);
         left[Hour(-1)] = 2;
         for (var i = 0; i < 67; i++)
         {

@@ -7,7 +7,22 @@ namespace Chrono.Testing.Test;
 public sealed class TimeSeriesFluentAssertionsTest
 {
     [Fact]
-    public void SparseTimeSeriesSupportsChainedMetadataAssertions()
+    public void ReadOnlySeriesSupportsComparisonsAcrossProfiles()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var dense = TimeSeries<int>.Create(Period.Hour);
+        dense.SetSegment(start, start.AddHours(128), 5);
+        var compact = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        compact.SetSegment(start, start.AddHours(128), 5);
+        dense.Remove(start.AddHours(64));
+        compact.Remove(start.AddHours(64));
+
+        IReadOnlyTimeSeries<int> result = compact;
+        result.Should().HaveCount(127).And.BeStructurallyEquivalentTo(dense, tolerance: 0);
+    }
+
+    [Fact]
+    public void TimeSeriesSupportsChainedMetadataAssertions()
     {
         var start = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
         var series = ChronoTimeSeriesGenerator
@@ -129,11 +144,9 @@ public sealed class TimeSeriesFluentAssertionsTest
             .WithCount(3)
             .LinearTrend(1, 1)
             .Build();
-        var gapped = new SortedArrayTimeSeries<int>(Period.Hour)
-        {
-            [start] = 1,
-            [start.AddHours(2)] = 3
-        };
+        var gapped = TimeSeries<int>.Create(Period.Hour);
+        gapped[start] = 1;
+        gapped[start.AddHours(2)] = 3;
 
         contiguous.Should().HaveNoGaps();
         var act = () => gapped.Should().HaveNoGaps();

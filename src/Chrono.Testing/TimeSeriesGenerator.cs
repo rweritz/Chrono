@@ -58,14 +58,14 @@ public static class TimeSeriesGenerator
         new(period);
 
     /// <summary>
-    /// Starts a generator that removes explicit points from another sparse generator.
+    /// Starts a generator that removes explicit points from another generator.
     /// </summary>
     public static SparseTimeSeriesGeneratorBuilder<T> Sparse<T>(ITimeSeriesGenerator<T> source)
         where T : struct, INumber<T> =>
         new(source);
 
     /// <summary>
-    /// Starts a generator that combines aligned points from two source generators.
+    /// Combines aligned points from two generators, retaining the left profile.
     /// </summary>
     public static CompositeTimeSeriesGeneratorBuilder<T> Composite<T>(
         ITimeSeriesGenerator<T> left,
@@ -76,19 +76,19 @@ public static class TimeSeriesGenerator
 }
 
 /// <summary>
-/// Materializes deterministic Chrono sparse series.
+/// Materializes deterministic Chrono time series.
 /// </summary>
 public interface ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
     /// <summary>
-    /// Materializes the configured Chrono sparse series.
+    /// Materializes the configured Chrono time series.
     /// </summary>
-    ISparseTimeSeries<T> Build();
+    TimeSeries<T> Build();
 }
 
 /// <summary>
-/// Configures deterministic constant Chrono sparse series generation.
+/// Configures deterministic constant Chrono time series generation.
 /// </summary>
 public sealed class ConstantTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
@@ -98,7 +98,7 @@ public sealed class ConstantTimeSeriesGeneratorBuilder<T>
     private DateTimeOffset _start;
     private int _count;
     private T _value;
-    private ChronoSeriesShape _shape = ChronoSeriesShape.SortedArray;
+    private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
     internal ConstantTimeSeriesGeneratorBuilder(Period period)
     {
@@ -136,30 +136,21 @@ public sealed class ConstantTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="SortedArrayTimeSeries{T}"/>.
+    /// Selects the storage profile for a standard period.
     /// </summary>
-    public ConstantTimeSeriesGeneratorBuilder<T> AsSortedArray()
+    public ConstantTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _shape = ChronoSeriesShape.SortedArray;
+        _profile = profile;
         return this;
     }
 
     /// <summary>
-    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
+    /// Materializes the configured Chrono time series.
     /// </summary>
-    public ConstantTimeSeriesGeneratorBuilder<T> AsSlot()
+    public TimeSeries<T> Build()
     {
-        _shape = ChronoSeriesShape.Slot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes the configured Chrono sparse series.
-    /// </summary>
-    public ISparseTimeSeries<T> Build()
-    {
-        return TimeSeriesGeneratorBuilderSupport.BuildSparseSeries(
-            _shape,
+        return TimeSeriesGeneratorBuilderSupport.BuildSeries(
+            _profile,
             _period,
             _start,
             _count,
@@ -168,7 +159,7 @@ public sealed class ConstantTimeSeriesGeneratorBuilder<T>
 }
 
 /// <summary>
-/// Configures deterministic random-walk Chrono sparse series generation.
+/// Configures deterministic random-walk Chrono time series generation.
 /// </summary>
 public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
@@ -180,7 +171,7 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     private int _seed;
     private T _initialValue;
     private T _volatility = T.One;
-    private ChronoSeriesShape _shape = ChronoSeriesShape.SortedArray;
+    private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
     internal RandomWalkTimeSeriesGeneratorBuilder(Period period)
     {
@@ -239,30 +230,21 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="SortedArrayTimeSeries{T}"/>.
+    /// Selects the storage profile for a standard period.
     /// </summary>
-    public RandomWalkTimeSeriesGeneratorBuilder<T> AsSortedArray()
+    public RandomWalkTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _shape = ChronoSeriesShape.SortedArray;
+        _profile = profile;
         return this;
     }
 
     /// <summary>
-    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
+    /// Materializes the configured Chrono time series.
     /// </summary>
-    public RandomWalkTimeSeriesGeneratorBuilder<T> AsSlot()
+    public TimeSeries<T> Build()
     {
-        _shape = ChronoSeriesShape.Slot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes the configured Chrono sparse series.
-    /// </summary>
-    public ISparseTimeSeries<T> Build()
-    {
-        return TimeSeriesGeneratorBuilderSupport.BuildSparseSeries(
-            _shape,
+        return TimeSeriesGeneratorBuilderSupport.BuildSeries(
+            _profile,
             _period,
             _start,
             _count,
@@ -271,7 +253,7 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
 }
 
 /// <summary>
-/// Configures deterministic linear-trend Chrono sparse series generation.
+/// Configures deterministic linear-trend Chrono time series generation.
 /// </summary>
 public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
@@ -282,7 +264,7 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
     private int _count;
     private T _initialValue;
     private T _step = T.One;
-    private ChronoSeriesShape _shape = ChronoSeriesShape.SortedArray;
+    private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
     internal LinearTrendTimeSeriesGeneratorBuilder(Period period)
     {
@@ -329,30 +311,21 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="SortedArrayTimeSeries{T}"/>.
+    /// Selects the storage profile for a standard period.
     /// </summary>
-    public LinearTrendTimeSeriesGeneratorBuilder<T> AsSortedArray()
+    public LinearTrendTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _shape = ChronoSeriesShape.SortedArray;
+        _profile = profile;
         return this;
     }
 
     /// <summary>
-    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
+    /// Materializes the configured Chrono time series.
     /// </summary>
-    public LinearTrendTimeSeriesGeneratorBuilder<T> AsSlot()
+    public TimeSeries<T> Build()
     {
-        _shape = ChronoSeriesShape.Slot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes the configured Chrono sparse series.
-    /// </summary>
-    public ISparseTimeSeries<T> Build()
-    {
-        return TimeSeriesGeneratorBuilderSupport.BuildSparseSeries(
-            _shape,
+        return TimeSeriesGeneratorBuilderSupport.BuildSeries(
+            _profile,
             _period,
             _start,
             _count,
@@ -361,7 +334,7 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
 }
 
 /// <summary>
-/// Configures deterministic step-function Chrono sparse series generation.
+/// Configures deterministic step-function Chrono time series generation.
 /// </summary>
 public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
@@ -372,7 +345,7 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
     private int _count;
     private int _stepLength = 1;
     private T[] _values = [T.Zero];
-    private ChronoSeriesShape _shape = ChronoSeriesShape.SortedArray;
+    private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
     internal StepFunctionTimeSeriesGeneratorBuilder(Period period)
     {
@@ -425,30 +398,21 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="SortedArrayTimeSeries{T}"/>.
+    /// Selects the storage profile for a standard period.
     /// </summary>
-    public StepFunctionTimeSeriesGeneratorBuilder<T> AsSortedArray()
+    public StepFunctionTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _shape = ChronoSeriesShape.SortedArray;
+        _profile = profile;
         return this;
     }
 
     /// <summary>
-    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
+    /// Materializes the configured Chrono time series.
     /// </summary>
-    public StepFunctionTimeSeriesGeneratorBuilder<T> AsSlot()
+    public TimeSeries<T> Build()
     {
-        _shape = ChronoSeriesShape.Slot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes the configured Chrono sparse series.
-    /// </summary>
-    public ISparseTimeSeries<T> Build()
-    {
-        return TimeSeriesGeneratorBuilderSupport.BuildSparseSeries(
-            _shape,
+        return TimeSeriesGeneratorBuilderSupport.BuildSeries(
+            _profile,
             _period,
             _start,
             _count,
@@ -457,7 +421,7 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
 }
 
 /// <summary>
-/// Configures deterministic seasonal Chrono sparse series generation.
+/// Configures deterministic seasonal Chrono time series generation.
 /// </summary>
 public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
@@ -471,7 +435,7 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     private int _cycleLength = 1;
     private T _baseline;
     private T _noiseAmplitude;
-    private ChronoSeriesShape _shape = ChronoSeriesShape.SortedArray;
+    private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
     internal SeasonalTimeSeriesGeneratorBuilder(Period period)
     {
@@ -551,30 +515,21 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="SortedArrayTimeSeries{T}"/>.
+    /// Selects the storage profile for a standard period.
     /// </summary>
-    public SeasonalTimeSeriesGeneratorBuilder<T> AsSortedArray()
+    public SeasonalTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _shape = ChronoSeriesShape.SortedArray;
+        _profile = profile;
         return this;
     }
 
     /// <summary>
-    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
+    /// Materializes the configured Chrono time series.
     /// </summary>
-    public SeasonalTimeSeriesGeneratorBuilder<T> AsSlot()
+    public TimeSeries<T> Build()
     {
-        _shape = ChronoSeriesShape.Slot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes the configured Chrono sparse series.
-    /// </summary>
-    public ISparseTimeSeries<T> Build()
-    {
-        return TimeSeriesGeneratorBuilderSupport.BuildSparseSeries(
-            _shape,
+        return TimeSeriesGeneratorBuilderSupport.BuildSeries(
+            _profile,
             _period,
             _start,
             _count,
@@ -583,7 +538,7 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
 }
 
 /// <summary>
-/// Configures deterministic sawtooth Chrono sparse series generation.
+/// Configures deterministic sawtooth Chrono time series generation.
 /// </summary>
 public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
@@ -595,7 +550,7 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     private T _amplitude = T.One;
     private int _cycleLength = 1;
     private T _baseline;
-    private ChronoSeriesShape _shape = ChronoSeriesShape.SortedArray;
+    private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
     internal SawtoothTimeSeriesGeneratorBuilder(Period period)
     {
@@ -654,30 +609,21 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="SortedArrayTimeSeries{T}"/>.
+    /// Selects the storage profile for a standard period.
     /// </summary>
-    public SawtoothTimeSeriesGeneratorBuilder<T> AsSortedArray()
+    public SawtoothTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _shape = ChronoSeriesShape.SortedArray;
+        _profile = profile;
         return this;
     }
 
     /// <summary>
-    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
+    /// Materializes the configured Chrono time series.
     /// </summary>
-    public SawtoothTimeSeriesGeneratorBuilder<T> AsSlot()
+    public TimeSeries<T> Build()
     {
-        _shape = ChronoSeriesShape.Slot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes the configured Chrono sparse series.
-    /// </summary>
-    public ISparseTimeSeries<T> Build()
-    {
-        return TimeSeriesGeneratorBuilderSupport.BuildSparseSeries(
-            _shape,
+        return TimeSeriesGeneratorBuilderSupport.BuildSeries(
+            _profile,
             _period,
             _start,
             _count,
@@ -686,7 +632,7 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
 }
 
 /// <summary>
-/// Configures deterministic impulse Chrono sparse series generation.
+/// Configures deterministic impulse Chrono time series generation.
 /// </summary>
 public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
@@ -697,7 +643,7 @@ public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
     private int _count;
     private T _baseline;
     private Dictionary<int, T> _spikes = [];
-    private ChronoSeriesShape _shape = ChronoSeriesShape.SortedArray;
+    private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
     internal ImpulseTimeSeriesGeneratorBuilder(Period period)
     {
@@ -747,30 +693,21 @@ public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Materializes a <see cref="SortedArrayTimeSeries{T}"/>.
+    /// Selects the storage profile for a standard period.
     /// </summary>
-    public ImpulseTimeSeriesGeneratorBuilder<T> AsSortedArray()
+    public ImpulseTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _shape = ChronoSeriesShape.SortedArray;
+        _profile = profile;
         return this;
     }
 
     /// <summary>
-    /// Materializes a <see cref="SlotTimeSeries{T}"/>.
+    /// Materializes the configured Chrono time series.
     /// </summary>
-    public ImpulseTimeSeriesGeneratorBuilder<T> AsSlot()
+    public TimeSeries<T> Build()
     {
-        _shape = ChronoSeriesShape.Slot;
-        return this;
-    }
-
-    /// <summary>
-    /// Materializes the configured Chrono sparse series.
-    /// </summary>
-    public ISparseTimeSeries<T> Build()
-    {
-        return TimeSeriesGeneratorBuilderSupport.BuildSparseSeries(
-            _shape,
+        return TimeSeriesGeneratorBuilderSupport.BuildSeries(
+            _profile,
             _period,
             _start,
             _count,
@@ -817,7 +754,7 @@ public sealed class SparseTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerator<T
     /// <summary>
     /// Materializes the configured sparse-with-gaps Chrono series.
     /// </summary>
-    public ISparseTimeSeries<T> Build()
+    public TimeSeries<T> Build()
     {
         var series = _source.Build();
         var random = new Random(_seed);
@@ -833,7 +770,7 @@ public sealed class SparseTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerator<T
 }
 
 /// <summary>
-/// Configures deterministic composite Chrono sparse series generation.
+/// Configures deterministic composite Chrono time series generation.
 /// </summary>
 public sealed class CompositeTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
@@ -853,9 +790,9 @@ public sealed class CompositeTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerato
     }
 
     /// <summary>
-    /// Materializes the configured composite Chrono sparse series.
+    /// Materializes the configured composite Chrono time series.
     /// </summary>
-    public ISparseTimeSeries<T> Build()
+    public TimeSeries<T> Build()
     {
         var left = _left.Build();
         var right = _right.Build();
@@ -863,10 +800,9 @@ public sealed class CompositeTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerato
         if (left.Period != right.Period)
             throw new InvalidOperationException("Composite generators must use the same period.");
 
-        var leftPoints = left.GetPoints().ToArray();
-        var series = new SortedArrayTimeSeries<T>(left.Period, leftPoints.Length);
+        var series = TimeSeries<T>.Create(left.Period, left.Profile, left.Count);
 
-        foreach (var point in leftPoints)
+        foreach (var point in left.GetPoints())
         {
             if (right.TryGetValue(point.Timestamp, out var rightValue))
                 series[point.Timestamp] = _combine(point.Value, rightValue);
@@ -878,31 +814,22 @@ public sealed class CompositeTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerato
 
 internal static class TimeSeriesGeneratorBuilderSupport
 {
-    public static ISparseTimeSeries<T> CreateSparseSeries<T>(ChronoSeriesShape shape, Period period, int capacity)
-        where T : struct, INumber<T> =>
-        shape switch
-        {
-            ChronoSeriesShape.SortedArray => new SortedArrayTimeSeries<T>(period, capacity),
-            ChronoSeriesShape.Slot => new SlotTimeSeries<T>(period, capacity: capacity),
-            _ => throw new NotSupportedException($"Series shape {shape} is not supported."),
-        };
-
-    public static ISparseTimeSeries<T> BuildSparseSeries<T>(
-        ChronoSeriesShape shape,
+    public static TimeSeries<T> BuildSeries<T>(
+        TimeSeriesProfile profile,
         Period period,
         DateTimeOffset start,
         int count,
         IGeneratorStrategy<T> strategy)
         where T : struct, INumber<T>
     {
-        var series = CreateSparseSeries<T>(shape, period, count);
+        var series = TimeSeries<T>.Create(period, profile, count);
         for (var i = 0; i < count; i++)
             series[AddPeriod(start, period, i)] = strategy.GetValue(i);
 
         return series;
     }
 
-    public static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Period period, int count) =>
+    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Period period, int count) =>
         period switch
         {
             Period.FiveMinutes => timestamp.AddMinutes(5 * count),

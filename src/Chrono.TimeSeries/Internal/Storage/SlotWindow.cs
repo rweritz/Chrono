@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Chrono.TimeSeries;
 
@@ -20,13 +21,36 @@ internal sealed class SlotWindow<T>
         _presentBits = capacity == 0 ? Array.Empty<ulong>() : new ulong[(capacity + 63) >> 6];
     }
 
-    public long StartSlot => _startSlot;
-
-    public int Length => _length;
-
     public int Count => _count;
 
     public bool IsDense => _count == _length;
+
+    public TimeSeriesStatistics GetStatistics() =>
+        new(_presentBits.Length, 0, 0, 0, 0, _presentBits.Length,
+            _values.LongLength * Unsafe.SizeOf<T>() + _presentBits.LongLength * sizeof(ulong));
+
+    // Mixed-layout arithmetic consumes the current block before requesting the
+    // next one. Reuse a single aligned scratch buffer even for a long series.
+    public IEnumerable<(long Number, AdaptiveBlock<T> Block)> GetBlocks()
+    {
+        if (_count == 0)
+            yield break;
+
+        var buffer = new T[64];
+        var end = _startSlot + _length;
+        for (long number = _startSlot >> 6; (number << 6) < end; number++)
+        {
+            var slot = number << 6;
+            var mask = ReadMask(slot);
+            if (mask == 0)
+                continue;
+
+            var source = Math.Max(slot, _startSlot);
+            var length = (int)(Math.Min(slot + 64, end) - source);
+            Array.Copy(_values, (int)(source - _startSlot), buffer, (int)(source - slot), length);
+            yield return (number, AdaptiveBlock<T>.FromDense(mask, buffer));
+        }
+    }
 
     public void Set(long slot, T value)
     {
@@ -37,6 +61,40 @@ internal sealed class SlotWindow<T>
         {
             MarkPresent(index);
             _count++;
+        }
+    }
+
+    public void SetSegment(long start, long endExclusive, T value)
+    {
+        EnsureSlot(start);
+        EnsureSlot(endExclusive - 1);
+        var index = (int)(start - _startSlot);
+        Array.Fill(_values, value, index, (int)(endExclusive - start));
+        SetPresence(index, (int)(endExclusive - _startSlot), true);
+    }
+
+    public void RemoveSegment(long start, long endExclusive)
+    {
+        long left = Math.Max(start, _startSlot);
+        long right = Math.Min(endExclusive, _startSlot + _length);
+        if (left >= right)
+            return;
+        var index = (int)(left - _startSlot);
+        Array.Clear(_values, index, (int)(right - left));
+        SetPresence(index, (int)(right - _startSlot), false);
+    }
+
+    private void SetPresence(int index, int end, bool present)
+    {
+        for (int word = index >> 6; word <= (end - 1) >> 6; word++)
+        {
+            int offset = word << 6;
+            ulong mask = (ulong.MaxValue << Math.Max(0, index - offset)) &
+                         (ulong.MaxValue >> Math.Max(0, offset + 64 - end));
+            ulong before = _presentBits[word];
+            ulong after = present ? before | mask : before & ~mask;
+            _presentBits[word] = after;
+            _count += BitOperations.PopCount(after) - BitOperations.PopCount(before);
         }
     }
 
@@ -61,6 +119,7 @@ internal sealed class SlotWindow<T>
         Array.Clear(_values, 0, _length);
         Array.Clear(_presentBits, 0, _presentBits.Length);
         _count = 0;
+        _length = 0;
     }
 
     public bool TryGetValue(long slot, out T value)
@@ -161,30 +220,6 @@ internal sealed class SlotWindow<T>
         }
 
         return result;
-    }
-
-    // Sparse interface calls require sorted output even when both inputs are dense slots.
-    public SortedArrayTimeSeries<T>? CombineAlignedAsSorted<TOp>(SlotWindow<T> other, Period period, TOp op)
-        where TOp : struct, INumericOperator<T>
-    {
-        if (!IsDense || !other.IsDense || _startSlot != other._startSlot || _length != other._length || _length == 0)
-            return null;
-
-        var keys = new long[_length];
-        var values = new T[_length];
-        if (PeriodGeometry.TryGetFixedTicks(period, out var step))
-        {
-            var first = PeriodGeometry.FromSlot(_startSlot, period).UtcTicks;
-            for (var i = 0; i < keys.Length; i++)
-                keys[i] = first + i * step;
-        }
-        else
-        {
-            for (var i = 0; i < keys.Length; i++)
-                keys[i] = PeriodGeometry.FromSlot(_startSlot + i, period).UtcTicks;
-        }
-        NumericSpanOperations<T>.Combine(_values.AsSpan(0, _length), other._values.AsSpan(0, _length), values, op);
-        return new(period, keys, values, _length);
     }
 
     public SlotWindow<T> Combine<TOp>(SlotWindow<T> other, MissingValuePolicy policy, TOp op)

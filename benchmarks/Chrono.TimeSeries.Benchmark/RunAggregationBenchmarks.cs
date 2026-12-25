@@ -3,29 +3,21 @@ using BenchmarkDotNet.Attributes;
 namespace Chrono.TimeSeries.Benchmark;
 
 [MemoryDiagnoser]
-public class RunAggregationBenchmarks
+public class RunAggregationBenchmarks : RegularScenario
 {
-    private IBoundedStepwiseTimeSeries<double> _source = null!;
-
-    [Params(1, 2880)]
+    [Params(1, 32, 960)]
     public int RunLength { get; set; }
 
     [Params(Period.Hour, Period.Day)]
     public Period Target { get; set; }
 
     [GlobalSetup]
-    public void Setup()
-    {
-        const int slots = 30 * 288;
-        var start = DateTimeOffset.UnixEpoch;
-        _source = new StepwiseTimeSeries<double>(Period.FiveMinutes, start, start.AddMinutes(5 * (slots - 1)), 0);
-        for (var i = 0; i < slots; i += RunLength)
-            _source.SetSegment(start.AddMinutes(5 * i), start.AddMinutes(5 * (i + RunLength)), (i / RunLength) % 7);
-    }
+    public void Setup() =>
+        Data = new ProfileWorkload(new ProfileShape("RunLength", Span: 30 * 96, Run: RunLength), Profile);
 
-    [Benchmark]
-    public IBoundedStepwiseTimeSeries<double> Sum() => TimeSeriesAggregation.Sum(_source, Target);
-
-    [Benchmark]
-    public IBoundedStepwiseTimeSeries<int> Count() => TimeSeriesAggregation.Count(_source, Target);
+    [Benchmark] public TimeSeries<double> Sum() => TimeSeriesAggregation.Sum(Data.Source, Target);
+    [Benchmark] public TimeSeries<double> Average() => TimeSeriesAggregation.Average(Data.Source, Target);
+    [Benchmark] public TimeSeries<double> Min() => TimeSeriesAggregation.Min(Data.Source, Target);
+    [Benchmark] public TimeSeries<double> Max() => TimeSeriesAggregation.Max(Data.Source, Target);
+    [Benchmark] public TimeSeries<int> Count() => TimeSeriesAggregation.Count(Data.Source, Target);
 }

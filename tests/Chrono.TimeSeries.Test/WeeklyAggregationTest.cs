@@ -12,7 +12,7 @@ public class WeeklyAggregationTest
     public void DailySum_ShouldGroupMondayThroughSundayInUtc(int year, int month, int day)
     {
         var monday = new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero);
-        var series = new SlotTimeSeries<int>(Period.Day);
+        var series = TimeSeries<int>.Create(Period.Day);
         for (var i = -1; i <= 7; i++)
             series[monday.AddDays(i).ToOffset(TimeSpan.FromHours(-5))] = i + 2;
 
@@ -28,17 +28,13 @@ public class WeeklyAggregationTest
     public void WeeklyResample_ShouldAssignThursdayAndNextMondayToSeparateBuckets()
     {
         var monday = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = new SlotTimeSeries<int>(Period.Day)
-        {
-            [monday.AddDays(3)] = 4,
-            [monday.AddDays(7)] = 8
-        };
+        var series = TimeSeries<int>.Create(Period.Day);
+        series[monday.AddDays(3)] = 4;
+        series[monday.AddDays(7)] = 8;
 
-        TimeSeriesAggregation.TryResampleAsSlotTimeSeries(series, Period.Week, out var result).Should().BeTrue();
-        result!.GetPoints().Should().Equal(
+        TimeSeriesAggregation.Resample(series, Period.Week).GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(monday, 4),
             new TimeSeriesPoint<int>(monday.AddDays(7), 8));
-        TimeSeriesAggregation.Resample(series, Period.Week).GetPoints().Should().Equal(result.GetPoints());
     }
 
     [Theory]
@@ -54,7 +50,7 @@ public class WeeklyAggregationTest
         var monday = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var first = PeriodGrid.FloorToBucket(monday.AddDays(3), period);
         var last = PeriodGrid.AddPeriods(monday.AddDays(7), period, -1);
-        var series = new SlotTimeSeries<int>(period);
+        var series = TimeSeries<int>.Create(period);
         series[first] = 4;
         if (last != first)
             series[last] = 6;

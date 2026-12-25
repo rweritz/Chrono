@@ -9,22 +9,21 @@ public sealed class InMemoryFormulaTest
     private static readonly DateTimeOffset _start = DateTimeOffset.UnixEpoch;
 
     [Fact]
-    public void MixedFormulaReadsLogicalSlotsAndIncludesTheLastStepwiseSlot()
+    public void FormulaReadsEveryPointInASegmentAndPreservesGapsInTheOtherInput()
     {
         var catalog = new SeriesCatalog<double>();
-        var rate = new StepwiseTimeSeries<double>(Period.Hour, _start, _start.AddHours(3), 5);
-        var demand = new SlotTimeSeries<double>(Period.Hour)
-        {
-            [_start] = 2,
-            [_start.AddHours(2)] = 3,
-            [_start.AddHours(3)] = 4
-        };
+        var rate = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        rate.SetSegment(_start, _start.AddHours(4), 5);
+        var demand = TimeSeries<double>.Create(Period.Hour);
+        demand[_start] = 2;
+        demand[_start.AddHours(2)] = 3;
+        demand[_start.AddHours(3)] = 4;
         catalog.Add("rate", "Rate", "kW", rate);
         catalog.Add("demand", "Demand", "kW", demand);
         var engine = new FormulaEngine(catalog);
 
         var net = engine.Evaluate("rate - demand");
-        net.ExplicitPointCount.Should().Be(3);
+        net.Count.Should().Be(3);
         net.TryGetValue(_start.AddHours(1), out _).Should().BeFalse();
         net[_start.AddHours(2)].Should().Be(2);
         net[_start.AddHours(3)].Should().Be(1);
@@ -36,15 +35,32 @@ public sealed class InMemoryFormulaTest
     }
 
     [Fact]
+    public void IrregularResultsPreserveSubsecondTimestampsAcrossBatches()
+    {
+        var load = TimeSeries<double>.CreateIrregular();
+        var catalog = new SeriesCatalog<double>();
+        catalog.Add("load", "Load", "kW", load);
+        for (int i = 0; i < 4100; i++)
+            load[_start.AddTicks(3L * i + 1)] = i;
+
+        var result = new FormulaEngine(catalog).Evaluate("load * 2 + 1");
+
+        result.Period.Should().Be(Period.NonStandard);
+        result.Count.Should().Be(load.Count);
+        result.GetPoints().Should().Equal(load.GetPoints().Select(point =>
+            new TimeSeriesPoint<double>(point.Timestamp, point.Value * 2 + 1)));
+    }
+
+    [Fact]
     public void MetadataOnlyCatalogCanCompileAndResolveCalendarDataOnDemand()
     {
         var series = new SeriesDescriptor(Guid.NewGuid(), "sales", "Sales", "EUR", Period.Month);
         var engine = new FormulaEngine(new SeriesCatalog([series]));
         var compiled = engine.Compile("sum(sales, 1y)");
-        var data = new SlotTimeSeries<double>(Period.Month)
-        {
-            [_start] = 10, [_start.AddMonths(11)] = 20, [_start.AddMonths(12)] = 40
-        };
+        var data = TimeSeries<double>.Create(Period.Month);
+        data[_start] = 10;
+        data[_start.AddMonths(11)] = 20;
+        data[_start.AddMonths(12)] = 40;
         var result = FormulaEngine.Evaluate(compiled, id =>
         {
             id.Should().Be(series.Id);

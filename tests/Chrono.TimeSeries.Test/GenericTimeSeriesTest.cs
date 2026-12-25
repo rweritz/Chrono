@@ -5,10 +5,10 @@ namespace Chrono.TimeSeries.Test;
 public class GenericTimeSeriesTest
 {
     [Fact]
-    public void SortedArray_ShouldAppendAfterGrowthAndClearWithoutDuplicatingTheLastTimestamp()
+    public void Irregular_ShouldAppendAfterGrowthAndClearWithoutDuplicatingTheLastTimestamp()
     {
         var start = DateTimeOffset.UnixEpoch;
-        var series = new SortedArrayTimeSeries<int>(Period.Hour, 0);
+        var series = TimeSeries<int>.CreateIrregular(capacity: 0);
         series[start] = 1;
         series[start.AddHours(2)] = 2;
         series[start.AddHours(2).ToOffset(TimeSpan.FromHours(1))] = 3;
@@ -18,33 +18,36 @@ public class GenericTimeSeriesTest
 
         series.Clear();
         series[start.AddHours(-1)] = 4;
-        series.ExplicitPointCount.Should().Be(1);
+        series.Count.Should().Be(1);
         series[start.AddHours(-1)].Should().Be(4);
     }
 
     [Fact]
-    public void SparseContract_ShouldExposeExplicitPointCountAndExplicitPointEnumeration()
+    public void Gaps_ShouldBeExcludedFromCountAndEnumeration()
     {
         var first = new DateTimeOffset(2022, 2, 6, 5, 5, 0, TimeSpan.Zero);
         var missing = first.AddMinutes(5);
         var last = missing.AddMinutes(5);
 
-        ISparseTimeSeries<int> series = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
+        var series = TimeSeries<int>.Create(Period.FiveMinutes);
         series[first] = 5;
         series[last] = 10;
 
-        series.ExplicitPointCount.Should().Be(2);
-        series.TryGetValue(missing, out _).Should().BeFalse();
-        series.GetPoints().Select(point => point.Timestamp).Should().Equal(first, last);
+        IReadOnlyTimeSeries<int> view = series;
+        view.Count.Should().Be(2);
+        view.MinDate.Should().Be(first);
+        view.MaxDate.Should().Be(last);
+        view.TryGetValue(missing, out _).Should().BeFalse();
+        view.GetPoints().Select(point => point.Timestamp).Should().Equal(first, last);
     }
 
     [Fact]
-    public void SparseImplementations_ShouldSupportPointLifecycleThroughSparseContract()
+    public void Profiles_ShouldSupportPointLifecycle()
     {
         var first = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
         var second = first.AddMinutes(5);
 
-        foreach (var series in CreateSparseSeries())
+        foreach (var series in CreateSeries())
         {
             series[first] = 5;
             series.Set(second, 10);
@@ -54,43 +57,19 @@ public class GenericTimeSeriesTest
             series.Remove(first).Should().BeTrue();
             series.TryGetValue(first, out _).Should().BeFalse();
             series[second].Should().Be(10);
-            series.ExplicitPointCount.Should().Be(1);
+            series.Count.Should().Be(1);
         }
     }
 
     [Fact]
-    public void ReadOnlyContract_ShouldExposeExplicitPointBoundsWithoutReplacingStepwiseLogicalRange()
-    {
-        var sparseFirst = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
-        var sparseLast = sparseFirst.AddMinutes(10);
-
-        var sparseSeries = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
-        sparseSeries[sparseFirst] = 5;
-        sparseSeries[sparseLast] = 10;
-        IReadOnlyTimeSeries<int> sparse = sparseSeries;
-
-        var logicalStart = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var logicalEnd = logicalStart.AddMinutes(10);
-        IBoundedStepwiseTimeSeries<int> stepwise = new StepwiseTimeSeries<int>(Period.FiveMinutes, logicalStart, logicalEnd, 7);
-        IReadOnlyTimeSeries<int> commonStepwise = stepwise;
-
-        sparse.MinDate.Should().Be(sparseFirst);
-        sparse.MaxDate.Should().Be(sparseLast);
-        commonStepwise.MinDate.Should().Be(logicalStart);
-        commonStepwise.MaxDate.Should().Be(logicalEnd);
-        stepwise.LogicalRangeStart.Should().Be(logicalStart);
-        stepwise.LogicalRangeEnd.Should().Be(logicalEnd);
-    }
-
-    [Fact]
-    public void SparseImplementations_ShouldMaterializeExplicitPointsForEachCoveredSlotViaSegmentWrite()
+    public void SegmentWrite_ShouldExposeEachCoveredSlot()
     {
         var first = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
         var second = first.AddMinutes(5);
         var third = first.AddMinutes(10);
         var end = first.AddMinutes(15);
 
-        foreach (var series in CreateSparseSeries())
+        foreach (var series in CreateSeries())
         {
             series.SetSegment(second, end, 10);
 
@@ -111,7 +90,7 @@ public class GenericTimeSeriesTest
         var end = first.AddMinutes(15);
         var after = first.AddMinutes(20);
 
-        foreach (var series in CreateSparseSeries())
+        foreach (var series in CreateSeries())
         {
             series[after] = 99;
 
@@ -125,19 +104,19 @@ public class GenericTimeSeriesTest
     }
 
     [Fact]
-    public void SortedArrayTimeSeries_ShouldSupportIntDoubleDecimal()
+    public void Series_ShouldSupportIntDoubleDecimal()
     {
         var t1 = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.FromHours(1));
         var t2 = t1.AddMinutes(5);
 
-        var intSeries = new SortedArrayTimeSeries<int>(Period.FiveMinutes);
+        var intSeries = TimeSeries<int>.Create(Period.FiveMinutes);
         intSeries[t1] = 5;
         intSeries[t2] = 10;
 
-        var doubleSeries = new SortedArrayTimeSeries<double>(Period.FiveMinutes);
+        var doubleSeries = TimeSeries<double>.Create(Period.FiveMinutes);
         doubleSeries[t1] = 3.0;
 
-        var decimalSeries = new SortedArrayTimeSeries<decimal>(Period.FiveMinutes);
+        var decimalSeries = TimeSeries<decimal>.Create(Period.FiveMinutes);
         decimalSeries[t1] = 1.75m;
 
         intSeries[t1].Should().Be(5);
@@ -147,14 +126,14 @@ public class GenericTimeSeriesTest
     }
 
     [Fact]
-    public void SlotTimeSeries_ShouldSupportO1GridAccess()
+    public void GridAccess_ShouldReturnOnlyRequestedValues()
     {
         var start = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
         var t1 = start;
         var t2 = start.AddMinutes(5);
         var t3 = start.AddMinutes(10);
 
-        var series = new SlotTimeSeries<int>(Period.FiveMinutes);
+        var series = TimeSeries<int>.Create(Period.FiveMinutes);
         series[t1] = 1;
         series[t2] = 2;
         series[t3] = 3;
@@ -162,11 +141,11 @@ public class GenericTimeSeriesTest
         series[t1].Should().Be(1);
         series[t2].Should().Be(2);
         series[t3].Should().Be(3);
-        series.ExplicitPointCount.Should().Be(3);
+        series.Count.Should().Be(3);
     }
 
     [Fact]
-    public void SlotAdapters_ShouldPreserveSparseLifecycleWhenWindowExpandsInBothDirections()
+    public void Bounds_ShouldReflectGrowthAndRemovalInBothDirections()
     {
         var first = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
         var left = first.AddMinutes(-5);
@@ -174,14 +153,14 @@ public class GenericTimeSeriesTest
         var last = first.AddMinutes(10);
         var right = first.AddMinutes(15);
 
-        foreach (var series in CreateSlotSeries())
+        foreach (var series in CreateSeries())
         {
             series[first] = 1;
             series[last] = 3;
             series[left] = 4;
             series[right] = 5;
 
-            series.ExplicitPointCount.Should().Be(4);
+            series.Count.Should().Be(4);
             series.MinDate.Should().Be(left);
             series.MaxDate.Should().Be(right);
             series.TryGetValue(missing, out _).Should().BeFalse();
@@ -191,24 +170,16 @@ public class GenericTimeSeriesTest
             series.Remove(right).Should().BeTrue();
             series.MinDate.Should().Be(first);
             series.MaxDate.Should().Be(last);
-            series.ExplicitPointCount.Should().Be(2);
+            series.Count.Should().Be(2);
 
             series.Clear();
-            series.ExplicitPointCount.Should().Be(0);
+            series.Count.Should().Be(0);
             series.GetPoints().Should().BeEmpty();
             FluentActions.Invoking(() => _ = series.MinDate)
                 .Should().Throw<InvalidOperationException>();
         }
     }
 
-    private static ISparseTimeSeries<int>[] CreateSparseSeries() =>
-    [
-        new SortedArrayTimeSeries<int>(Period.FiveMinutes),
-        new SlotTimeSeries<int>(Period.FiveMinutes)
-    ];
-
-    private static ISparseTimeSeries<int>[] CreateSlotSeries() =>
-    [
-        new SlotTimeSeries<int>(Period.FiveMinutes)
-    ];
+    private static IEnumerable<TimeSeries<int>> CreateSeries() =>
+        Enum.GetValues<TimeSeriesProfile>().Select(profile => TimeSeries<int>.Create(Period.FiveMinutes, profile));
 }

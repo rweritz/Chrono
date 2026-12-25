@@ -63,12 +63,6 @@ internal static class PeriodGeometry
         return utc.Day == 1 && IsMidnight(utc) && month % monthsPerSlot == 0;
     }
 
-    public static void ValidateAligned(DateTimeOffset timestamp, Period period, string parameterName)
-    {
-        if (!IsAligned(timestamp, period))
-            ThrowMisaligned(timestamp, period, parameterName);
-    }
-
     private static void ThrowMisaligned(DateTimeOffset timestamp, Period period, string parameterName) =>
         throw new ArgumentException(
             $"Timestamp {timestamp:O} is not aligned to the canonical UTC grid for {period}.",
@@ -194,12 +188,6 @@ internal static class PeriodGeometry
         var calendarMonth = MonthsSinceEpoch(timestamp.ToUniversalTime());
         var (calendarSlot, _) = DivideWithPositiveRemainder(calendarMonth, monthsPerSlot);
         return CalendarFromSlot(calendarSlot, monthsPerSlot);
-    }
-
-    public static long FirstSlotAtOrAfter(DateTimeOffset boundary, Period period)
-    {
-        var slot = new SlotGrid(period, AlignMode.Truncate).ToSlot(boundary);
-        return FromSlot(slot, period) == boundary ? slot : slot + 1;
     }
 
     public static DateTimeOffset AddPeriods(DateTimeOffset timestamp, Period period, long count = 1)
