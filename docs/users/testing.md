@@ -1,6 +1,6 @@
 # Testing Chrono Code
 
-Chrono.Testing is the companion package for consumer tests. It provides deterministic generators for Chrono sparse time-series data plus two assertion styles: static `TimeSeriesAssert` calls and FluentAssertions-style `series.Should()` checks.
+Chrono.Testing helps you generate repeatable series and check observations using `TimeSeriesAssert` or FluentAssertions-style `series.Should()` calls.
 
 ## Install
 
@@ -8,7 +8,7 @@ Chrono.Testing is the companion package for consumer tests. It provides determin
 dotnet add package Chrono.Testing
 ```
 
-Then import both namespaces in test files:
+Import both namespaces in your tests.
 
 ```csharp
 using Chrono.TimeSeries;
@@ -17,7 +17,7 @@ using Chrono.Testing;
 
 ## Generate deterministic data
 
-`TimeSeriesGenerator` is the primary entry point for deterministic Chrono sparse data. Start the generator pattern you need, configure its timestamps and value parameters, choose a storage shape when needed, then call `Build()`.
+Use `TimeSeriesGenerator` to generate constants, random walks, trends, step functions, seasonal waves, sawtooth waves, and impulses.
 
 ```csharp
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -29,15 +29,17 @@ var series = TimeSeriesGenerator
     .WithSeed(123)
     .WithInitialValue(10.0)
     .WithVolatility(0.25)
-    .AsSlot()
+    .WithProfile(TimeSeriesProfile.Balanced)
     .Build();
 ```
 
-Use `.AsSortedArray()` or `.AsSlot()` to choose the sparse implementation. Generator flows include constants, random walks, linear trends, step functions, seasonal waves, sawtooth waves, impulses, and sparse gaps. `ChronoTimeSeriesGenerator.For<T>()` remains available as a compact convenience builder for one-off fixtures that set period, start, count, seed, shape, and value flow in one chain.
+Builders return `TimeSeries<T>`. Standard periods default to `TimeSeriesProfile.Performance`. Use `.WithProfile(...)` to select `Balanced` or `MemoryEfficient`. A `Period.NonStandard` fixture uses irregular storage and keeps the supplied start timestamp.
+
+For one-off fixtures, `ChronoTimeSeriesGenerator.For<T>()` lets you configure the period, start, count, seed, profile and value pattern in one chain.
 
 ## Reproduce sparse gaps
 
-Sparse generation removes explicit points rather than writing default values. The same seed and probability produce the same gap pattern.
+Sparse generation removes observations, so their timestamps have no value. The same seed and probability produce the same gap pattern.
 
 ```csharp
 var gapped = TimeSeriesGenerator

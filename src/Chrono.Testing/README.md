@@ -1,6 +1,6 @@
 # Chrono.Testing
 
-Chrono.Testing adds deterministic test data generators and assertions for Chrono time-series tests. Use it when consumer tests need repeatable sparse data, intentional gaps, waveform/composite data, static assertions, or FluentAssertions-style `series.Should()` checks.
+Chrono.Testing helps you generate repeatable series and check observations using `TimeSeriesAssert` or FluentAssertions-style `series.Should()` calls.
 
 ## Install
 
@@ -12,7 +12,7 @@ Chrono.Testing references Chrono.TimeSeries and FluentAssertions, so test projec
 
 ## Deterministic generators
 
-Use `TimeSeriesGenerator` as the primary entry point for deterministic Chrono sparse data. It starts explicit generator patterns such as constants, random walks, trends, step functions, seasonal waves, sawtooth waves, and impulses.
+Use `TimeSeriesGenerator` to generate constants, random walks, trends, step functions, seasonal waves, sawtooth waves, and impulses.
 
 ```csharp
 using Chrono.TimeSeries;
@@ -27,15 +27,17 @@ var series = TimeSeriesGenerator
     .WithSeed(123)
     .WithInitialValue(10.0)
     .WithVolatility(0.25)
-    .AsSlot()
+    .WithProfile(TimeSeriesProfile.Balanced)
     .Build();
 ```
 
-Use `.AsSortedArray()` or `.AsSlot()` before `.Build()` to choose the materialized sparse series type. `ChronoTimeSeriesGenerator.For<T>()` remains available as a compact convenience builder for one-off fixtures that set period, start, count, seed, shape, and flow in one chain.
+Builders return `TimeSeries<T>`. Standard periods default to `TimeSeriesProfile.Performance`. Use `.WithProfile(...)` to select `Balanced` or `MemoryEfficient`. A `Period.NonStandard` fixture uses irregular storage and keeps the supplied start timestamp.
+
+For one-off fixtures, `ChronoTimeSeriesGenerator.For<T>()` lets you configure the period, start, count, seed, profile and value pattern in one chain.
 
 ## Sparse gaps
 
-Sparse gaps remove explicit points from the generated sparse series. The same seed and probability produce the same missing timestamps.
+Sparse generation removes observations, so their timestamps have no value. The same seed and probability produce the same missing timestamps.
 
 ```csharp
 var gapped = TimeSeriesGenerator

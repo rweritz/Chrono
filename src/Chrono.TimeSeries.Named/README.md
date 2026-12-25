@@ -6,7 +6,7 @@ Use stable IDs and names to refer to numeric Chrono series. The library targets 
 using Chrono.TimeSeries;
 using Chrono.TimeSeries.Named;
 
-var load = new SortedArrayTimeSeries<decimal>(Period.Hour);
+var load = TimeSeries<decimal>.Create(Period.Hour);
 load[DateTimeOffset.UnixEpoch] = 4.5m;
 
 var catalog = new SeriesCatalog<decimal>();

@@ -25,14 +25,14 @@ using Chrono.TimeSeries;
 
 ```csharp
 // A sparse 5-minute interval series of doubles
-var series = new SlotTimeSeries<double>(Period.FiveMinutes);
+var series = TimeSeries<double>.Create(Period.FiveMinutes);
 
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 series[start] = 10.0;
 series[start.AddMinutes(5)] = 20.0;
 series[start.AddMinutes(10)] = 30.0;
 
-Console.WriteLine(series.ExplicitPointCount); // 3
+Console.WriteLine(series.Count); // 3
 Console.WriteLine(series.MinDate);            // 2024-01-01T00:00:00+00:00
 Console.WriteLine(series.MaxDate);            // 2024-01-01T00:10:00+00:00
 ```
@@ -50,34 +50,25 @@ if (series.TryGetValue(start, out double v))
     Console.WriteLine(v);
 ```
 
-### Enumerating sparse points
+### Enumerating observations
 
-Sparse time series expose explicit points through `GetPoints()`:
+Use `GetPoints()` to read observations in UTC order.
 
 ```csharp
 foreach (var point in series.GetPoints())
     Console.WriteLine($"{point.Timestamp:O} => {point.Value}");
 ```
 
-Bounded stepwise time series expose change-points separately from their logical range:
+Use a half-open segment to assign a value to multiple slots. Removing the middle observation creates a gap between equal runs.
 
 ```csharp
-var stepwise = new StepwiseTimeSeries<double>(
-    Period.FiveMinutes,
-    start,
-    start.AddMinutes(10),
-    10.0);
+series.SetSegment(start, start.AddMinutes(15), 10.0);
+series.Remove(start.AddMinutes(5));
+Console.WriteLine(series.Count); // 2
 
-Console.WriteLine(stepwise.LogicalSlotCount); // 3 logical slots
-Console.WriteLine(stepwise.ChangePointCount); // 2 stored change-points
-Console.WriteLine(stepwise.MinDate);          // explicit-point lower bound
-Console.WriteLine(stepwise.MaxDate);          // explicit-point upper bound
-
-foreach (var changePoint in stepwise.GetChangePoints())
-    Console.WriteLine($"{changePoint.Timestamp:O} => {changePoint.Value}");
+foreach (var run in series.GetRuns())
+    Console.WriteLine($"{run.StartInclusive:O} to {run.EndExclusive:O} = {run.Value}");
 ```
-
-Use `LogicalRangeStart` and `LogicalRangeEnd` when you need the bounded stepwise logical coverage rather than the shared explicit-point bounds metadata.
 
 ### Removing values
 

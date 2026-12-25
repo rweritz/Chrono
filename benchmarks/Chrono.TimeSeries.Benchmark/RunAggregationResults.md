@@ -1,5 +1,7 @@
 # Bounded stepwise aggregation over change-point runs
 
+Historical measurements for the removed stepwise type. See [profile results](ProfileResults.md) for the current API.
+
 [Issue #55](https://github.com/rweritz/Chrono/issues/55) covers aggregation
 and explicit resampling. Both now reuse the arithmetic run cursor and append
 directly to a bounded result with the first and last bucket boundaries.

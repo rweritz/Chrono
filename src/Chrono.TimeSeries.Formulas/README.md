@@ -13,14 +13,12 @@ using Chrono.TimeSeries.Formulas;
 
 var at = DateTimeOffset.UnixEpoch;
 var catalog = new SeriesCatalog<double>();
-var load = new SortedArrayTimeSeries<double>(Period.Hour)
-{
-    [at] = 8, [at.AddHours(1)] = 6
-};
-var solar = new SortedArrayTimeSeries<double>(Period.Hour)
-{
-    [at] = 3, [at.AddHours(1)] = 4
-};
+var load = TimeSeries<double>.Create(Period.Hour);
+load[at] = 8;
+load[at.AddHours(1)] = 6;
+var solar = TimeSeries<double>.Create(Period.Hour);
+solar[at] = 3;
+solar[at.AddHours(1)] = 4;
 catalog.Add("load", "Household consumption", "kW", load);
 catalog.Add("solar", "Solar production", "kW", solar);
 
@@ -44,7 +42,9 @@ Console.WriteLine(graph.Calculate()["daily"][at]); // 3.5
 
 ## Reuse and streaming
 
-Call `engine.Compile(expression, options)` once and pass the result to `engine.Evaluate(formula)` to read current data. In-memory evaluation enumerates sparse points and expands bounded stepwise series over their logical slots. The graph provides `Plan()` and `PlanAffected(changedIds)` for scheduling. `Calculate()` evaluates the entire graph.
+Call `engine.Compile(expression, options)` once and pass the result to `engine.Evaluate(formula)` to read current data. In-memory evaluation reads all present observations, including each slot covered by a segment. The result is an `IReadOnlyTimeSeries<double>` with the `Balanced` profile for regular periods or irregular storage for arbitrary timestamps.
+
+The graph provides `Plan()` and `PlanAffected(changedIds)` for scheduling. `Calculate()` evaluates the entire graph.
 
 A metadata-only `SeriesCatalog` supports compilation without fetching any points. Implement `ISeriesDataSource<double>` to supply all requested series in chronological pages. Keep every observation at the same timestamp in one page, with empty sequences for missing inputs. `FormulaEngine.EvaluateAsync(plan, source, from, to, cancellationToken)` streams results over the half-open input range. Rollup buckets may span pages. For a window of complete output buckets, round both input bounds up using `FormulaRollups.Boundary`.
 
