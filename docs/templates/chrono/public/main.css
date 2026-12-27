@@ -1,0 +1,26 @@
+#logo { width: 34px; margin-right: .4rem }
+.navbar-brand { font-weight: 650; font-size: 1rem }
+[data-bs-theme="light"], :root { --bs-link-color-rgb: 5,109,96; --bs-link-hover-color-rgb: 0,74,67 }
+[data-bs-theme="dark"] { --bs-link-color-rgb: 113,228,200; --bs-link-hover-color-rgb: 180,250,231 }
+.hero, .sample { display: grid; align-items: center; gap: 5%; grid-template-columns: 1fr 1fr; margin: 3rem 0 }
+.hero { background: #e6f4ef; color: #102e35; border-radius: 1.6rem; padding: 5% }
+.hero img, .demo img, .demo iframe { width: 100% }
+.hero small { color: #08695b; font: bold .82rem monospace; letter-spacing: .12em }
+.hero h1 { font-size: clamp(3.6rem,7vw,6.6rem); font-weight: 720; letter-spacing: -.065em; margin: .4rem 0 }
+.hero p { font-size: clamp(1.05rem,1.6vw,1.35rem); line-height: 1.5 }
+.hero nav { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.6rem }
+.hero nav a { background: white; color: #103c3b; padding: .72rem 1rem; text-decoration: none; font-weight: 600; border-radius: .6rem }
+.hero nav a:first-child { color: white; background: #07695b }
+.hero nav a:hover { text-decoration: underline }
+.sample { grid-template-columns: 35% 60%; padding: 0 4% }
+.sample > div { min-width: 0 }
+.sample pre { border-radius: 1rem; padding: 1.4rem; overflow: auto }
+.demo button { display: block; position: relative; border: 0; padding: 0; background: transparent }
+.demo span { position: absolute; inset: 45% auto auto 30%; background: #102e35; color: white; padding: .8rem }
+.demo iframe { aspect-ratio: 16/9; border: none }
+@media (max-width: 900px) {
+  .hero, .sample { grid-template-columns: 100%; gap: 1.5rem; margin: 1.4rem 0 }
+  .hero { padding: 7% }
+  .hero nav a { font-size: .9rem; padding: .6rem }
+  .sample { padding: 0 }
+}

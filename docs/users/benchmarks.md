@@ -1,6 +1,6 @@
 # Benchmarks
 
-Read the [profile results](../../benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.md) or inspect the [raw matrix](../../benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.csv). For recommendations by workload, see [Choosing a profile](choosing-a-time-series.md).
+Read the [profile results](https://github.com/rweritz/Chrono/blob/main/benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.md) or inspect the [raw matrix](https://github.com/rweritz/Chrono/blob/main/benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.csv). For recommendations by workload, see [Choosing a profile](choosing-a-time-series.md).
 
 ## Repeat the matrix
 

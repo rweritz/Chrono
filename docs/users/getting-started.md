@@ -7,13 +7,14 @@
 
 ## Installation
 
-Add the project reference to your `.csproj`:
+This guide uses unreleased APIs. For NuGet installation, use the [stable guide](https://rweritz.github.io/Chrono/users/getting-started.html). For preview, run these commands from a clone of main.
 
-```xml
-<ProjectReference Include="path/to/Chrono.TimeSeries/Chrono.TimeSeries.csproj" />
+```sh
+dotnet new console -o Quickstart
+dotnet add Quickstart reference src/Chrono.TimeSeries/Chrono.TimeSeries.csproj
 ```
 
-Then add the namespace:
+Replace Quickstart/Program.cs with the C# blocks below, in order. Run `dotnet run --project Quickstart` from the repository root. See [the series API](xref:Chrono.TimeSeries.TimeSeries%601) for more operations.
 
 ```csharp
 using Chrono.TimeSeries;

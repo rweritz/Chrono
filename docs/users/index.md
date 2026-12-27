@@ -12,8 +12,8 @@ Welcome to the Chrono time series library documentation. Chrono provides high-pe
 6. [Testing Chrono Code](testing.md) — deterministic test data generators and assertion helpers from `Chrono.Testing`
 7. [Benchmarks](benchmarks.md) — performance characteristics, results, and guidance
 8. [Choosing a Profile](choosing-a-time-series.md) — benchmark-informed storage selection by workload shape
-9. [Named series](../../src/Chrono.TimeSeries.Named/README.md) — register numeric data and look up metadata by name or ID
-10. [Formulas](../../src/Chrono.TimeSeries.Formulas/README.md) — evaluate expressions and plan dependent calculations
+9. [Named series](named.md) — register numeric data and look up metadata by name or ID
+10. [Formulas](formulas.md) — evaluate expressions and plan dependent calculations
 11. [Chrono Workbench](workbench.md) — import CSV data, compare versions and save formulas in a local workspace
 
 ## Overview
@@ -27,4 +27,4 @@ Chrono.TimeSeries is designed for scenarios where you need to store, combine, an
 - **Independent results** — arithmetic and aggregation produce new mutable series
 - **Storage selection** — regular grids use the selected slot profile and irregular timestamps use sorted arrays
 
-For a quick overview and benchmark summary, see the root [README](../../README.md).
+For a quick overview and benchmark summary, see the root [README](https://github.com/rweritz/Chrono).

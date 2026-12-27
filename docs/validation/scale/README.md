@@ -34,7 +34,7 @@ For a quick smoke test, add `--smoke` after both `seed` and `measure`. This keep
 
 ## Release baseline
 
-The [seed log](seed.jsonl) and [measurement log](measure.jsonl) contain the raw samples. Both phases ran on Debian 13 x86-64, AMD EPYC 9V74, a shared two-CPU quota and 8 GiB cgroup memory limit, with .NET SDK 10.0.104 and runtime 10.0.4. PostgreSQL 17.12 ran in Docker with a 3,600 MiB tmpfs, 128 MiB shared buffers, 4 MiB work memory, 512 MiB maximum WAL size, JIT, fsync, full-page writes and synchronous commit enabled.
+The [seed log](https://github.com/rweritz/Chrono/blob/main/docs/validation/scale/seed.jsonl) and [measurement log](https://github.com/rweritz/Chrono/blob/main/docs/validation/scale/measure.jsonl) contain the raw samples. Both phases ran on Debian 13 x86-64, AMD EPYC 9V74, a shared two-CPU quota and 8 GiB cgroup memory limit, with .NET SDK 10.0.104 and runtime 10.0.4. PostgreSQL 17.12 ran in Docker with a 3,600 MiB tmpfs, 128 MiB shared buffers, 4 MiB work memory, 512 MiB maximum WAL size, JIT, fsync, full-page writes and synchronous commit enabled.
 
 This was a shared development machine with other builds and tests. The seed used an earlier Release build of the same generator and schema while the measurement code was in development. The second phase used a fresh process against the retained data. No cache flush or warm-up was performed. These timings describe one run, including contention and first-use costs. The in-memory filesystem limits their relevance to durable disk performance.
 

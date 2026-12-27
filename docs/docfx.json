@@ -1,0 +1,63 @@
+{
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "../src",
+          "files": [
+            "Chrono.TimeSeries/Chrono.TimeSeries.csproj",
+            "Chrono.TimeSeries.Named/Chrono.TimeSeries.Named.csproj",
+            "Chrono.TimeSeries.Formulas/Chrono.TimeSeries.Formulas.csproj"
+          ]
+        }
+      ],
+      "dest": "api",
+      "disableGitFeatures": true
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": [
+          "index.md",
+          "versions.md",
+          "toc.yml",
+          "users/*.md",
+          "users/toc.yml",
+          "engineering/*.md",
+          "engineering/toc.yml",
+          "adr/*.md",
+          "validation/README.md",
+          "validation/scale/README.md",
+          "api/*.yml"
+        ]
+      }
+    ],
+    "resource": [
+      {
+        "files": [
+          "media/*.svg",
+          "media/captions.vtt",
+          "media/poster.webp",
+          "media/transcript.txt"
+        ]
+      }
+    ],
+    "dest": "_site",
+    "template": [
+      "default",
+      "modern",
+      "templates/chrono"
+    ],
+    "disableGitFeatures": true,
+    "globalMetadata": {
+      "_appTitle": "Chrono",
+      "_appName": "Chrono · Unreleased",
+      "_appLogoPath": "media/mark.svg",
+      "_appFaviconPath": "media/mark.svg",
+      "_enableSearch": true,
+      "_disableContribution": true,
+      "_appFooter": "Chrono · MIT &nbsp; / &nbsp; <a href=\"https://excribe.dev/\">Excribe</a> &nbsp; / &nbsp; <a href=\"https://github.com/rweritz/Chrono/releases\">Releases</a>"
+    }
+  }
+}
