@@ -8,6 +8,8 @@
   href: ../validation/README.md
 - name: Scale measurements
   href: ../validation/scale/README.md
+- name: NuGet prerelease proposal
+  href: prereleases.md
 - name: Architecture decisions
   items:
   - name: Stepwise series

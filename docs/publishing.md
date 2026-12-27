@@ -34,6 +34,8 @@ The full build starts in fresh temporary directories. It runs the landing and ge
 2. After publication check [GitHub releases](https://github.com/rweritz/Chrono/releases) and NuGet for every included package. Add the release and the output of `git rev-list -1 Chrono.TimeSeries-v<version>` to the manifest in a pull request. Retain all previous entries. The workflow checks the tag commit, project versions and NuGet indexes.
 3. Review the artifact before merging. The deployment replaces the entire site, including archives. No publishing step creates a release or pushes packages.
 
+Keep preview and RC versions out of `releases.json`. See the [NuGet prerelease proposal](engineering/prereleases.md) for the candidate workflow and documentation policy.
+
 ## Enable GitHub Pages
 
 In repository **Settings → Pages**, select **GitHub Actions** as the source. Permit deployments from main in the **github-pages** environment and allow the actions used by [docs.yml](../.github/workflows/docs.yml). Merge to main or manually run **Documentation** on main. Pull requests produce a downloadable `chrono-docs` artifact with read-only repository access. Only the deployment job receives Pages write and OIDC permissions.

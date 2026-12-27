@@ -99,11 +99,13 @@ All PRs must pass:
 We use [release-please](https://github.com/googleapis/release-please) to fully automate releases:
 
 1. When PRs with `feat:` or `fix:` titles are merged to `main`, release-please automatically creates (or updates) a **Release PR**
-2. The Release PR bumps the version in `Chrono.TimeSeries.csproj`, updates `CHANGELOG.md`, and shows what's included
+2. The Release PR bumps the shared version in the Core, Named and Formulas projects, updates `CHANGELOG.md`, and shows what's included
 3. When the Release PR is merged, release-please automatically:
    - Creates a **GitHub Release** with release notes
-   - Tags the commit with the version (e.g., `v1.2.3`)
-   - Triggers the NuGet publish workflow to push the package to [nuget.org](https://www.nuget.org/)
+   - Tags the commit with the version (e.g., `Chrono.TimeSeries-v0.3.0`)
+   - Triggers the NuGet publish workflow to push all three packages to [nuget.org](https://www.nuget.org/)
+
+The [NuGet prerelease proposal](docs/engineering/prereleases.md) describes how to rehearse preview and RC builds locally. Automated prerelease publishing is not enabled.
 
 ### Version Bump Rules
 
