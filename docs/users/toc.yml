@@ -1,0 +1,24 @@
+- name: Introduction
+  href: index.md
+- name: Install and get started
+  href: getting-started.md
+- name: Types and migration
+  href: time-series-types.md
+- name: Storage profiles
+  href: choosing-a-time-series.md
+- name: Periods and alignment
+  href: periods-and-alignment.md
+- name: Arithmetic and gaps
+  href: arithmetic-operations.md
+- name: Aggregation
+  href: aggregation.md
+- name: Named series
+  href: named.md
+- name: Formulas
+  href: formulas.md
+- name: Workbench
+  href: workbench.md
+- name: Workbench operations
+  href: workbench-operations.md
+- name: Release notes
+  href: https://github.com/rweritz/Chrono/releases

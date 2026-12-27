@@ -51,22 +51,18 @@ Console.WriteLine(max[start]); // 11.5
 
 ## Custom Aggregators
 
-For custom roll-up logic, implement `IAggregator<TIn, TOut>` and call the generic `Aggregate` method:
-
-```csharp
-public interface IAggregator<TIn, TOut>
-    where TIn : struct, INumber<TIn>
-    where TOut : struct, INumber<TOut>
-{
-    void Reset();           // Called at the start of each bucket
-    void Add(TIn value);    // Called for each value in the bucket
-    TOut Complete(int count); // Called to produce the bucket result
-}
-```
+Implement [IAggregator](xref:Chrono.TimeSeries.IAggregator%602) and pass it to [TimeSeriesAggregation](xref:Chrono.TimeSeries.TimeSeriesAggregation). Each bucket starts with a reset. Add receives each present value in time order and Complete produces one result.
 
 ### Example of a weighted sum
 
 ```csharp
+var source = TimeSeries<double>.Create(Period.FiveMinutes);
+source[DateTimeOffset.UnixEpoch] = 2;
+source[DateTimeOffset.UnixEpoch.AddMinutes(5)] = 3;
+var result = TimeSeriesAggregation.Aggregate<double, double, WeightedSumAggregator>(
+    source, Period.Hour);
+Console.WriteLine(result[DateTimeOffset.UnixEpoch]); // 8
+
 public struct WeightedSumAggregator : IAggregator<double, double>
 {
     private double _sum;
@@ -82,10 +78,6 @@ public struct WeightedSumAggregator : IAggregator<double, double>
 
     public double Complete(int count) => _sum;
 }
-
-// Usage
-var result = TimeSeriesAggregation.Aggregate<double, double, WeightedSumAggregator>(
-    source, Period.Hour);
 ```
 
 ## Built-in Aggregator Structs
@@ -110,10 +102,12 @@ When both source and target are fixed-length periods and the target is an exact 
 
 ```csharp
 // 5 min → 1 hour (fixed-to-fixed, factor = 12)
+var fiveMinSeries = TimeSeries<double>.Create(Period.FiveMinutes);
+fiveMinSeries[DateTimeOffset.UnixEpoch] = 7;
 var hourly = TimeSeriesAggregation.Sum(fiveMinSeries, Period.Hour);
 
 // 1 hour → 1 day (fixed-to-fixed, factor = 24)
-var daily = TimeSeriesAggregation.Sum(hourlySeries, Period.Day);
+var daily = TimeSeriesAggregation.Sum(hourly, Period.Day);
 ```
 
 Weeks begin at Monday 00:00 UTC. For example, a daily observation on Thursday, January 4, 2024 contributes to the week starting January 1. A partial week keeps its Monday timestamp, and empty weeks remain absent.
@@ -126,6 +120,8 @@ When aggregating a fixed-length period into a calendar period (e.g., hourly → 
 
 ```csharp
 // Hour → Month (requires calendar flooring)
+var hourlySeries = TimeSeries<double>.Create(Period.Hour);
+hourlySeries[DateTimeOffset.UnixEpoch] = 7;
 var monthly = TimeSeriesAggregation.Sum(hourlySeries, Period.Month);
 ```
 
@@ -161,6 +157,8 @@ Aggregation only produces output buckets that contain at least one source data p
 
 ```csharp
 var series = TimeSeries<int>.Create(Period.FiveMinutes);
+var hour0 = DateTimeOffset.UnixEpoch;
+var hour2 = hour0.AddHours(2);
 series[hour0.AddMinutes(0)] = 1;
 series[hour0.AddMinutes(5)] = 2;
 // hour1 has no data

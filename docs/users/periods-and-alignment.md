@@ -2,25 +2,7 @@
 
 The `Period` enum defines the time granularity of a series. It controls how timestamps are validated, how slot indices are computed, and how aggregation buckets are formed.
 
-## The Period Enum
-
-```csharp
-public enum Period
-{
-    NonStandard,     // No validation, no alignment rules
-    FiveMinutes,     // 5-minute intervals
-    QuaterHour,     // 15-minute intervals
-    HalfHour,        // 30-minute intervals
-    Hour,            // 1-hour intervals
-    HalfDay,         // 12-hour intervals
-    Day,             // Daily intervals
-    Week,            // Weekly intervals (Monday-aligned)
-    Month,           // Calendar month
-    QuaterYear,     // Calendar quarter
-    HalfYear,        // Calendar half-year
-    Year,            // Calendar year
-}
-```
+See the [Period reference](xref:Chrono.TimeSeries.Period) for the complete list.
 
 ## Fixed vs Calendar Periods
 

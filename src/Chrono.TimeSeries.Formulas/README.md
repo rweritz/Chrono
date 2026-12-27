@@ -3,7 +3,7 @@
 Compile expressions over named time series and evaluate them in memory or from ordered pages. The package targets .NET 10 and brings in Chrono.TimeSeries.Named, Chrono.TimeSeries and Parlot.
 
 ```sh
-dotnet add package Chrono.TimeSeries.Formulas
+dotnet add reference path/to/Chrono/src/Chrono.TimeSeries.Formulas/Chrono.TimeSeries.Formulas.csproj
 ```
 
 ```csharp

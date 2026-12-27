@@ -5,7 +5,7 @@ Chrono.Testing helps you generate repeatable series and check observations using
 ## Install
 
 ```bash
-dotnet add package Chrono.Testing
+dotnet add reference path/to/Chrono/src/Chrono.Testing/Chrono.Testing.csproj
 ```
 
 Import both namespaces in your tests.

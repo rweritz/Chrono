@@ -37,3 +37,12 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+
+# DocFX
+/docs/api/
+/docs/_site/
+/.docfx/
+/.playwright-cli/
+scripts/__pycache__/
+/docs/media/*.mp4
+/docs/media/*.mov

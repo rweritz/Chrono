@@ -1,6 +1,6 @@
 # Workbench v1 release checks
 
-Run the regression suite on a clean checkout before measuring performance. The [CI workflow](../../.github/workflows/ci.yml) runs the same suites for each pull request. The [scale workload](scale/README.md) runs separately on a fresh database and records raw results.
+Run the regression suite on a clean checkout before measuring performance. The [CI workflow](https://github.com/rweritz/Chrono/blob/main/.github/workflows/ci.yml) runs the same suites for each pull request. The [scale workload](scale/README.md) runs separately on a fresh database and records raw results.
 
 ## Run locally
 

@@ -1,0 +1,18 @@
+- name: Verification
+  href: index.md
+- name: Benchmarks
+  href: ../users/benchmarks.md
+- name: Testing
+  href: ../users/testing.md
+- name: Workbench validation
+  href: ../validation/README.md
+- name: Scale measurements
+  href: ../validation/scale/README.md
+- name: Architecture decisions
+  items:
+  - name: Stepwise series
+    href: ../adr/0001-stepwise-timeseries-abstraction.md
+  - name: Specialized operations
+    href: ../adr/0002-compatibility-and-specialized-timeseries-operations.md
+  - name: Unified series
+    href: ../adr/0003-unified-timeseries.md
