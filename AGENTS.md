@@ -17,6 +17,10 @@ dotnet test tests/Chrono.TimeSeries.Test/Chrono.TimeSeries.Test.csproj --filter 
 dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release
 ```
 
+## Documentation
+
+Update public XML comments, guides and runnable examples with API changes. Keep unreleased features in preview. Follow [the publishing guide](docs/publishing.md) and run `python scripts/docs.py` after `dotnet tool restore`. Never commit generated API metadata or site output.
+
 ## Architecture
 
 Chrono is a .NET 10 library for numeric time series. `TimeSeries<T>.Create` is the factory for regular periods. `CreateIrregular()` and `Period.NonStandard` select internal sorted arrays. The shared read contract is `IReadOnlyTimeSeries<T>`.

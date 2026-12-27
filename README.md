@@ -18,8 +18,13 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 
 ## Quick Start
 
+[Stable documentation](https://rweritz.github.io/Chrono/) · [Unreleased preview](https://rweritz.github.io/Chrono/preview/)
+
+These examples target main. From a clone, create a console project and replace its Program.cs with the first example.
+
 ```bash
-dotnet add package Chrono.TimeSeries
+dotnet new console -o Quickstart
+dotnet add Quickstart reference src/Chrono.TimeSeries/Chrono.TimeSeries.csproj
 ```
 
 ```csharp
@@ -71,6 +76,8 @@ See the [migration guide](docs/users/time-series-types.md#migrating-from-the-pre
 The formulas package includes the named series and core packages as dependencies. [Workbench](examples/Workbench) shows how to use both extensions with PostgreSQL, a background worker and an Angular client.
 
 ## Documentation
+
+With the repository SDK, run `dotnet tool restore` then `dotnet docfx docs/docfx.json --serve`. Update guides and XML comments alongside API changes. See [building and publishing documentation](docs/publishing.md) for the versioned build and checks.
 
 For detailed guides and API explanations, see the [**full documentation**](docs/users/index.md):
 
