@@ -107,6 +107,16 @@ We use [release-please](https://github.com/googleapis/release-please) to fully a
 
 The [NuGet prerelease proposal](docs/engineering/prereleases.md) describes how to rehearse preview and RC builds locally. Automated prerelease publishing is not enabled.
 
+### NuGet Trusted Publishing
+
+The [release workflow](.github/workflows/release.yml) builds the packages in a read-only job. Only `publish-nuget` can request a GitHub OIDC token. It exchanges that token for a short-lived NuGet API key immediately before pushing the packages.
+
+Keep the following settings in sync when changing the workflow or adding packages.
+
+- In GitHub, restrict the `nuget` environment to the `main` branch. Set its `NUGET_USER` variable to the NuGet username (`rweritz`).
+- On [NuGet.org](https://www.nuget.org/account/trustedpublishing), configure the GitHub Actions policy for `rweritz/Chrono`, workflow file `release.yml` and environment `nuget`.
+- Allow **Push new packages and package versions** for exactly `Chrono.TimeSeries`, `Chrono.TimeSeries.Named` and `Chrono.TimeSeries.Formulas`, one ID per line. Leave unlisting and staging disabled.
+
 ### Version Bump Rules
 
 | Commit Type | Example | Version Change |
