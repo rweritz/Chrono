@@ -96,14 +96,11 @@ All PRs must pass:
 
 ## How Releases Work
 
-We use [release-please](https://github.com/googleapis/release-please) to fully automate releases:
+Chrono uses [release-please](https://github.com/googleapis/release-please) with GitHub's built-in [`GITHUB_TOKEN`](https://docs.github.com/en/actions/concepts/security/github_token). GitHub issues a fresh token for each job.
 
-1. When PRs with `feat:` or `fix:` titles are merged to `main`, release-please automatically creates (or updates) a **Release PR**
-2. The Release PR bumps the shared version in the Core, Named and Formulas projects, updates `CHANGELOG.md`, and shows what's included
-3. When the Release PR is merged, release-please automatically:
-   - Creates a **GitHub Release** with release notes
-   - Tags the commit with the version (e.g., `Chrono.TimeSeries-v0.3.0`)
-   - Triggers the NuGet publish workflow to push all three packages to [nuget.org](https://www.nuget.org/)
+1. When a change such as a `feat:` or `fix:` reaches `main`, release-please opens or updates a **release PR** with the shared version for Core, Named and Formulas and the changes to `CHANGELOG.md`.
+2. When GitHub prompts for approval on a bot-created or updated release PR, a maintainer with write access selects **Approve workflows to run**. This starts the checks and leaves the PR open for review.
+3. After the checks pass, review and merge the release PR. The workflow on `main` creates the GitHub release and tag (for example, `Chrono.TimeSeries-v0.3.0`), then packs and publishes all three packages to [nuget.org](https://www.nuget.org/).
 
 The [NuGet prerelease proposal](docs/engineering/prereleases.md) describes how to rehearse preview and RC builds locally. Automated prerelease publishing is not enabled.
 
