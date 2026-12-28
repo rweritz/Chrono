@@ -7,13 +7,13 @@ public class BalancedTimeSeriesTest
     private static DateTimeOffset At(int slot) => DateTimeOffset.UnixEpoch.AddMinutes(5L * slot);
 
     private static TimeSeries<double> Balanced() =>
-        TimeSeries<double>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
+        TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
 
     [Fact]
     public void ConstantBlocks_ShouldUseLessStorageKeepHolesAndReleaseEmptyBlocks()
     {
         var adaptive = Balanced();
-        var contiguous = TimeSeries<double>.Create(Period.FiveMinutes);
+        var contiguous = TimeSeries<double>.Create(Granularity.FiveMinutes);
         contiguous.Profile.Should().Be(TimeSeriesProfile.Performance);
         foreach (var series in new[] { adaptive, contiguous })
         {
@@ -46,7 +46,7 @@ public class BalancedTimeSeriesTest
     public void Optimize_ShouldKeepMixedBlocksReadableAndWritable()
     {
         var actual = Balanced();
-        var expected = TimeSeries<double>.Create(Period.FiveMinutes);
+        var expected = TimeSeries<double>.Create(Granularity.FiveMinutes);
         foreach (var series in new[] { actual, expected })
         {
             series[At(-64)] = 1;
@@ -96,8 +96,8 @@ public class BalancedTimeSeriesTest
     [InlineData(TimeSeriesProfile.MemoryEfficient)]
     public void EditsAcrossEpochAndBlockBoundaries_ShouldMatchContiguousStorage(TimeSeriesProfile profile)
     {
-        var actual = TimeSeries<double>.Create(Period.FiveMinutes, profile);
-        var expected = TimeSeries<double>.Create(Period.FiveMinutes);
+        var actual = TimeSeries<double>.Create(Granularity.FiveMinutes, profile);
+        var expected = TimeSeries<double>.Create(Granularity.FiveMinutes);
         var random = new Random(5081);
         int[] boundaries = [-513, -512, -257, -256, -255, -65, -64, -1, 0, 1, 63, 64, 255, 256, 257, 511, 512];
 
@@ -192,7 +192,7 @@ public class BalancedTimeSeriesTest
     [Fact]
     public void Compression_ShouldPreserveDecimalScale()
     {
-        var series = TimeSeries<decimal>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
+        var series = TimeSeries<decimal>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
         series.SetSegment(At(-256), At(0), 1.0m);
         series[At(-1)] = 1.00m;
         series.Optimize();
@@ -207,9 +207,9 @@ public class BalancedTimeSeriesTest
     public void Arithmetic_ShouldMatchContiguousStorageAcrossModesAndMissingValuePolicies(bool adaptiveRight)
     {
         var left = Balanced();
-        var right = adaptiveRight ? Balanced() : TimeSeries<double>.Create(Period.FiveMinutes);
-        var a = TimeSeries<double>.Create(Period.FiveMinutes);
-        var b = TimeSeries<double>.Create(Period.FiveMinutes);
+        var right = adaptiveRight ? Balanced() : TimeSeries<double>.Create(Granularity.FiveMinutes);
+        var a = TimeSeries<double>.Create(Granularity.FiveMinutes);
+        var b = TimeSeries<double>.Create(Granularity.FiveMinutes);
         foreach (var series in new[] { left, a })
         {
             series.SetSegment(At(-257), At(512), 6);
@@ -243,8 +243,8 @@ public class BalancedTimeSeriesTest
     [Fact]
     public void Division_ShouldIgnoreAbsentDenominatorsButStillRejectExplicitZero()
     {
-        var a = TimeSeries<int>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
-        var b = TimeSeries<int>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
+        var a = TimeSeries<int>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
+        var b = TimeSeries<int>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
         a.SetSegment(At(0), At(64), 12);
         b.SetSegment(At(0), At(64), 2);
         b.Remove(At(32));
@@ -268,13 +268,13 @@ public class BalancedTimeSeriesTest
     }
 
     [Theory]
-    [InlineData(Period.Hour)]
-    [InlineData(Period.Week)]
-    [InlineData(Period.Month)]
-    public void Aggregation_ShouldMatchContiguousStorageForGapsAndRepeatedFractionalValues(Period target)
+    [InlineData(Granularity.Hour)]
+    [InlineData(Granularity.Week)]
+    [InlineData(Granularity.Month)]
+    public void Aggregation_ShouldMatchContiguousStorageForGapsAndRepeatedFractionalValues(Granularity target)
     {
         var actual = Balanced();
-        var expected = TimeSeries<double>.Create(Period.FiveMinutes);
+        var expected = TimeSeries<double>.Create(Granularity.FiveMinutes);
         foreach (var series in new[] { actual, expected })
         {
             series.SetSegment(At(-517), At(-13), 0.1);
@@ -297,19 +297,19 @@ public class BalancedTimeSeriesTest
         var series = Balanced();
         series[At(-2)] = 4;
         series[At(13)] = 6;
-        var result = TimeSeriesAggregation.Resample(series, Period.Hour);
+        var result = TimeSeriesAggregation.Resample(series, Granularity.Hour);
         result.Profile.Should().Be(TimeSeriesProfile.Balanced);
         result.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(At(-12), 4),
             new TimeSeriesPoint<double>(At(12), 6));
         series[At(15)] = 6;
-        Assert.Throws<InvalidOperationException>(() => TimeSeriesAggregation.Resample(series, Period.Hour));
+        Assert.Throws<InvalidOperationException>(() => TimeSeriesAggregation.Resample(series, Granularity.Hour));
     }
 
     [Fact]
     public void CalendarTruncation_ShouldFloorSegmentAndPointTimestampsOnUtcGrid()
     {
-        var series = TimeSeries<int>.Create(Period.Month, new TimeSeriesOptions { AlignMode = AlignMode.Truncate, Profile = TimeSeriesProfile.Balanced });
+        var series = TimeSeries<int>.Create(Granularity.Month, new TimeSeriesOptions { AlignMode = AlignMode.Truncate, Profile = TimeSeriesProfile.Balanced });
         var epoch = DateTimeOffset.UnixEpoch;
         var december = epoch.AddMinutes(-1).ToOffset(TimeSpan.FromHours(2));
         series.SetSegment(december, epoch.AddMonths(3).AddDays(2), 5);
@@ -319,7 +319,7 @@ public class BalancedTimeSeriesTest
         series[december].Should().Be(5);
         series.Remove(epoch.AddDays(12)).Should().BeTrue();
         series[epoch.AddMonths(2).AddDays(3)] = 2;
-        var result = TimeSeriesAggregation.Sum(series, Period.Year);
+        var result = TimeSeriesAggregation.Sum(series, Granularity.Year);
         result.AlignMode.Should().Be(AlignMode.Strict);
         result.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(epoch.AddYears(-1), 5),
@@ -385,7 +385,7 @@ public class BalancedTimeSeriesTest
         var source = Balanced();
         source[At(-60000000)] = 10;
         source[At(60000000)] = 20;
-        var count = TimeSeriesAggregation.Count(source, Period.Hour);
+        var count = TimeSeriesAggregation.Count(source, Granularity.Hour);
         count.GetStatistics().AllocatedBlocks.Should().Be(32);
         count.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(At(-60000000), 1),
@@ -395,7 +395,7 @@ public class BalancedTimeSeriesTest
     [Fact]
     public void ArbitraryPrecisionValues_ShouldRoundTripWithoutInspectingStructReferences()
     {
-        var a = TimeSeries<System.Numerics.BigInteger>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
+        var a = TimeSeries<System.Numerics.BigInteger>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
         var value = System.Numerics.BigInteger.One << 144;
         a.SetSegment(At(-13), At(132), value);
         a.Remove(At(63));
@@ -422,7 +422,7 @@ public class BalancedTimeSeriesTest
         series[At(64)] = 5;
         series.Remove(At(66));
         series.Optimize();
-        var result = TimeSeriesAggregation.Aggregate<double, long, OrderedDigits>(series, Period.Hour);
+        var result = TimeSeriesAggregation.Aggregate<double, long, OrderedDigits>(series, Granularity.Hour);
         result[At(60)].Should().Be(2222522222211L);
     }
 

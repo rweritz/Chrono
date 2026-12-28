@@ -14,7 +14,7 @@ internal sealed class FormulaEvaluator
     {
         public readonly List<int> Nodes = [];
         public readonly RollupAccumulator? Destination = destination;
-        public Period? Period;
+        public Granularity? Period;
         public DateTime? At;
         public Series? Results;
         public int Position;

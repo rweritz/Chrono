@@ -36,7 +36,7 @@ public sealed partial class FormulaEngine
         var inputs = formula.Dependencies.ToDictionary(id => id, id => resolve(id).GetPoints());
         // Results arrive in order, sometimes with large gaps. Balanced storage
         // allocates populated pages and compacts completed blocks during the load.
-        var result = formula.OutputPeriod == Period.NonStandard
+        var result = formula.OutputPeriod == Granularity.NonStandard
             ? TimeSeries<double>.CreateIrregular()
             : TimeSeries<double>.Create(formula.OutputPeriod, TimeSeriesProfile.Balanced);
         var evaluator = new FormulaEvaluator(formula.Tree, formula.MissingValuePolicy);

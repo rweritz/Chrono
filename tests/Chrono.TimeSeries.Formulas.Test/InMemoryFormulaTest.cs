@@ -12,9 +12,9 @@ public sealed class InMemoryFormulaTest
     public void FormulaReadsEveryPointInASegmentAndPreservesGapsInTheOtherInput()
     {
         var catalog = new SeriesCatalog<double>();
-        var rate = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var rate = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         rate.SetSegment(_start, _start.AddHours(4), 5);
-        var demand = TimeSeries<double>.Create(Period.Hour);
+        var demand = TimeSeries<double>.Create(Granularity.Hour);
         demand[_start] = 2;
         demand[_start.AddHours(2)] = 3;
         demand[_start.AddHours(3)] = 4;
@@ -45,7 +45,7 @@ public sealed class InMemoryFormulaTest
 
         var result = new FormulaEngine(catalog).Evaluate("load * 2 + 1");
 
-        result.Period.Should().Be(Period.NonStandard);
+        result.Period.Should().Be(Granularity.NonStandard);
         result.Count.Should().Be(load.Count);
         result.GetPoints().Should().Equal(load.GetPoints().Select(point =>
             new TimeSeriesPoint<double>(point.Timestamp, point.Value * 2 + 1)));
@@ -54,10 +54,10 @@ public sealed class InMemoryFormulaTest
     [Fact]
     public void MetadataOnlyCatalogCanCompileAndResolveCalendarDataOnDemand()
     {
-        var series = new SeriesDescriptor(Guid.NewGuid(), "sales", "Sales", "EUR", Period.Month);
+        var series = new SeriesDescriptor(Guid.NewGuid(), "sales", "Sales", "EUR", Granularity.Month);
         var engine = new FormulaEngine(new SeriesCatalog([series]));
         var compiled = engine.Compile("sum(sales, 1y)");
-        var data = TimeSeries<double>.Create(Period.Month);
+        var data = TimeSeries<double>.Create(Granularity.Month);
         data[_start] = 10;
         data[_start.AddMonths(11)] = 20;
         data[_start.AddMonths(12)] = 40;
@@ -67,7 +67,7 @@ public sealed class InMemoryFormulaTest
             return data;
         });
 
-        result.Period.Should().Be(Period.Year);
+        result.Period.Should().Be(Granularity.Year);
         result[_start].Should().Be(30);
         result[_start.AddYears(1)].Should().Be(40);
     }

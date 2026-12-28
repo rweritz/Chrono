@@ -1,8 +1,6 @@
-﻿using System.Diagnostics;
-
 namespace Chrono.TimeSeries;
 
-public enum Period
+public enum Granularity
 {
     NonStandard,
     FiveMinutes,

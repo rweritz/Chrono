@@ -51,7 +51,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         while (await reader.ReadAsync(token))
         {
             var input = new FormulaBinding(reader.GetGuid(0), reader.GetString(1),
-                Enum.Parse<Period>(reader.GetString(2)));
+                Enum.Parse<Granularity>(reader.GetString(2)));
             series.Add(input.Id, new Series(input,
                 reader.IsDBNull(3) ? null : reader.GetGuid(3), reader.IsDBNull(4) ? null : reader.GetGuid(4),
                 reader.GetInt32(5), reader.IsDBNull(6) ? null : reader.GetFieldValue<byte[]>(6),

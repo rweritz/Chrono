@@ -11,21 +11,21 @@ public sealed class TimeSeriesAssertTest
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var expected = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(1.0, 1.0)
             .Build();
         var withinTolerance = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(1.01, 1.0)
             .Build();
         var outsideTolerance = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(1.2, 1.0)
@@ -48,14 +48,14 @@ public sealed class TimeSeriesAssertTest
         var start = new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero);
         var inRange = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(10.0, 2.5)
             .Build();
         var outOfRange = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(10.0, 5.0)
@@ -77,14 +77,14 @@ public sealed class TimeSeriesAssertTest
         var start = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
         var series = ChronoTimeSeriesGenerator
             .For<int>()
-            .WithPeriod(Period.Day)
+            .WithPeriod(Granularity.Day)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(5, 1)
             .Build();
 
         TimeSeriesAssert.HasCount(series, 3);
-        TimeSeriesAssert.HasPeriod(series, Period.Day);
+        TimeSeriesAssert.HasPeriod(series, Granularity.Day);
         TimeSeriesAssert.HasDateRange(series, start, start.AddDays(2));
 
         var countEx = Assert.Throws<TimeSeriesAssertionException>(() => TimeSeriesAssert.HasCount(series, 4));
@@ -92,7 +92,7 @@ public sealed class TimeSeriesAssertTest
         Assert.Contains("Expected 4", countEx.Message);
         Assert.Contains("Actual 3", countEx.Message);
 
-        var periodEx = Assert.Throws<TimeSeriesAssertionException>(() => TimeSeriesAssert.HasPeriod(series, Period.Hour));
+        var periodEx = Assert.Throws<TimeSeriesAssertionException>(() => TimeSeriesAssert.HasPeriod(series, Granularity.Hour));
         Assert.Contains("period mismatch", periodEx.Message);
         Assert.Contains("Expected Hour", periodEx.Message);
         Assert.Contains("Actual Day", periodEx.Message);
@@ -111,7 +111,7 @@ public sealed class TimeSeriesAssertTest
         var start = new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.Zero);
         var series = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(1.0, 0.5)
@@ -133,7 +133,7 @@ public sealed class TimeSeriesAssertTest
         var start = new DateTimeOffset(2026, 5, 1, 0, 0, 0, TimeSpan.Zero);
         var series = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(3.0, 1.0)

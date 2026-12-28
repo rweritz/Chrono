@@ -8,8 +8,8 @@ public class RunAggregationBenchmarks : RegularScenario
     [Params(1, 32, 960)]
     public int RunLength { get; set; }
 
-    [Params(Period.Hour, Period.Day)]
-    public Period Target { get; set; }
+    [Params(Granularity.Hour, Granularity.Day)]
+    public Granularity Target { get; set; }
 
     [GlobalSetup]
     public void Setup() =>

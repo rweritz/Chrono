@@ -14,7 +14,7 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
     private readonly SortedArrayStorage<T>? _sorted;
     private readonly PeriodGeometry.SlotGrid _grid;
 
-    private TimeSeries(Period period, TimeSeriesProfile profile, AlignMode alignment, int capacity)
+    private TimeSeries(Granularity period, TimeSeriesProfile profile, AlignMode alignment, int capacity)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(capacity);
         if (!Enum.IsDefined(profile))
@@ -23,7 +23,7 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
             throw new ArgumentOutOfRangeException(nameof(alignment));
 
         Profile = profile;
-        if (period == Period.NonStandard)
+        if (period == Granularity.NonStandard)
         {
             if (alignment != AlignMode.Strict)
                 throw new ArgumentException("Irregular timestamps have no grid to truncate to.", nameof(alignment));
@@ -38,13 +38,13 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
             _adaptive = new(capacity, profile == TimeSeriesProfile.MemoryEfficient);
     }
 
-    private TimeSeries(Period period, SlotWindow<T> window)
+    private TimeSeries(Granularity period, SlotWindow<T> window)
     {
         _grid = new(period, AlignMode.Strict);
         _window = window;
     }
 
-    private TimeSeries(Period period, TimeSeriesProfile profile, AdaptiveWindow<T> adaptive)
+    private TimeSeries(Granularity period, TimeSeriesProfile profile, AdaptiveWindow<T> adaptive)
     {
         _grid = new(period, AlignMode.Strict);
         Profile = profile;
@@ -60,21 +60,21 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
     }
 
     /// <summary>Creates a series with strict alignment. NonStandard selects irregular storage.</summary>
-    public static TimeSeries<T> Create(Period period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
+    public static TimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0) => new(period, profile, AlignMode.Strict, capacity);
 
     /// <summary>Creates an empty series using the supplied alignment, profile and capacity hint.</summary>
-    public static TimeSeries<T> Create(Period period, TimeSeriesOptions options)
+    public static TimeSeries<T> Create(Granularity period, TimeSeriesOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         return new(period, options.Profile, options.AlignMode, options.Capacity);
     }
 
     /// <summary>Stores exact UTC instants in sorted order, including off-grid timestamps.</summary>
-    public static TimeSeries<T> CreateIrregular(int capacity = 0) => Create(Period.NonStandard, capacity: capacity);
+    public static TimeSeries<T> CreateIrregular(int capacity = 0) => Create(Granularity.NonStandard, capacity: capacity);
 
     /// <inheritdoc/>
-    public Period Period => _sorted is null ? _grid.Period : Period.NonStandard;
+    public Granularity Period => _sorted is null ? _grid.Period : Granularity.NonStandard;
     /// <summary>How point and segment boundaries are aligned to the UTC grid.</summary>
     public AlignMode AlignMode => _grid.AlignMode;
     /// <summary>The requested profile. Irregular timestamps always use sorted arrays.</summary>
@@ -262,11 +262,11 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
         return new(Period, Profile, _adaptive!.Transform(scalar, op));
     }
 
-    internal TimeSeries<TOut> Aggregate<TOut, TAggregator>(Period target, TAggregator aggregator)
+    internal TimeSeries<TOut> Aggregate<TOut, TAggregator>(Granularity target, TAggregator aggregator)
         where TOut : struct, INumber<TOut>
         where TAggregator : struct, IAggregator<T, TOut>
     {
-        if (target == Period.NonStandard)
+        if (target == Granularity.NonStandard)
             throw new NotSupportedException("Aggregation requires a regular target period.");
         if (_adaptive is not null)
             return new(target, Profile, _adaptive.Aggregate<TOut, TAggregator>(Period, target, aggregator));

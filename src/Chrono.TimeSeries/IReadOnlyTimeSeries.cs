@@ -6,7 +6,7 @@ namespace Chrono.TimeSeries;
 public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
 {
     /// <summary>The UTC grid, or NonStandard for exact irregular instants.</summary>
-    Period Period { get; }
+    Granularity Period { get; }
     /// <summary>The number of present observations, including zero values.</summary>
     int Count { get; }
     /// <summary>The earliest observation. Throws InvalidOperationException if empty.</summary>

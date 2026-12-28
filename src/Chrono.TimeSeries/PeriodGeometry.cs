@@ -12,29 +12,29 @@ internal static class PeriodGeometry
     private static readonly long _mondayEpochUtcTicks =
         new DateTimeOffset(1970, 1, 5, 0, 0, 0, TimeSpan.Zero).UtcTicks;
 
-    public static bool TryGetFixedTicks(Period period, out long ticks)
+    public static bool TryGetFixedTicks(Granularity period, out long ticks)
     {
         switch (period)
         {
-            case Period.FiveMinutes:
+            case Granularity.FiveMinutes:
                 ticks = TimeSpan.TicksPerMinute * 5;
                 return true;
-            case Period.QuaterHour:
+            case Granularity.QuaterHour:
                 ticks = TimeSpan.TicksPerMinute * 15;
                 return true;
-            case Period.HalfHour:
+            case Granularity.HalfHour:
                 ticks = TimeSpan.TicksPerMinute * 30;
                 return true;
-            case Period.Hour:
+            case Granularity.Hour:
                 ticks = TimeSpan.TicksPerHour;
                 return true;
-            case Period.HalfDay:
+            case Granularity.HalfDay:
                 ticks = TimeSpan.TicksPerHour * 12;
                 return true;
-            case Period.Day:
+            case Granularity.Day:
                 ticks = TimeSpan.TicksPerDay;
                 return true;
-            case Period.Week:
+            case Granularity.Week:
                 ticks = TimeSpan.TicksPerDay * 7;
                 return true;
             default:
@@ -43,9 +43,9 @@ internal static class PeriodGeometry
         }
     }
 
-    public static bool IsAligned(DateTimeOffset timestamp, Period period)
+    public static bool IsAligned(DateTimeOffset timestamp, Granularity period)
     {
-        if (period == Period.NonStandard)
+        if (period == Granularity.NonStandard)
             return true;
 
         if (TryGetFixedTicks(period, out var ticks))
@@ -63,7 +63,7 @@ internal static class PeriodGeometry
         return utc.Day == 1 && IsMidnight(utc) && month % monthsPerSlot == 0;
     }
 
-    private static void ThrowMisaligned(DateTimeOffset timestamp, Period period, string parameterName) =>
+    private static void ThrowMisaligned(DateTimeOffset timestamp, Granularity period, string parameterName) =>
         throw new ArgumentException(
             $"Timestamp {timestamp:O} is not aligned to the canonical UTC grid for {period}.",
             parameterName);
@@ -75,7 +75,7 @@ internal static class PeriodGeometry
         private readonly long _origin;
         private readonly int _months;
 
-        public SlotGrid(Period period, AlignMode alignMode)
+        public SlotGrid(Granularity period, AlignMode alignMode)
         {
             Period = period;
             AlignMode = alignMode;
@@ -85,7 +85,7 @@ internal static class PeriodGeometry
                 throw new NotSupportedException($"Period {period} does not have canonical slots.");
         }
 
-        public Period Period { get; }
+        public Granularity Period { get; }
         public AlignMode AlignMode { get; }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -94,7 +94,7 @@ internal static class PeriodGeometry
             : CalendarSlotIndex(timestamp, Period, AlignMode, _months);
     }
 
-    public static long ToSlot(DateTimeOffset timestamp, Period period)
+    public static long ToSlot(DateTimeOffset timestamp, Granularity period)
     {
         if (TryGetFixedTicks(period, out var ticks))
             return FixedPeriodIndex(timestamp, period, AlignMode.Strict, GetAnchorUtcTicks(period), ticks);
@@ -106,7 +106,7 @@ internal static class PeriodGeometry
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static long FixedPeriodIndex(DateTimeOffset timestamp, Period period, AlignMode mode, long origin, long ticks)
+    private static long FixedPeriodIndex(DateTimeOffset timestamp, Granularity period, AlignMode mode, long origin, long ticks)
     {
         var slot = Math.DivRem(timestamp.UtcTicks - origin, ticks, out var remainder);
         if (remainder == 0)
@@ -118,7 +118,7 @@ internal static class PeriodGeometry
         return remainder < 0 ? slot - 1 : slot;
     }
 
-    private static long CalendarSlotIndex(DateTimeOffset timestamp, Period period, AlignMode mode, int months)
+    private static long CalendarSlotIndex(DateTimeOffset timestamp, Granularity period, AlignMode mode, int months)
     {
         var utc = timestamp.UtcDateTime;
         var month = (utc.Year - _epochYear) * 12 + utc.Month - 1;
@@ -133,7 +133,7 @@ internal static class PeriodGeometry
     // Express target slot zero in source slots. Weeks start on Monday, four
     // days after the Unix epoch used by shorter periods. All calendar grids
     // share January 1970 as their origin.
-    public static bool TryGetSlotGrouping(Period source, Period target, out int factor, out long targetOrigin)
+    public static bool TryGetSlotGrouping(Granularity source, Granularity target, out int factor, out long targetOrigin)
     {
         targetOrigin = 0;
         if (TryGetFixedTicks(source, out var step) && TryGetFixedTicks(target, out var width) && width % step == 0)
@@ -153,9 +153,9 @@ internal static class PeriodGeometry
         return false;
     }
 
-    public static DateTimeOffset FromSlot(long slot, Period period)
+    public static DateTimeOffset FromSlot(long slot, Granularity period)
     {
-        if (period == Period.NonStandard)
+        if (period == Granularity.NonStandard)
             throw new NotSupportedException($"Period {period} does not have canonical slots.");
 
         if (TryGetFixedTicks(period, out var ticks))
@@ -174,9 +174,9 @@ internal static class PeriodGeometry
     public static long FloorFixedTicks(long utcTicks, long ticksPerBucket) =>
         utcTicks - utcTicks % ticksPerBucket;
 
-    public static DateTimeOffset FloorToBucket(DateTimeOffset timestamp, Period period)
+    public static DateTimeOffset FloorToBucket(DateTimeOffset timestamp, Granularity period)
     {
-        if (period == Period.NonStandard)
+        if (period == Granularity.NonStandard)
             throw new NotSupportedException($"Period {period} does not have canonical buckets.");
 
         if (TryGetFixedTicks(period, out var ticks))
@@ -190,23 +190,23 @@ internal static class PeriodGeometry
         return CalendarFromSlot(calendarSlot, monthsPerSlot);
     }
 
-    public static DateTimeOffset AddPeriods(DateTimeOffset timestamp, Period period, long count = 1)
+    public static DateTimeOffset AddPeriods(DateTimeOffset timestamp, Granularity period, long count = 1)
     {
         var slot = ToSlot(timestamp, period);
         return FromSlot(checked(slot + count), period);
     }
 
-    private static long GetAnchorUtcTicks(Period period) =>
-        period == Period.Week ? _mondayEpochUtcTicks : _unixEpochUtcTicks;
+    private static long GetAnchorUtcTicks(Granularity period) =>
+        period == Granularity.Week ? _mondayEpochUtcTicks : _unixEpochUtcTicks;
 
-    private static bool TryGetCalendarMonths(Period period, out int monthsPerSlot)
+    private static bool TryGetCalendarMonths(Granularity period, out int monthsPerSlot)
     {
         monthsPerSlot = period switch
         {
-            Period.Month => 1,
-            Period.QuaterYear => 3,
-            Period.HalfYear => 6,
-            Period.Year => 12,
+            Granularity.Month => 1,
+            Granularity.QuaterYear => 3,
+            Granularity.HalfYear => 6,
+            Granularity.Year => 12,
             _ => 0
         };
 

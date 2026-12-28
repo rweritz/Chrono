@@ -7,8 +7,8 @@ namespace Chrono.TimeSeries.Formulas.Test;
 
 public sealed class FormulaRollupTest
 {
-    private static readonly SeriesDescriptor _a = new(Guid.NewGuid(), "a", "A", "m", Period.Hour);
-    private static readonly SeriesDescriptor _b = new(Guid.NewGuid(), "b", "B", "m", Period.Hour);
+    private static readonly SeriesDescriptor _a = new(Guid.NewGuid(), "a", "A", "m", Granularity.Hour);
+    private static readonly SeriesDescriptor _b = new(Guid.NewGuid(), "b", "B", "m", Granularity.Hour);
     private static readonly FormulaEngine _engine = new(new SeriesCatalog([_a, _b]));
     private static readonly DateTime _start = new(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -76,7 +76,7 @@ public sealed class FormulaRollupTest
     {
         var text = $"{function}(a, 1d)";
         var bound = _engine.Compile(text);
-        (bound.OutputUnit, bound.OutputPeriod, bound.Alignment).Should().Be((function == "count" ? "count" : "m", Period.Day, "UTC"));
+        (bound.OutputUnit, bound.OutputPeriod, bound.Alignment).Should().Be((function == "count" ? "count" : "m", Granularity.Day, "UTC"));
         Run(text, [P(1, 0), P(10, -1), P(23, 10), P(55, 7)])
             .Should().Equal(P(0, expected), P(48, function == "count" ? 1 : 7));
     }
@@ -131,7 +131,7 @@ public sealed class FormulaRollupTest
     [Fact]
     public void RejectsIrregularInputsAndReportsOverflowAtTheContributingPoint()
     {
-        var irregular = new SeriesDescriptor(_a.Id, "a", "A", "m", Period.NonStandard);
+        var irregular = new SeriesDescriptor(_a.Id, "a", "A", "m", Granularity.NonStandard);
         Assert.Throws<FormulaException>(() => new FormulaEngine(new SeriesCatalog([irregular])).Compile("count(a, 1h)"));
         var diagnostic = Assert.Throws<FormulaException>(() =>
             Run("sum(a, 1d)", [P(0, double.MaxValue), P(8, double.MaxValue)])).Diagnostic;

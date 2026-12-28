@@ -4,13 +4,13 @@ using NpgsqlTypes;
 
 namespace Chrono.Workbench.Persistence;
 
-public sealed record SourceDescription(string DisplayName, Period Period)
+public sealed record SourceDescription(string DisplayName, Granularity Period)
 {
-    public string Alignment => Period == Period.NonStandard ? "Unrestricted" : "UTC";
+    public string Alignment => Period == Granularity.NonStandard ? "Unrestricted" : "UTC";
 }
 
 public sealed record ImportAttempt(Guid AttemptId, string Status, Guid? SeriesId, Guid? VersionId, string? Detail);
-public sealed record ImportReservation(Guid AttemptId, Guid? NewPayloadId, Period Period, DateTime? AppendAfter = null);
+public sealed record ImportReservation(Guid AttemptId, Guid? NewPayloadId, Granularity Period, DateTime? AppendAfter = null);
 
 public sealed partial class SourceImports(NpgsqlDataSource database)
 {

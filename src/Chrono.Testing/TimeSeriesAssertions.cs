@@ -36,7 +36,7 @@ public class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeri
     /// <summary>
     /// Asserts that the time series has the expected period.
     /// </summary>
-    public AndConstraint<TimeSeriesAssertions<T>> HavePeriod(Period expectedPeriod)
+    public AndConstraint<TimeSeriesAssertions<T>> HavePeriod(Granularity expectedPeriod)
     {
         RunAssertion(() => TimeSeriesAssert.HasPeriod(Subject, expectedPeriod));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);

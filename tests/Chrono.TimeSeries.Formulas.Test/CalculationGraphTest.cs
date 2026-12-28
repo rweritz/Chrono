@@ -30,7 +30,7 @@ public sealed class CalculationGraphTest
     public void ReplacingAnEarlierDefinitionCanReorderThePlanWithoutRebindingConsumers()
     {
         var catalog = new SeriesCatalog<double>();
-        var data = TimeSeries<double>.Create(Period.Hour);
+        var data = TimeSeries<double>.Create(Granularity.Hour);
         data[_at] = 4;
         catalog.Add("load", "Load", "kW", data);
         var graph = new CalculationGraph(catalog);
@@ -52,8 +52,8 @@ public sealed class CalculationGraphTest
     public void AffectedPlanIncludesEachConsumerOnceAndSkipsIndependentBranches()
     {
         var catalog = new SeriesCatalog<double>();
-        var load = catalog.Add("load", "Load", "kW", TimeSeries<double>.Create(Period.Hour));
-        catalog.Add("solar", "Solar", "kW", TimeSeries<double>.Create(Period.Hour));
+        var load = catalog.Add("load", "Load", "kW", TimeSeries<double>.Create(Granularity.Hour));
+        catalog.Add("solar", "Solar", "kW", TimeSeries<double>.Create(Granularity.Hour));
         var graph = new CalculationGraph(catalog);
         var first = graph.Define("first", "load + 1");
         var second = graph.Define("second", "load + solar");
@@ -74,7 +74,7 @@ public sealed class CalculationGraphTest
     public void AddedSourcesCannotSilentlyShadowDerivedSeries()
     {
         var catalog = new SeriesCatalog<double>();
-        var data = TimeSeries<double>.Create(Period.Hour);
+        var data = TimeSeries<double>.Create(Granularity.Hour);
         catalog.Add("load", "Load", "kW", data);
         var graph = new CalculationGraph(catalog);
         graph.Define("net", "load + 1");
@@ -86,10 +86,10 @@ public sealed class CalculationGraphTest
     public void InvalidEditsLeaveTheCurrentGraphIntact()
     {
         var catalog = new SeriesCatalog<double>();
-        var data = TimeSeries<double>.Create(Period.Hour);
+        var data = TimeSeries<double>.Create(Granularity.Hour);
         data[_at] = 2;
         catalog.Add("load", "Load", "kW", data);
-        catalog.Add("price", "Price", "USD", TimeSeries<double>.Create(Period.Hour));
+        catalog.Add("price", "Price", "USD", TimeSeries<double>.Create(Granularity.Hour));
         var graph = new CalculationGraph(catalog);
         graph.Define("first", "load + 1");
         graph.Define("second", "first * 2");

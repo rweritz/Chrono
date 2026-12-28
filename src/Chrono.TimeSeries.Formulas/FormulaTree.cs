@@ -71,7 +71,7 @@ internal sealed record FormulaTree(int LanguageVersion, ImmutableArray<Expressio
                     CheckNode(binary.Left, depth + 1);
                     break;
                 case Rollup rollup when FormulaRollups.ParseFunction(rollup.Function) is not null &&
-                    rollup.Target != Period.NonStandard && Enum.IsDefined(rollup.Target):
+                    rollup.Target != Granularity.NonStandard && Enum.IsDefined(rollup.Target):
                     CheckNode(rollup.Operand, depth + 1);
                     break;
                 default:

@@ -11,7 +11,7 @@ public sealed class TimeSeriesFluentAssertionsTest
     [InlineData(1, double.NaN)]
     public void StrictLowerBoundRejectsUnorderedComparisons(double value, double threshold)
     {
-        var series = TimeSeries<double>.Create(Period.Hour);
+        var series = TimeSeries<double>.Create(Granularity.Hour);
         series[DateTimeOffset.UnixEpoch] = value;
         Assert.Throws<TimeSeriesAssertionException>(() => TimeSeriesAssert.AllValuesGreaterThan(series, threshold));
     }
@@ -20,9 +20,9 @@ public sealed class TimeSeriesFluentAssertionsTest
     public void ReadOnlySeriesSupportsComparisonsAcrossProfiles()
     {
         var start = DateTimeOffset.UnixEpoch;
-        var dense = TimeSeries<int>.Create(Period.Hour);
+        var dense = TimeSeries<int>.Create(Granularity.Hour);
         dense.SetSegment(start, start.AddHours(128), 5);
-        var compact = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var compact = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         compact.SetSegment(start, start.AddHours(128), 5);
         dense.Remove(start.AddHours(64));
         compact.Remove(start.AddHours(64));
@@ -37,7 +37,7 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
         var series = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(1.0, 1.0)
@@ -45,7 +45,7 @@ public sealed class TimeSeriesFluentAssertionsTest
 
         series.Should()
             .HaveCount(3)
-            .And.HavePeriod(Period.Hour)
+            .And.HavePeriod(Granularity.Hour)
             .And.HaveMinDate(start)
             .And.HaveMaxDate(start.AddHours(2));
 
@@ -60,7 +60,7 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 2, 0, 0, 0, TimeSpan.Zero);
         var series = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(10.0, 0.25)
@@ -81,21 +81,21 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 3, 0, 0, 0, TimeSpan.Zero);
         var expected = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(5.0, 1.0)
             .Build();
         var equivalent = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(5.02, 1.0)
             .Build();
         var different = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(5.2, 1.0)
@@ -113,21 +113,21 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 3, 0, 0, 0, TimeSpan.Zero);
         var expected = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(5.0, 0.5)
             .Build();
         var equivalent = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(5.02, 0.5)
             .Build();
         var lowerBoundViolation = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(5.0, 0.5)
@@ -149,12 +149,12 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 4, 0, 0, 0, TimeSpan.Zero);
         var contiguous = ChronoTimeSeriesGenerator
             .For<int>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(1, 1)
             .Build();
-        var gapped = TimeSeries<int>.Create(Period.Hour);
+        var gapped = TimeSeries<int>.Create(Granularity.Hour);
         gapped[start] = 1;
         gapped[start.AddHours(2)] = 3;
 
@@ -170,7 +170,7 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero);
         var series = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(1.0, 0.5)

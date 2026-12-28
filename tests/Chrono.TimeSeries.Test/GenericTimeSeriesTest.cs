@@ -29,7 +29,7 @@ public class GenericTimeSeriesTest
         var missing = first.AddMinutes(5);
         var last = missing.AddMinutes(5);
 
-        var series = TimeSeries<int>.Create(Period.FiveMinutes);
+        var series = TimeSeries<int>.Create(Granularity.FiveMinutes);
         series[first] = 5;
         series[last] = 10;
 
@@ -109,14 +109,14 @@ public class GenericTimeSeriesTest
         var t1 = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.FromHours(1));
         var t2 = t1.AddMinutes(5);
 
-        var intSeries = TimeSeries<int>.Create(Period.FiveMinutes);
+        var intSeries = TimeSeries<int>.Create(Granularity.FiveMinutes);
         intSeries[t1] = 5;
         intSeries[t2] = 10;
 
-        var doubleSeries = TimeSeries<double>.Create(Period.FiveMinutes);
+        var doubleSeries = TimeSeries<double>.Create(Granularity.FiveMinutes);
         doubleSeries[t1] = 3.0;
 
-        var decimalSeries = TimeSeries<decimal>.Create(Period.FiveMinutes);
+        var decimalSeries = TimeSeries<decimal>.Create(Granularity.FiveMinutes);
         decimalSeries[t1] = 1.75m;
 
         intSeries[t1].Should().Be(5);
@@ -133,7 +133,7 @@ public class GenericTimeSeriesTest
         var t2 = start.AddMinutes(5);
         var t3 = start.AddMinutes(10);
 
-        var series = TimeSeries<int>.Create(Period.FiveMinutes);
+        var series = TimeSeries<int>.Create(Granularity.FiveMinutes);
         series[t1] = 1;
         series[t2] = 2;
         series[t3] = 3;
@@ -181,5 +181,5 @@ public class GenericTimeSeriesTest
     }
 
     private static IEnumerable<TimeSeries<int>> CreateSeries() =>
-        Enum.GetValues<TimeSeriesProfile>().Select(profile => TimeSeries<int>.Create(Period.FiveMinutes, profile));
+        Enum.GetValues<TimeSeriesProfile>().Select(profile => TimeSeries<int>.Create(Granularity.FiveMinutes, profile));
 }

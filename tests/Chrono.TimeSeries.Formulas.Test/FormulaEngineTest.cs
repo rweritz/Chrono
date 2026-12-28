@@ -7,8 +7,8 @@ namespace Chrono.TimeSeries.Formulas.Test;
 
 public sealed class FormulaEngineTest
 {
-    private static readonly SeriesDescriptor _load = new(Guid.NewGuid(), "load_1", "Load", "kW", Period.Hour);
-    private static readonly SeriesDescriptor _solar = new(Guid.NewGuid(), "solar", "Solar", "kW", Period.Hour);
+    private static readonly SeriesDescriptor _load = new(Guid.NewGuid(), "load_1", "Load", "kW", Granularity.Hour);
+    private static readonly SeriesDescriptor _solar = new(Guid.NewGuid(), "solar", "Solar", "kW", Granularity.Hour);
 
     private static readonly FormulaEngine _engine = new(new SeriesCatalog([_load, _solar]));
 
@@ -85,7 +85,7 @@ public sealed class FormulaEngineTest
         formula.Hash.Should().Equal(Bind("  (load_1)\n+ (solar*0.0e3) ", "kW").Hash);
         formula.Hash.Should().NotEqual(Bind("load_1").Hash);
         formula.Hash.Should().NotEqual(Bind("solar * 0 + load_1").Hash);
-        var replacement = new SeriesDescriptor(Guid.NewGuid(), "solar", "Solar", "kW", Period.Hour);
+        var replacement = new SeriesDescriptor(Guid.NewGuid(), "solar", "Solar", "kW", Granularity.Hour);
         var engine = new FormulaEngine(new SeriesCatalog([_load, replacement]));
         formula.Hash.Should().NotEqual(engine.Compile("load_1 + solar * 0").Hash);
         Bind("load_1 * solar", "a").Hash.Should().NotEqual(Bind("load_1 * solar", "b").Hash);
@@ -135,9 +135,9 @@ public sealed class FormulaEngineTest
     {
         foreach (var other in new[]
         {
-            new SeriesDescriptor(_solar.Id, "solar", "Solar", "MW", Period.Hour),
-            new SeriesDescriptor(_solar.Id, "solar", "Solar", "kW", Period.Day),
-            new SeriesDescriptor(_solar.Id, "solar", "Solar", "kW", Period.NonStandard)
+            new SeriesDescriptor(_solar.Id, "solar", "Solar", "MW", Granularity.Hour),
+            new SeriesDescriptor(_solar.Id, "solar", "Solar", "kW", Granularity.Day),
+            new SeriesDescriptor(_solar.Id, "solar", "Solar", "kW", Granularity.NonStandard)
         })
         {
             var error = Assert.Throws<FormulaException>(() =>
@@ -167,7 +167,7 @@ public sealed class FormulaEngineTest
     public void AllowsOneHundredDistinctSeriesInABalancedExpression()
     {
         var series = Enumerable.Range(0, 101).Select(i =>
-            new SeriesDescriptor(Guid.NewGuid(), $"load_{i}", "Load", "kW", Period.Hour)).ToArray();
+            new SeriesDescriptor(Guid.NewGuid(), $"load_{i}", "Load", "kW", Granularity.Hour)).ToArray();
         var engine = new FormulaEngine(new SeriesCatalog(series));
         string expression = string.Join("+", series.Take(100).Chunk(10)
             .Select(chunk => "(" + string.Join("+", chunk.Select(x => x.Name)) + ")"));
@@ -192,9 +192,9 @@ public sealed class FormulaEngineTest
     [Fact]
     public void PreservesIrregularInstantsAndReportsNonFiniteInputsInUtc()
     {
-        var irregular = new SeriesDescriptor(_load.Id, "load_1", "Load", "kW", Period.NonStandard);
+        var irregular = new SeriesDescriptor(_load.Id, "load_1", "Load", "kW", Granularity.NonStandard);
         var formula = new FormulaEngine(new SeriesCatalog([irregular])).Compile("load_1 + 1");
-        (formula.OutputPeriod, formula.Alignment).Should().Be((Period.NonStandard, "Unrestricted"));
+        (formula.OutputPeriod, formula.Alignment).Should().Be((Granularity.NonStandard, "Unrestricted"));
 
         var time = DateTimeOffset.UnixEpoch.AddTicks(3).ToOffset(TimeSpan.FromHours(5));
         var result = Evaluate(formula, [new(time, 3)]).Single();

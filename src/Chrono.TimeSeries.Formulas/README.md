@@ -17,8 +17,8 @@ using Chrono.TimeSeries.Formulas;
 var timestamp = DateTimeOffset.UnixEpoch;
 var byDevice = new Dictionary<string, TimeSeries<double>>
 {
-    ["Plant A/42"] = TimeSeries<double>.Create(Period.Hour),
-    ["Roof-7"] = TimeSeries<double>.Create(Period.Hour)
+    ["Plant A/42"] = TimeSeries<double>.Create(Granularity.Hour),
+    ["Roof-7"] = TimeSeries<double>.Create(Granularity.Hour)
 };
 byDevice["Plant A/42"][timestamp] = 8;
 byDevice["Roof-7"][timestamp] = 3;
@@ -36,7 +36,7 @@ liveGraph.Define("ratio", "load / solar");
 
 Registration retains the live input. Compilation reads bindings only and excludes application metadata. The parameterless engine skips unit checks for all operators. Each `Register` returns a GUID valid for that registration. To reuse plans across restarts, save the ID and pass it back as the third argument, even if the alias changes. Aliases and IDs must each be unique.
 
-For compilation without data, use `FormulaEngine.FromBindings([new FormulaBinding(id, "load", Period.Hour)])`. Pass `checkUnits: true` and supply every binding's unit for checked compilation. Evaluate with a separate ID lookup or a paged source.
+For compilation without data, use `FormulaEngine.FromBindings([new FormulaBinding(id, "load", Granularity.Hour)])`. Pass `checkUnits: true` and supply every binding's unit for checked compilation. Evaluate with a separate ID lookup or a paged source.
 
 ## Checked Named catalogs
 
@@ -49,10 +49,10 @@ using Chrono.TimeSeries.Formulas;
 
 var at = DateTimeOffset.UnixEpoch;
 var catalog = new SeriesCatalog<double>();
-var load = TimeSeries<double>.Create(Period.Hour);
+var load = TimeSeries<double>.Create(Granularity.Hour);
 load[at] = 8;
 load[at.AddHours(1)] = 6;
-var solar = TimeSeries<double>.Create(Period.Hour);
+var solar = TimeSeries<double>.Create(Granularity.Hour);
 solar[at] = 3;
 solar[at.AddHours(1)] = 4;
 catalog.Add("load", "Household consumption", "kW", load);

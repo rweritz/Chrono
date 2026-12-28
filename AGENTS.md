@@ -23,7 +23,7 @@ Update public XML comments, guides and runnable examples with API changes. Keep 
 
 ## Architecture
 
-Chrono is a .NET 10 library for numeric time series. `TimeSeries<T>.Create` is the factory for regular periods. `CreateIrregular()` and `Period.NonStandard` select internal sorted arrays. The shared read contract is `IReadOnlyTimeSeries<T>`.
+Chrono is a .NET 10 library for numeric time series. `TimeSeries<T>.Create` is the factory for regular periods. `CreateIrregular()` and `Granularity.NonStandard` select internal sorted arrays. The shared read contract is `IReadOnlyTimeSeries<T>`.
 
 All regular profiles use explicit observations. A point assignment writes one value. A segment fills a half-open interval and gaps break runs. Internal storage lives under `src/Chrono.TimeSeries/Internal/Storage`.
 
@@ -33,7 +33,7 @@ All regular profiles use explicit observations. A point assignment writes one va
 | `Balanced` | Adaptive pages with compression of completed blocks |
 | `MemoryEfficient` | Adaptive pages with eager edit compaction and uniform page compression |
 
-**Period geometry** - every standard `Period` uses one canonical UTC-aligned grid across all implementations. Weeks are Monday-aligned, calendar periods begin at their UTC calendar boundary, and `NonStandard` remains unrestricted. Validation, slot conversion, bucket flooring, and progression live in the internal `PeriodGeometry` module.
+**Period geometry** - every standard `Granularity` uses one canonical UTC-aligned grid across all implementations. Weeks are Monday-aligned, calendar periods begin at their UTC calendar boundary, and `NonStandard` remains unrestricted. Validation, slot conversion, bucket flooring, and progression live in the internal `PeriodGeometry` module.
 
 **Benchmark focus** - current benchmark coverage is organized by workload scenario: dense fixed-step, gapped fixed-step, sparse irregular, calendar-period, repeated values, and mixed-profile operations. The benchmark project uses `BenchmarkSwitcher` so filters such as `--filter *DenseFixedStep*` can run individual scenarios.
 

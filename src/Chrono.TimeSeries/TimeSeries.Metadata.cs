@@ -22,7 +22,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     public TMetadata Metadata { get; } = metadata;
 
     /// <inheritdoc/>
-    public Period Period => Data.Period;
+    public Granularity Period => Data.Period;
     /// <inheritdoc/>
     public int Count => Data.Count;
     /// <inheritdoc/>
@@ -60,7 +60,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
         if (Period != other.Period)
             throw new InvalidOperationException("Periods must match.");
 
-        var result = Period == Period.NonStandard
+        var result = Period == Granularity.NonStandard
             ? TimeSeries<T>.CreateIrregular()
             : TimeSeries<T>.Create(Period, TimeSeriesProfile.Balanced);
         using var a = GetPoints().GetEnumerator();

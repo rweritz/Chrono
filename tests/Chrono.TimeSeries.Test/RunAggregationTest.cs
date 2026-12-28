@@ -5,15 +5,15 @@ namespace Chrono.TimeSeries.Test;
 public class RunAggregationTest
 {
     [Theory]
-    [InlineData(Period.Hour, Period.Day)]
-    [InlineData(Period.Day, Period.Week)]
-    [InlineData(Period.Day, Period.Month)]
-    [InlineData(Period.Week, Period.Month)]
-    [InlineData(Period.Month, Period.QuaterYear)]
-    [InlineData(Period.Month, Period.Year)]
-    [InlineData(Period.Month, Period.Week)]
-    [InlineData(Period.Hour, Period.FiveMinutes)]
-    public void Aggregate_ShouldMatchPerSlotReference(Period period, Period target)
+    [InlineData(Granularity.Hour, Granularity.Day)]
+    [InlineData(Granularity.Day, Granularity.Week)]
+    [InlineData(Granularity.Day, Granularity.Month)]
+    [InlineData(Granularity.Week, Granularity.Month)]
+    [InlineData(Granularity.Month, Granularity.QuaterYear)]
+    [InlineData(Granularity.Month, Granularity.Year)]
+    [InlineData(Granularity.Month, Granularity.Week)]
+    [InlineData(Granularity.Hour, Granularity.FiveMinutes)]
+    public void Aggregate_ShouldMatchPerSlotReference(Granularity period, Granularity target)
     {
         var start = PeriodGrid.FloorToBucket(DateTimeOffset.UnixEpoch.AddDays(-48).AddHours(7), period);
         DateTimeOffset At(int slot) => PeriodGrid.AddPeriods(start, period, slot);
@@ -53,34 +53,34 @@ public class RunAggregationTest
     public void Aggregate_ShouldSplitAtMidnightAndIncludeLastSlot()
     {
         var start = DateTimeOffset.UnixEpoch;
-        var source = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var source = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         source.SetSegment(start, start.AddHours(49), 5);
         source.SetSegment(start.AddDays(1), start.AddDays(2), 3);
-        TimeSeriesAggregation.Sum(source, Period.Day).GetPoints().Select(p => p.Value).Should().Equal(120, 72, 5);
-        TimeSeriesAggregation.Average(source, Period.Day).GetPoints().Select(p => p.Value).Should().Equal(5, 3, 5);
-        TimeSeriesAggregation.Count(source, Period.Day).GetPoints().Select(p => p.Value).Should().Equal(24, 24, 1);
+        TimeSeriesAggregation.Sum(source, Granularity.Day).GetPoints().Select(p => p.Value).Should().Equal(120, 72, 5);
+        TimeSeriesAggregation.Average(source, Granularity.Day).GetPoints().Select(p => p.Value).Should().Equal(5, 3, 5);
+        TimeSeriesAggregation.Count(source, Granularity.Day).GetPoints().Select(p => p.Value).Should().Equal(24, 24, 1);
     }
 
     [Fact]
     public void Aggregate_ShouldPreserveOverflowAndCountConversion()
     {
         var start = DateTimeOffset.UnixEpoch;
-        var decimals = TimeSeries<decimal>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var decimals = TimeSeries<decimal>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         decimals.SetSegment(start, start.AddHours(2), decimal.MaxValue);
-        Assert.Throws<OverflowException>(() => TimeSeriesAggregation.Sum(decimals, Period.Day));
-        var bytes = TimeSeries<byte>.Create(Period.FiveMinutes, TimeSeriesProfile.MemoryEfficient);
+        Assert.Throws<OverflowException>(() => TimeSeriesAggregation.Sum(decimals, Granularity.Day));
+        var bytes = TimeSeries<byte>.Create(Granularity.FiveMinutes, TimeSeriesProfile.MemoryEfficient);
         bytes.SetSegment(start, start.AddDays(1), 1);
-        Assert.Throws<OverflowException>(() => TimeSeriesAggregation.Average(bytes, Period.Day));
+        Assert.Throws<OverflowException>(() => TimeSeriesAggregation.Average(bytes, Granularity.Day));
     }
 
     [Fact]
     public void Aggregate_ShouldNotConstructBoundaryAfterLastRepresentableMonth()
     {
         var end = new DateTimeOffset(9999, 12, 31, 0, 0, 0, TimeSpan.Zero);
-        var source = TimeSeries<int>.Create(Period.Day, TimeSeriesProfile.MemoryEfficient);
+        var source = TimeSeries<int>.Create(Granularity.Day, TimeSeriesProfile.MemoryEfficient);
         source.SetSegment(end.AddDays(-31), end, 2);
         source[end] = 2;
-        TimeSeriesAggregation.Sum(source, Period.Month).GetPoints().Select(p => p.Value).Should().Equal(2, 62);
+        TimeSeriesAggregation.Sum(source, Granularity.Month).GetPoints().Select(p => p.Value).Should().Equal(2, 62);
     }
 
     private struct OrderedAccumulator : IAggregator<double, double>

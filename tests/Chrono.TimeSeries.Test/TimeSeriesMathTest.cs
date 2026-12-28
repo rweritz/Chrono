@@ -74,8 +74,8 @@ public class TimeSeriesMathTest
     public void DenseIntersection_ShouldUseOnlyOverlappingSlotsAcrossBitsetWords()
     {
         var start = DateTimeOffset.UnixEpoch;
-        var left = TimeSeries<int>.Create(Period.Hour);
-        var right = TimeSeries<int>.Create(Period.Hour);
+        var left = TimeSeries<int>.Create(Granularity.Hour);
+        var right = TimeSeries<int>.Create(Granularity.Hour);
         for (var i = 0; i < 67; i++)
         {
             left[start.AddHours(i)] = i;
@@ -131,8 +131,8 @@ public class TimeSeriesMathTest
         var t1 = t0.AddMinutes(5);
         var t2 = t1.AddMinutes(5);
 
-        var a = TimeSeries<double>.Create(Period.FiveMinutes);
-        var b = TimeSeries<double>.Create(Period.FiveMinutes);
+        var a = TimeSeries<double>.Create(Granularity.FiveMinutes);
+        var b = TimeSeries<double>.Create(Granularity.FiveMinutes);
 
         a[t0] = 10;
         a[t1] = 20;
@@ -157,8 +157,8 @@ public class TimeSeriesMathTest
         var t0 = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.FromHours(1));
         var t1 = t0.AddMinutes(5);
 
-        var a = TimeSeries<int>.Create(Period.FiveMinutes);
-        var b = TimeSeries<int>.Create(Period.FiveMinutes);
+        var a = TimeSeries<int>.Create(Granularity.FiveMinutes);
+        var b = TimeSeries<int>.Create(Granularity.FiveMinutes);
 
         a[t0] = 2;
         b[t1] = 3;
@@ -176,7 +176,7 @@ public class TimeSeriesMathTest
         var t0 = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.FromHours(1));
         var t1 = t0.AddMinutes(5);
 
-        var source = TimeSeries<decimal>.Create(Period.FiveMinutes);
+        var source = TimeSeries<decimal>.Create(Granularity.FiveMinutes);
         source[t0] = 2m;
         source[t1] = 8m;
 
@@ -195,8 +195,8 @@ public class TimeSeriesMathTest
     {
         var start = new DateTimeOffset(2022, 2, 6, 5, 0, 0, TimeSpan.Zero);
 
-        var a = TimeSeries<double>.Create(Period.FiveMinutes);
-        var b = TimeSeries<double>.Create(Period.FiveMinutes);
+        var a = TimeSeries<double>.Create(Granularity.FiveMinutes);
+        var b = TimeSeries<double>.Create(Granularity.FiveMinutes);
 
         a[start] = 1;
         a[start.AddMinutes(5)] = 2;
@@ -219,7 +219,7 @@ public class TimeSeriesMathTest
         var gap = start.AddMinutes(5);
         var end = start.AddMinutes(10);
 
-        var slots = TimeSeries<int>.Create(Period.FiveMinutes, capacity: 256);
+        var slots = TimeSeries<int>.Create(Granularity.FiveMinutes, capacity: 256);
         slots[start] = 2;
         slots[end] = 6;
 
@@ -241,8 +241,8 @@ public class TimeSeriesMathTest
     public void DenseAdd_ShouldConstructACompleteResultAcrossPresenceWords()
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var left = TimeSeries<int>.Create(Period.FiveMinutes, capacity: 130);
-        var right = TimeSeries<int>.Create(Period.FiveMinutes, capacity: 130);
+        var left = TimeSeries<int>.Create(Granularity.FiveMinutes, capacity: 130);
+        var right = TimeSeries<int>.Create(Granularity.FiveMinutes, capacity: 130);
 
         for (var i = 0; i < 130; i++)
         {

@@ -11,7 +11,7 @@ namespace Chrono.Workbench.Persistence;
 public sealed partial class CalculationRunner(NpgsqlDataSource database, ILogger<CalculationRunner>? logger = null)
 {
     private sealed record Claim(Guid AttemptId, Guid PayloadId, Guid SeriesId, string CanonicalJson,
-        string Policy, Period Period, Dictionary<Guid, Guid> Inputs, string TargetHash,
+        string Policy, Granularity Period, Dictionary<Guid, Guid> Inputs, string TargetHash,
         Guid Owner, Guid FormulaRevisionId, int RetryCount, string? TraceParent)
     {
         public long Start { get; } = Stopwatch.GetTimestamp();
@@ -112,7 +112,7 @@ public sealed partial class CalculationRunner(NpgsqlDataSource database, ILogger
             if (!await reader.ReadAsync(token))
                 return null;
             claim = new Claim(attemptId, payloadId, reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
-                Enum.Parse<Period>(reader.GetString(3)), JsonSerializer.Deserialize<Dictionary<Guid, Guid>>(reader.GetString(4))!,
+                Enum.Parse<Granularity>(reader.GetString(3)), JsonSerializer.Deserialize<Dictionary<Guid, Guid>>(reader.GetString(4))!,
                 reader.GetString(5), owner, reader.GetGuid(6), reader.GetInt32(7),
                 reader.IsDBNull(8) ? null : reader.GetString(8));
         }

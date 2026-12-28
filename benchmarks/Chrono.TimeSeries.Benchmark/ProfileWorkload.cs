@@ -3,7 +3,7 @@ using Operation = Chrono.TimeSeries.Benchmark.ProfileMatrix.Operation;
 namespace Chrono.TimeSeries.Benchmark;
 
 internal sealed record ProfileShape(string Name, int Span = 4096, double Occupancy = 1, int Run = 1, int Palette = 0,
-    Period Period = Period.QuaterHour, bool Clustered = false)
+    Granularity Period = Granularity.QuaterHour, bool Clustered = false)
 {
     // A null profile uses the irregular factory with exactly the same instants.
     // Truly off-grid events are a separate case with no regular counterpart.
@@ -11,7 +11,7 @@ internal sealed record ProfileShape(string Name, int Span = 4096, double Occupan
     {
         get
         {
-            if (Period != Period.NonStandard)
+            if (Period != Granularity.NonStandard)
                 foreach (var profile in Enum.GetValues<TimeSeriesProfile>())
                     yield return profile;
             yield return null;
@@ -38,11 +38,11 @@ internal sealed class ProfileWorkload
         new("Gaps50Runs", Occupancy: 0.5, Run: 97),
         new("Wide", Span: 65536, Occupancy: 1d / 1024),
         new("Clusters", Span: 1 << 20, Occupancy: 1d / 256, Clustered: true),
-        new("Monthly", Span: 1024, Run: 6, Period: Period.Month),
+        new("Monthly", Span: 1024, Run: 6, Period: Granularity.Month),
         new("LargeRuns", Span: 65536, Run: 97),
         new("LargeGaps", Span: 65536, Occupancy: 0.1, Run: 97),
         new("LargeVarying", Span: 65536),
-        new("OffGrid", Occupancy: 0.5, Period: Period.NonStandard)
+        new("OffGrid", Occupancy: 0.5, Period: Granularity.NonStandard)
     ];
 
     private readonly TimeSeriesProfile? _profile;
@@ -109,10 +109,10 @@ internal sealed class ProfileWorkload
 
     private DateTimeOffset Time(int i) => Shape.Period switch
     {
-        Period.Month => DateTimeOffset.UnixEpoch.AddMonths(i),
+        Granularity.Month => DateTimeOffset.UnixEpoch.AddMonths(i),
         // Vary the offset inside the first five minutes. Each event still has
         // a distinct five-minute target bucket for collision-free resampling.
-        Period.NonStandard => DateTimeOffset.UnixEpoch.AddMinutes(15 * i).AddSeconds(1 + i * 17 % 293),
+        Granularity.NonStandard => DateTimeOffset.UnixEpoch.AddMinutes(15 * i).AddSeconds(1 + i * 17 % 293),
         _ => DateTimeOffset.UnixEpoch.AddMinutes(15 * i)
     };
 
@@ -268,7 +268,7 @@ internal sealed class ProfileWorkload
 
         yield return new("Bounds", 2, () => _range = Source.MaxDate - Source.MinDate);
         yield return new("GetStatistics", Points, () => _statistics = Source.GetStatistics());
-        if (Shape.Period == Period.Month && _profile.HasValue)
+        if (Shape.Period == Granularity.Month && _profile.HasValue)
         {
             var offGrid = _times.Select(t => t.AddDays(10)).ToArray();
             var truncate = Build(_hits, offGrid: offGrid);
@@ -282,8 +282,8 @@ internal sealed class ProfileWorkload
 
     private IEnumerable<Operation> Calculations()
     {
-        var target = Shape.Period == Period.Month ? Period.Year : Period.Hour;
-        var finer = Shape.Period == Period.Month ? Period.Day : Period.FiveMinutes;
+        var target = Shape.Period == Granularity.Month ? Granularity.Year : Granularity.Hour;
+        var finer = Shape.Period == Granularity.Month ? Granularity.Day : Granularity.FiveMinutes;
         yield return new("ScalarAdd", Points, () => TimeSeriesMath.Add(Source, 2d));
         yield return new("ScalarSubtract", Points, () => TimeSeriesMath.Subtract(Source, 2d));
         yield return new("ScalarMultiply", Points, () => TimeSeriesMath.Multiply(Source, 1.5d));

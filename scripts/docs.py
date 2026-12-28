@@ -99,6 +99,7 @@ These releases predate the Lean reference checks. Results depend on hardware and
     # Keep the shared runnable example compatible with these tagged constructors.
     hero = read(DOCS / "index.md").split("## Choose your tools")[0]
     hero = hero.replace("TimeSeries<double>.Create", "new FixedSlotTimeSeries<double>")
+    hero = hero.replace("Granularity.", "Period.")
     write(docs / "index.md", hero + f"""## Explore Chrono.TimeSeries {version}
 
 [Choose a storage type](users/time-series-types.md) for fixed steps, irregular readings or calendar periods. Learn how [alignment](users/periods-and-alignment.md) affects writes and how [arithmetic](users/arithmetic-operations.md) handles missing observations.

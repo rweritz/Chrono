@@ -1,6 +1,6 @@
 namespace Chrono.TimeSeries.Formulas;
 
-internal sealed record Rollup(string Function, int Operand, Period Target) : Expression;
+internal sealed record Rollup(string Function, int Operand, Granularity Target) : Expression;
 
 /// <summary>Formula rollup syntax and period rules, also usable for display aggregations.</summary>
 public static class FormulaRollups
@@ -17,42 +17,42 @@ public static class FormulaRollups
     };
 
     /// <summary>Returns NonStandard for unsupported period literals.</summary>
-    public static Period TargetPeriod(string literal) => literal switch
+    public static Granularity TargetPeriod(string literal) => literal switch
     {
-        "5m" => Period.FiveMinutes,
-        "15m" => Period.QuaterHour,
-        "30m" => Period.HalfHour,
-        "1h" => Period.Hour,
-        "12h" => Period.HalfDay,
-        "1d" => Period.Day,
-        "1w" => Period.Week,
-        "1mo" => Period.Month,
-        "3mo" => Period.QuaterYear,
-        "6mo" => Period.HalfYear,
-        "1y" => Period.Year,
-        _ => Period.NonStandard
+        "5m" => Granularity.FiveMinutes,
+        "15m" => Granularity.QuaterHour,
+        "30m" => Granularity.HalfHour,
+        "1h" => Granularity.Hour,
+        "12h" => Granularity.HalfDay,
+        "1d" => Granularity.Day,
+        "1w" => Granularity.Week,
+        "1mo" => Granularity.Month,
+        "3mo" => Granularity.QuaterYear,
+        "6mo" => Granularity.HalfYear,
+        "1y" => Granularity.Year,
+        _ => Granularity.NonStandard
     };
 
     /// <summary>Whether the target is strictly coarser and shares the input UTC grid.</summary>
-    public static bool Supports(Period input, Period target)
+    public static bool Supports(Granularity input, Granularity target)
     {
         // Both branches share the sub-day path. Weeks never nest in calendar months.
-        while (input != Period.NonStandard)
+        while (input != Granularity.NonStandard)
         {
             input = input switch
             {
-                Period.FiveMinutes => Period.QuaterHour,
-                Period.QuaterHour => Period.HalfHour,
-                Period.HalfHour => Period.Hour,
-                Period.Hour => Period.HalfDay,
-                Period.HalfDay => Period.Day,
-                Period.Day => target == Period.Week ? Period.Week : Period.Month,
-                Period.Month => Period.QuaterYear,
-                Period.QuaterYear => Period.HalfYear,
-                Period.HalfYear => Period.Year,
-                _ => Period.NonStandard
+                Granularity.FiveMinutes => Granularity.QuaterHour,
+                Granularity.QuaterHour => Granularity.HalfHour,
+                Granularity.HalfHour => Granularity.Hour,
+                Granularity.Hour => Granularity.HalfDay,
+                Granularity.HalfDay => Granularity.Day,
+                Granularity.Day => target == Granularity.Week ? Granularity.Week : Granularity.Month,
+                Granularity.Month => Granularity.QuaterYear,
+                Granularity.QuaterYear => Granularity.HalfYear,
+                Granularity.HalfYear => Granularity.Year,
+                _ => Granularity.NonStandard
             };
-            if (input == target && input != Period.NonStandard)
+            if (input == target && input != Granularity.NonStandard)
                 return true;
         }
         return false;
@@ -60,9 +60,9 @@ public static class FormulaRollups
 
     /// <summary>Rounds a UTC window bound up to the next bucket start. An exclusive cursor
     /// advances even if aligned. Null indicates an unbounded or unrepresentable result.</summary>
-    public static DateTime? Boundary(DateTime? bound, Period period, bool exclusive = false)
+    public static DateTime? Boundary(DateTime? bound, Granularity period, bool exclusive = false)
     {
-        if (bound is null || period == Period.NonStandard)
+        if (bound is null || period == Granularity.NonStandard)
             return bound;
         var floor = PeriodGrid.FloorToBucket(bound.Value, period);
         if (!exclusive && floor.UtcDateTime == bound)

@@ -6,7 +6,7 @@ Use stable IDs and names to refer to numeric Chrono series. The library targets 
 using Chrono.TimeSeries;
 using Chrono.TimeSeries.Named;
 
-var load = TimeSeries<decimal>.Create(Period.Hour);
+var load = TimeSeries<decimal>.Create(Granularity.Hour);
 load[DateTimeOffset.UnixEpoch] = 4.5m;
 
 var catalog = new SeriesCatalog<decimal>();
@@ -17,7 +17,7 @@ ISeriesCatalog metadata = new SeriesCatalog([meter]);
 Console.WriteLine(metadata.Get(meter.Id).Alignment); // UTC
 ```
 
-Names match `[a-z][a-z0-9_]*` and use ordinal comparison. Each ID and name must be unique within a catalog. Display labels may repeat. Standard periods use UTC alignment. The alignment for `Period.NonStandard` is `Unrestricted`.
+Names match `[a-z][a-z0-9_]*` and use ordinal comparison. Each ID and name must be unique within a catalog. Display labels may repeat. Standard periods use UTC alignment. The alignment for `Granularity.NonStandard` is `Unrestricted`.
 
 To retain an existing ID, pass a `NamedTimeSeries<T>` containing its descriptor and matching data to `Add`. The catalog holds a reference to the original series, so later writes through the original object remain visible.
 

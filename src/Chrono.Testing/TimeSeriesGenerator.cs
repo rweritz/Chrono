@@ -11,49 +11,49 @@ public static class TimeSeriesGenerator
     /// <summary>
     /// Starts a generator that emits the same value at every configured timestamp.
     /// </summary>
-    public static ConstantTimeSeriesGeneratorBuilder<T> Constant<T>(Period period)
+    public static ConstantTimeSeriesGeneratorBuilder<T> Constant<T>(Granularity period)
         where T : struct, INumber<T> =>
         new(period);
 
     /// <summary>
     /// Starts a generator that emits a deterministic random walk.
     /// </summary>
-    public static RandomWalkTimeSeriesGeneratorBuilder<T> RandomWalk<T>(Period period)
+    public static RandomWalkTimeSeriesGeneratorBuilder<T> RandomWalk<T>(Granularity period)
         where T : struct, INumber<T> =>
         new(period);
 
     /// <summary>
     /// Starts a generator that emits an arithmetic sequence.
     /// </summary>
-    public static LinearTrendTimeSeriesGeneratorBuilder<T> LinearTrend<T>(Period period)
+    public static LinearTrendTimeSeriesGeneratorBuilder<T> LinearTrend<T>(Granularity period)
         where T : struct, INumber<T> =>
         new(period);
 
     /// <summary>
     /// Starts a generator that emits configured values in fixed-length steps.
     /// </summary>
-    public static StepFunctionTimeSeriesGeneratorBuilder<T> StepFunction<T>(Period period)
+    public static StepFunctionTimeSeriesGeneratorBuilder<T> StepFunction<T>(Granularity period)
         where T : struct, INumber<T> =>
         new(period);
 
     /// <summary>
     /// Starts a generator that emits a sinusoidal seasonal cycle.
     /// </summary>
-    public static SeasonalTimeSeriesGeneratorBuilder<T> Seasonal<T>(Period period)
+    public static SeasonalTimeSeriesGeneratorBuilder<T> Seasonal<T>(Granularity period)
         where T : struct, INumber<T> =>
         new(period);
 
     /// <summary>
     /// Starts a generator that emits a repeating sawtooth ramp.
     /// </summary>
-    public static SawtoothTimeSeriesGeneratorBuilder<T> Sawtooth<T>(Period period)
+    public static SawtoothTimeSeriesGeneratorBuilder<T> Sawtooth<T>(Granularity period)
         where T : struct, INumber<T> =>
         new(period);
 
     /// <summary>
     /// Starts a generator that emits a baseline with configured impulse spikes.
     /// </summary>
-    public static ImpulseTimeSeriesGeneratorBuilder<T> Impulse<T>(Period period)
+    public static ImpulseTimeSeriesGeneratorBuilder<T> Impulse<T>(Granularity period)
         where T : struct, INumber<T> =>
         new(period);
 
@@ -94,13 +94,13 @@ public sealed class ConstantTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
-    private readonly Period _period;
+    private readonly Granularity _period;
     private DateTimeOffset _start;
     private int _count;
     private T _value;
     private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
-    internal ConstantTimeSeriesGeneratorBuilder(Period period)
+    internal ConstantTimeSeriesGeneratorBuilder(Granularity period)
     {
         _period = period;
     }
@@ -165,7 +165,7 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
-    private readonly Period _period;
+    private readonly Granularity _period;
     private DateTimeOffset _start;
     private int _count;
     private int _seed;
@@ -173,7 +173,7 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     private T _volatility = T.One;
     private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
-    internal RandomWalkTimeSeriesGeneratorBuilder(Period period)
+    internal RandomWalkTimeSeriesGeneratorBuilder(Granularity period)
     {
         _period = period;
     }
@@ -259,14 +259,14 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
-    private readonly Period _period;
+    private readonly Granularity _period;
     private DateTimeOffset _start;
     private int _count;
     private T _initialValue;
     private T _step = T.One;
     private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
-    internal LinearTrendTimeSeriesGeneratorBuilder(Period period)
+    internal LinearTrendTimeSeriesGeneratorBuilder(Granularity period)
     {
         _period = period;
     }
@@ -340,14 +340,14 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
-    private readonly Period _period;
+    private readonly Granularity _period;
     private DateTimeOffset _start;
     private int _count;
     private int _stepLength = 1;
     private T[] _values = [T.Zero];
     private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
-    internal StepFunctionTimeSeriesGeneratorBuilder(Period period)
+    internal StepFunctionTimeSeriesGeneratorBuilder(Granularity period)
     {
         _period = period;
     }
@@ -427,7 +427,7 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
-    private readonly Period _period;
+    private readonly Granularity _period;
     private DateTimeOffset _start;
     private int _count;
     private int _seed;
@@ -437,7 +437,7 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     private T _noiseAmplitude;
     private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
-    internal SeasonalTimeSeriesGeneratorBuilder(Period period)
+    internal SeasonalTimeSeriesGeneratorBuilder(Granularity period)
     {
         _period = period;
     }
@@ -544,7 +544,7 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
-    private readonly Period _period;
+    private readonly Granularity _period;
     private DateTimeOffset _start;
     private int _count;
     private T _amplitude = T.One;
@@ -552,7 +552,7 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     private T _baseline;
     private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
-    internal SawtoothTimeSeriesGeneratorBuilder(Period period)
+    internal SawtoothTimeSeriesGeneratorBuilder(Granularity period)
     {
         _period = period;
     }
@@ -638,14 +638,14 @@ public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
-    private readonly Period _period;
+    private readonly Granularity _period;
     private DateTimeOffset _start;
     private int _count;
     private T _baseline;
     private Dictionary<int, T> _spikes = [];
     private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
 
-    internal ImpulseTimeSeriesGeneratorBuilder(Period period)
+    internal ImpulseTimeSeriesGeneratorBuilder(Granularity period)
     {
         _period = period;
     }
@@ -816,7 +816,7 @@ internal static class TimeSeriesGeneratorBuilderSupport
 {
     public static TimeSeries<T> BuildSeries<T>(
         TimeSeriesProfile profile,
-        Period period,
+        Granularity period,
         DateTimeOffset start,
         int count,
         IGeneratorStrategy<T> strategy)
@@ -829,21 +829,21 @@ internal static class TimeSeriesGeneratorBuilderSupport
         return series;
     }
 
-    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Period period, int count) =>
+    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Granularity period, int count) =>
         period switch
         {
-            Period.FiveMinutes => timestamp.AddMinutes(5 * count),
-            Period.QuaterHour => timestamp.AddMinutes(15 * count),
-            Period.HalfHour => timestamp.AddMinutes(30 * count),
-            Period.Hour => timestamp.AddHours(count),
-            Period.HalfDay => timestamp.AddHours(12 * count),
-            Period.Day => timestamp.AddDays(count),
-            Period.Week => timestamp.AddDays(7 * count),
-            Period.Month => timestamp.AddMonths(count),
-            Period.QuaterYear => timestamp.AddMonths(3 * count),
-            Period.HalfYear => timestamp.AddMonths(6 * count),
-            Period.Year => timestamp.AddYears(count),
-            Period.NonStandard => timestamp.AddDays(count),
+            Granularity.FiveMinutes => timestamp.AddMinutes(5 * count),
+            Granularity.QuaterHour => timestamp.AddMinutes(15 * count),
+            Granularity.HalfHour => timestamp.AddMinutes(30 * count),
+            Granularity.Hour => timestamp.AddHours(count),
+            Granularity.HalfDay => timestamp.AddHours(12 * count),
+            Granularity.Day => timestamp.AddDays(count),
+            Granularity.Week => timestamp.AddDays(7 * count),
+            Granularity.Month => timestamp.AddMonths(count),
+            Granularity.QuaterYear => timestamp.AddMonths(3 * count),
+            Granularity.HalfYear => timestamp.AddMonths(6 * count),
+            Granularity.Year => timestamp.AddYears(count),
+            Granularity.NonStandard => timestamp.AddDays(count),
             _ => throw new NotSupportedException($"Period {period} is not supported by deterministic generators."),
         };
 }

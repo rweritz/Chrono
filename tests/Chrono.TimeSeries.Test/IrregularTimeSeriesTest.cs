@@ -32,7 +32,7 @@ public class IrregularTimeSeriesTest
         series[end.AddTicks(1)] = 11;
         series.RemoveSegment(start.ToOffset(TimeSpan.FromHours(-5)), end);
 
-        series.Period.Should().Be(Period.NonStandard);
+        series.Period.Should().Be(Granularity.NonStandard);
         series.Count.Should().Be(3);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start.AddTicks(-1), 0),
@@ -46,7 +46,7 @@ public class IrregularTimeSeriesTest
     public void IrregularObservations_ShouldRejectGridOnlyOperations()
     {
         var start = DateTimeOffset.UnixEpoch.AddTicks(3);
-        var series = TimeSeries<int>.Create(Period.NonStandard);
+        var series = TimeSeries<int>.Create(Granularity.NonStandard);
         series[start] = 1;
         Assert.Throws<NotSupportedException>(() => series.SetSegment(start, start.AddHours(1), 7));
         Assert.Throws<NotSupportedException>(() => series.GetRuns().ToArray());
@@ -63,12 +63,12 @@ public class IrregularTimeSeriesTest
         series[start.AddMinutes(59)] = 7;
         series[start.AddHours(2).AddSeconds(3)] = 9;
 
-        series.Sum(Period.Hour).GetPoints().Should().Equal(
+        series.Sum(Granularity.Hour).GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start.AddHours(-1), 4),
             new TimeSeriesPoint<int>(start, 12),
             new TimeSeriesPoint<int>(start.AddHours(2), 9));
-        TimeSeriesAggregation.Count(series, Period.Hour).GetPoints().Select(p => p.Value).Should().Equal(1, 2, 1);
-        Assert.Throws<InvalidOperationException>(() => TimeSeriesAggregation.Resample(series, Period.Hour));
+        TimeSeriesAggregation.Count(series, Granularity.Hour).GetPoints().Select(p => p.Value).Should().Equal(1, 2, 1);
+        Assert.Throws<InvalidOperationException>(() => TimeSeriesAggregation.Resample(series, Granularity.Hour));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class IrregularTimeSeriesTest
     {
         var start = DateTimeOffset.UnixEpoch.AddTicks(42);
         var left = TimeSeries<decimal>.CreateIrregular();
-        var right = TimeSeries<decimal>.Create(Period.NonStandard);
+        var right = TimeSeries<decimal>.Create(Granularity.NonStandard);
         left[start] = 10m;
         left[start.AddTicks(2)] = 3m;
         right[start.ToOffset(TimeSpan.FromHours(5))] = 5m;

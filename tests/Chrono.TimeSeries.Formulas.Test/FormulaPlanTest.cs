@@ -30,8 +30,8 @@ public sealed class FormulaPlanTest
     public void CompilesAndEvaluatesVersionOnePlansWithoutChangingTheirIdentity(MissingValuePolicy policy, string hash)
     {
         var engine = new FormulaEngine(new SeriesCatalog([
-            new(_load, "load", "Load", "kW", Period.Hour),
-            new(_solar, "solar", "Solar", "kW", Period.Hour)
+            new(_load, "load", "Load", "kW", Granularity.Hour),
+            new(_solar, "solar", "Solar", "kW", Granularity.Hour)
         ]));
         var compiled = engine.Compile("sum(-solar + load * 2, 1d)", new FormulaOptions(policy));
         compiled.CanonicalJson.Should().Be(SavedPlan);
@@ -101,8 +101,8 @@ public sealed class FormulaPlanTest
     [Fact]
     public async Task RegisteredInputsAndPagesAgreeAcrossGapsAndRollupBoundaries()
     {
-        var load = TimeSeries<double>.Create(Period.Hour);
-        var solar = TimeSeries<double>.Create(Period.Hour);
+        var load = TimeSeries<double>.Create(Granularity.Hour);
+        var solar = TimeSeries<double>.Create(Granularity.Hour);
         load[_start] = 5;
         solar[_start] = 3;
         load[_start.AddHours(1)] = 2;

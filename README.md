@@ -31,14 +31,14 @@ dotnet add Quickstart reference src/Chrono.TimeSeries/Chrono.TimeSeries.csproj
 using Chrono.TimeSeries;
 
 // Create a 5-minute interval time series
-var series = TimeSeries<double>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
+var series = TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
 
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 for (int i = 0; i < 12; i++)
     series[start.AddMinutes(5 * i)] = i * 1.5;
 
 // Aggregate to hourly sums
-var hourly = TimeSeriesAggregation.Sum(series, Period.Hour);
+var hourly = TimeSeriesAggregation.Sum(series, Granularity.Hour);
 
 // Scalar multiplication
 var scaled = TimeSeriesMath.Multiply(series, 2.0);
@@ -50,11 +50,11 @@ Choose a profile at creation time. `Performance` is the default for compact, fre
 
 ```csharp
 var hour = DateTimeOffset.UnixEpoch;
-var load = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+var load = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
 load.SetSegment(hour, hour.AddDays(1), 12);
 load.Remove(hour.AddHours(1)); // A gap splits the run. Count is now 23.
 
-var solar = TimeSeries<double>.Create(Period.Hour);
+var solar = TimeSeries<double>.Create(Granularity.Hour);
 solar[hour] = 3;
 var result = (load - solar) * 2d; // One point with value 18
 
@@ -74,8 +74,8 @@ With just Chrono.TimeSeries, attach your own properties and index the views usin
 using Chrono.TimeSeries;
 
 var at = DateTimeOffset.UnixEpoch;
-var a = TimeSeries<double>.Create(Period.Hour);
-var b = TimeSeries<double>.Create(Period.Hour);
+var a = TimeSeries<double>.Create(Granularity.Hour);
+var b = TimeSeries<double>.Create(Granularity.Hour);
 a[at] = 8;
 b[at] = 3;
 

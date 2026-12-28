@@ -4,7 +4,7 @@ namespace Chrono.TimeSeries.Named;
 public sealed record SeriesDescriptor
 {
     /// <summary>Creates a descriptor with a nonempty ID and a stable, lowercase ASCII name.</summary>
-    public SeriesDescriptor(Guid Id, string Name, string DisplayName, string Unit, Period Period)
+    public SeriesDescriptor(Guid Id, string Name, string DisplayName, string Unit, Granularity Period)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(Id, Guid.Empty);
         ArgumentException.ThrowIfNullOrEmpty(Name);
@@ -40,8 +40,8 @@ public sealed record SeriesDescriptor
     public string Unit { get; }
 
     /// <summary>Period of the underlying data.</summary>
-    public Period Period { get; }
+    public Granularity Period { get; }
 
     /// <summary>UTC for standard periods and Unrestricted for NonStandard.</summary>
-    public string Alignment => Period == Period.NonStandard ? "Unrestricted" : "UTC";
+    public string Alignment => Period == Granularity.NonStandard ? "Unrestricted" : "UTC";
 }

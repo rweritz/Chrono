@@ -4,7 +4,7 @@ using Parlot.Fluent;
 
 namespace Chrono.TimeSeries.Formulas;
 
-internal sealed record FormulaShape(string Unit, Period Period, string Alignment);
+internal sealed record FormulaShape(string Unit, Granularity Period, string Alignment);
 
 // An iterative precedence parser over Parlot's scanner. Explicit stacks keep
 // even thousands of unclosed parentheses or unary signs off the call stack.
@@ -136,7 +136,7 @@ internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> r
         Token(start);
         scanner.ReadWhile(char.IsAsciiLetterOrDigit, out var literal);
         var target = FormulaRollups.TargetPeriod(literal.ToString());
-        if (target == Period.NonStandard)
+        if (target == Granularity.NonStandard)
             throw Error("Expected a supported target period, such as 1h or 1mo.", start, literal.Length);
         scanner.SkipWhiteSpaceOrNewLine();
         Token(scanner.Cursor.Offset);

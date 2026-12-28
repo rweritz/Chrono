@@ -5,9 +5,9 @@
 ```csharp
 using Chrono.TimeSeries;
 
-var fast = TimeSeries<double>.Create(Period.Hour);
-var meters = TimeSeries<double>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
-var tariff = TimeSeries<decimal>.Create(Period.Hour, new TimeSeriesOptions
+var fast = TimeSeries<double>.Create(Granularity.Hour);
+var meters = TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
+var tariff = TimeSeries<decimal>.Create(Granularity.Hour, new TimeSeriesOptions
 {
     Profile = TimeSeriesProfile.MemoryEfficient,
     AlignMode = AlignMode.Strict,
@@ -18,7 +18,7 @@ var events = TimeSeries<double>.CreateIrregular(capacity: 500);
 
 [Choose a profile](choosing-a-time-series.md) based on the distribution of values, length of gaps and frequency of edits. Capacity is an initial hint in slots or irregular observations. It never limits future growth. The default profile is `Performance` and the default alignment is strict.
 
-`Period.NonStandard` selects internal sorted arrays regardless of the supplied profile. Use `CreateIrregular()` for this case. All other periods select internal slot storage. A profile changes the storage cost and preserves the same observations.
+`Granularity.NonStandard` selects internal sorted arrays regardless of the supplied profile. Use `CreateIrregular()` for this case. All other periods select internal slot storage. A profile changes the storage cost and preserves the same observations.
 
 ## Observations and gaps
 
@@ -33,7 +33,7 @@ var events = TimeSeries<double>.CreateIrregular(capacity: 500);
 Call `data.WithMetadata(properties)` on any `IReadOnlyTimeSeries<T>` to obtain a `TimeSeries<T, TMetadata>`. The core package supports records, anonymous types, dictionaries and value types. Use an ordinary dictionary keyed by any application identifier to organize views.
 
 ```csharp
-var data = TimeSeries<decimal>.Create(Period.Hour);
+var data = TimeSeries<decimal>.Create(Granularity.Hour);
 var device = data.WithMetadata(new { Key = "Plant A/42" });
 var tagged = data.WithMetadata(new Dictionary<string, string> { ["room"] = "lab" });
 data[DateTimeOffset.UnixEpoch] = 5m; // Both views now read 5.
@@ -72,13 +72,13 @@ This release makes a breaking change. Migrate construction and methods together.
 | Previous use | Replacement |
 | --- | --- |
 | `new SlotTimeSeries<T>(period)` | `TimeSeries<T>.Create(period)` |
-| `new SortedArrayTimeSeries<T>(Period.NonStandard)` | `TimeSeries<T>.CreateIrregular()` |
+| `new SortedArrayTimeSeries<T>(Granularity.NonStandard)` | `TimeSeries<T>.CreateIrregular()` |
 | Sorted arrays with an aligned period | `TimeSeries<T>.Create(period, TimeSeriesProfile.Balanced)` for a gapped grid |
 | `StepwiseTimeSeries<T>` | `TimeSeries<T>.Create(period, TimeSeriesProfile.MemoryEfficient)` followed by explicit segment writes |
 | `ExplicitPointCount` or `LogicalSlotCount` | `Count` for the number of observations |
 | `GetChangePoints()` | `GetRuns()` for adjacent equal values with an explicit end |
 | Mutable or family-specific interfaces | `TimeSeries<T>` for creation, editing and calculations, or `IReadOnlyTimeSeries<T>` for reading |
-| `ChronoSeriesShape` in test generators | [Use `WithProfile` for regular data and `Period.NonStandard` for irregular fixtures](testing.md) |
+| `ChronoSeriesShape` in test generators | [Use `WithProfile` for regular data and `Granularity.NonStandard` for irregular fixtures](testing.md) |
 | Specialized result conversion methods | [Arithmetic](arithmetic-operations.md) and [aggregation](aggregation.md) return `TimeSeries<T>` directly |
 
 To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `PeriodGrid.AddPeriods(last, period)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. Keep application-specific bounds separately if you need to prohibit gaps or range growth.

@@ -6,7 +6,7 @@ Welcome to the Chrono time series library documentation. Chrono provides high-pe
 
 1. [Getting Started](getting-started.md) — installation, prerequisites, and your first time series
 2. [Time Series Types](time-series-types.md) — factories, profiles, runs and migration
-3. [Periods & Alignment](periods-and-alignment.md) — the `Period` enum, timestamp validation, and slot math
+3. [Periods & Alignment](periods-and-alignment.md) — the `Granularity` enum, timestamp validation, and slot math
 4. [Arithmetic Operations](arithmetic-operations.md) — binary operations between series, scalar math, missing value policies
 5. [Aggregation](aggregation.md) — roll-up to coarser periods with Sum, Average, Min, Max, Count
 6. [Testing Chrono Code](testing.md) — deterministic test data generators and assertion helpers from `Chrono.Testing`

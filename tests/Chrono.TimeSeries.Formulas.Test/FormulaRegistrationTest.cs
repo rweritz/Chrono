@@ -12,8 +12,8 @@ public class FormulaRegistrationTest
     public void ApplicationKeysAndTagsStayIndependentOfAliasesAndResults()
     {
         var at = DateTimeOffset.UnixEpoch;
-        var a = TimeSeries<double>.Create(Period.Hour);
-        var b = TimeSeries<double>.Create(Period.Hour);
+        var a = TimeSeries<double>.Create(Granularity.Hour);
+        var b = TimeSeries<double>.Create(Granularity.Hour);
         a[at] = 8;
         b[at] = 3;
         var load = a.WithMetadata(new Sensor("Plant A/42", ["indoor", "main"]));
@@ -51,13 +51,13 @@ public class FormulaRegistrationTest
     public void RejectsInvalidRegistrationsAndIncompatiblePeriods()
     {
         var engine = new FormulaEngine();
-        var data = TimeSeries<double>.Create(Period.Hour);
+        var data = TimeSeries<double>.Create(Granularity.Hour);
         var id = engine.Register("a", data);
         Assert.Throws<ArgumentException>(() => engine.Register("Plant A/42", data));
         Assert.Throws<ArgumentException>(() => engine.Register("a", data));
         Assert.Throws<ArgumentException>(() => engine.Register("b", data, id));
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.Register("b", data, Guid.Empty));
-        engine.Register("b", TimeSeries<double>.Create(Period.Day));
+        engine.Register("b", TimeSeries<double>.Create(Granularity.Day));
         Assert.Throws<FormulaException>(() => engine.Compile("a * b")).Diagnostic.Start.Should().Be(2);
     }
 
@@ -65,10 +65,10 @@ public class FormulaRegistrationTest
     public void MetadataOnlyBindingsUseStableIdsAcrossRenames()
     {
         var id = Guid.NewGuid();
-        var engine = FormulaEngine.FromBindings([new(id, "load", Period.Hour)]);
+        var engine = FormulaEngine.FromBindings([new(id, "load", Granularity.Hour)]);
         var plan = engine.Compile("load * load");
         var other = new FormulaEngine();
-        var data = TimeSeries<double>.Create(Period.Hour);
+        var data = TimeSeries<double>.Create(Granularity.Hour);
         other.Register("renamed", data, id);
         data[DateTimeOffset.UnixEpoch] = 3;
         other.Evaluate(plan)[DateTimeOffset.UnixEpoch].Should().Be(9);
@@ -79,7 +79,7 @@ public class FormulaRegistrationTest
     public void EmptyCatalogUnitsAreStillChecked()
     {
         var catalog = new SeriesCatalog<double>();
-        var data = TimeSeries<double>.Create(Period.Hour);
+        var data = TimeSeries<double>.Create(Granularity.Hour);
         catalog.Add("a", "A", "", data);
         catalog.Add("b", "B", "kW", data);
         var engine = new FormulaEngine(catalog);

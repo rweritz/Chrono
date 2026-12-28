@@ -35,11 +35,11 @@ Record two five-minute readings and sum them into an hourly bucket. The result i
 using Chrono.TimeSeries;
 
 var at = DateTimeOffset.UnixEpoch;
-var load = TimeSeries<double>.Create(Period.FiveMinutes);
+var load = TimeSeries<double>.Create(Granularity.FiveMinutes);
 load[at] = 8;
 load[at.AddMinutes(5)] = 4;
 
-var hourly = TimeSeriesAggregation.Sum(load, Period.Hour);
+var hourly = TimeSeriesAggregation.Sum(load, Granularity.Hour);
 Console.WriteLine(hourly[at]); // 12
 ```
 

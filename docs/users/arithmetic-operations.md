@@ -6,8 +6,8 @@ Use `+`, `-`, `*` and `/` on two series with the same period and numeric type, o
 using Chrono.TimeSeries;
 
 var start = DateTimeOffset.UnixEpoch;
-var load = TimeSeries<double>.Create(Period.Hour);
-var solar = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.Balanced);
+var load = TimeSeries<double>.Create(Granularity.Hour);
+var solar = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.Balanced);
 load.SetSegment(start, start.AddHours(2), 8);
 solar[start] = 3;
 
