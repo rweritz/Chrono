@@ -33,7 +33,9 @@ All regular profiles use explicit observations. A point assignment writes one va
 | `Balanced` | Adaptive pages with compression of completed blocks |
 | `MemoryEfficient` | Adaptive pages with eager edit compaction and uniform page compression |
 
-**Period geometry** - every standard `Granularity` uses one canonical UTC-aligned grid across all implementations. Weeks are Monday-aligned, calendar periods begin at their UTC calendar boundary, and `NonStandard` remains unrestricted. Validation, slot conversion, bucket flooring, and progression live in the internal `PeriodGeometry` module.
+**Period geometry** - factory grids and unzoned roll-ups use the canonical UTC geometry in `PeriodGeometry`. Weeks start on Monday. `NonStandard` accepts arbitrary instants. Zoned roll-ups through the hour use elapsed UTC time. From half-days onward, `AggregationPlan` resolves local boundaries using the selected provider. Results retain that calendar and store the actual UTC starts.
+
+**Timestamp APIs** - the optional `Chrono.TimeSeries.NodaTime` package shares the native storage and numeric operations. Bounded stepwise series cover every slot in an inclusive range. Run the linked calendar tests in both test projects and use `bash scripts/verify-packages.sh` to check isolated NuGet consumers.
 
 **Benchmark focus** - current benchmark coverage is organized by workload scenario: dense fixed-step, gapped fixed-step, sparse irregular, calendar-period, repeated values, and mixed-profile operations. The benchmark project uses `BenchmarkSwitcher` so filters such as `--filter *DenseFixedStep*` can run individual scenarios.
 
