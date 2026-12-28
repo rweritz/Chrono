@@ -5,13 +5,14 @@ namespace Chrono.TimeSeries.Test;
 public class TimeSeriesProfileTest
 {
     [Fact]
-    public void Factory_ShouldExposeOnlyOneConcreteSeriesAndKeepStorageInternal()
+    public void Factory_ShouldExposeOnlyTheMutableSeriesAndMetadataViewAndKeepStorageInternal()
     {
         var type = typeof(TimeSeries<>);
         var seriesTypes = type.Assembly.GetExportedTypes()
             .Where(t => t.IsClass && t.GetInterfaces().Any(i =>
                 i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IReadOnlyTimeSeries<>)));
-        seriesTypes.Should().Equal(type);
+        seriesTypes.Should().BeEquivalentTo(new[] { type, typeof(TimeSeries<,>) });
+        typeof(TimeSeries<,>).GetProperty("Item")!.CanWrite.Should().BeFalse();
         type.GetConstructors().Should().BeEmpty();
         typeof(SlotWindow<>).IsVisible.Should().BeFalse();
         typeof(AdaptiveWindow<>).IsVisible.Should().BeFalse();

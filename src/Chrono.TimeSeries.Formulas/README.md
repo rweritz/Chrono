@@ -6,6 +6,31 @@ Compile expressions over named time series and evaluate them in memory or from o
 dotnet add package Chrono.TimeSeries.Formulas
 ```
 
+## Registering live inputs
+
+Choose aliases separately from application keys. Given a dictionary `byDevice` of double series or core metadata views, register the inputs in a loop.
+
+```csharp
+using Chrono.TimeSeries;
+using Chrono.TimeSeries.Formulas;
+
+var engine = new FormulaEngine();
+foreach (var (alias, key) in new[] { ("load", "Plant A/42"), ("solar", "Roof-7") })
+    engine.Register(alias, byDevice[key]);
+
+var net = engine.Evaluate("load - solar").WithMetadata(new { Label = "Net" });
+var graph = new CalculationGraph(engine);
+graph.Define("ratio", "load / solar");
+```
+
+Registration retains the live input. Compilation reads bindings only and excludes application metadata. The parameterless engine skips unit checks for all operators. Each `Register` returns a GUID valid for that registration. To reuse plans across restarts, save the ID and pass it back as the third argument, even if the alias changes. Aliases and IDs must each be unique.
+
+For compilation without data, use `FormulaEngine.FromBindings([new FormulaBinding(id, "load", Period.Hour)])`. Pass `checkUnits: true` and supply every binding's unit for checked compilation. Evaluate with a separate ID lookup or a paged source.
+
+## Checked Named catalogs
+
+Existing callers can keep the catalog constructor unchanged. To migrate to unchecked registration, loop over `catalog.GetAll()` and call `engine.Register(series.Name, catalog.GetData(series.Id), series.Id)` on a parameterless engine.
+
 ```csharp
 using Chrono.TimeSeries;
 using Chrono.TimeSeries.Named;
@@ -35,7 +60,7 @@ Console.WriteLine(graph.Calculate()["daily"][at]); // 3.5
 ## Formula rules
 
 - Names match `[a-z][a-z0-9_]*`. Binding resolves each name to its stable series ID.
-- Arithmetic supports finite double literals, parentheses, unary signs and `+`, `-`, `*`, `/`. Results must be series. Series must share a period. Addition and subtraction require matching units. Products and quotients of two series require an explicit `FormulaOptions.OutputUnit`.
+- Arithmetic supports finite double literals, parentheses, unary signs and `+`, `-`, `*`, `/`. Results must be series. Series must share a period. In checked mode, addition and subtraction require matching units, including empty labels. Products and quotients of two series then require an explicit `FormulaOptions.OutputUnit`.
 - `MissingValuePolicy.Intersection` skips unmatched timestamps. `UnionWithZero` fills a missing operand with zero and `Throw` reports a diagnostic. A scalar cannot create a timestamp.
 - `sum`, `average`, `count`, `min` and `max` roll up to a coarser UTC grid. Empty buckets are omitted. Weeks start on Monday and cannot be rolled into months.
 - Catch `FormulaException` and inspect `Diagnostic` for the source span and an optional UTC timestamp.

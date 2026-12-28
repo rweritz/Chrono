@@ -56,8 +56,15 @@ public class SeriesCatalog : ISeriesCatalog
     public IEnumerable<SeriesDescriptor> GetAll() => _byId.Values;
 }
 
+/// <summary>Looks up observations independently of descriptor resolution.</summary>
+public interface ISeriesDataLookup<T> where T : struct, INumber<T>
+{
+    /// <summary>Gets data by ID or throws <see cref="KeyNotFoundException"/>.</summary>
+    IReadOnlyTimeSeries<T> GetData(Guid id);
+}
+
 /// <summary>In-memory catalog retaining references to the registered series.</summary>
-public sealed class SeriesCatalog<T>() : SeriesCatalog([]) where T : struct, INumber<T>
+public sealed class SeriesCatalog<T>() : SeriesCatalog([]), ISeriesDataLookup<T> where T : struct, INumber<T>
 {
     private readonly Dictionary<Guid, IReadOnlyTimeSeries<T>> _data = new();
 
