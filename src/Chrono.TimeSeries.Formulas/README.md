@@ -8,19 +8,30 @@ dotnet add package Chrono.TimeSeries.Formulas
 
 ## Registering live inputs
 
-Choose aliases separately from application keys. Given a dictionary `byDevice` of double series or core metadata views, register the inputs in a loop.
+Choose formula aliases independently of device IDs. Register the series in a loop and attach a label to the result.
 
 ```csharp
 using Chrono.TimeSeries;
 using Chrono.TimeSeries.Formulas;
 
-var engine = new FormulaEngine();
-foreach (var (alias, key) in new[] { ("load", "Plant A/42"), ("solar", "Roof-7") })
-    engine.Register(alias, byDevice[key]);
+var timestamp = DateTimeOffset.UnixEpoch;
+var byDevice = new Dictionary<string, TimeSeries<double>>
+{
+    ["Plant A/42"] = TimeSeries<double>.Create(Period.Hour),
+    ["Roof-7"] = TimeSeries<double>.Create(Period.Hour)
+};
+byDevice["Plant A/42"][timestamp] = 8;
+byDevice["Roof-7"][timestamp] = 3;
 
-var net = engine.Evaluate("load - solar").WithMetadata(new { Label = "Net" });
-var graph = new CalculationGraph(engine);
-graph.Define("ratio", "load / solar");
+var liveEngine = new FormulaEngine();
+foreach (var (alias, key) in new[] { ("load", "Plant A/42"), ("solar", "Roof-7") })
+    liveEngine.Register(alias, byDevice[key]);
+
+var labeledNet = liveEngine.Evaluate("load - solar").WithMetadata(new { Label = "Net" });
+Console.WriteLine(labeledNet[timestamp]); // 5
+
+var liveGraph = new CalculationGraph(liveEngine);
+liveGraph.Define("ratio", "load / solar");
 ```
 
 Registration retains the live input. Compilation reads bindings only and excludes application metadata. The parameterless engine skips unit checks for all operators. Each `Register` returns a GUID valid for that registration. To reuse plans across restarts, save the ID and pass it back as the third argument, even if the alias changes. Aliases and IDs must each be unique.
