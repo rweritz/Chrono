@@ -102,14 +102,6 @@ test('sparse daily totals survive a failed policy change, upstream retry, reload
   await refresh.click();
   const corrected = ['0', '2', '4', '7', '—', '—', '3', '7', '14'];
   await expect(cells).toHaveText(corrected);
-  const published = await header(total).getAttribute('data-version');
-  await page.getByRole('button', { name: 'Roll-up' }).click();
-  await dialog.getByLabel('Operation').selectOption('count');
-  await dialog.getByLabel('Bucket period').selectOption('1mo');
-  await dialog.getByRole('button', { name: 'Apply' }).click();
-  await expect(cells).toHaveText(['3', '2', '2']);
-  await expect(page.getByRole('button', { name: 'count · 1mo' })).toBeVisible();
-  await expect(header(total)).toHaveAttribute('data-version', published!);
   await page.reload();
   await expect(cells).toHaveText(corrected);
   await expect(header(total)).not.toHaveAttribute('data-version', version!);

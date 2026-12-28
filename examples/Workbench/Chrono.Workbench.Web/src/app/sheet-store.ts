@@ -6,14 +6,11 @@ import { API, Column, Series, SeriesStatus, Sheet, SheetWindow, diagnostic, read
 export interface Range {
   from?: string;
   to?: string;
-  rollup?: string;
-  period?: string;
 }
 
-export const blockSize = 200;
+const pageSize = 200;
 
-// A chain owns exactly one immutable set of versions. Block zero has no
-// incoming cursor, so keep it even after the grid evicts it from its cache.
+// Keep the first page and the cursor for each subsequent page in this snapshot.
 class Snapshot {
   private readonly cursors: string[] = [];
 
@@ -21,19 +18,13 @@ class Snapshot {
     if (first.nextCursor) this.cursors.push(first.nextCursor);
   }
 
-  async block(index: number, active: () => boolean) {
+  async page(index: number) {
     if (!index) return this.first;
-    // Grid scrolls may skip over a block. Only cursor boundaries survive
-    // eviction. Backscrolls must never truncate the forward chain.
-    for (let i = Math.min(index, this.cursors.length); i <= index && active(); i++) {
-      const cursor = this.cursors[i - 1];
-      if (!cursor) return null;
-      const result = await this.fetch(cursor);
-      if (!active()) return null;
-      if (result.nextCursor) this.cursors[i] = result.nextCursor;
-      if (i === index) return result;
-    }
-    return null;
+    const cursor = this.cursors[index - 1];
+    if (!cursor) return null;
+    const page = await this.fetch(cursor);
+    if (page.nextCursor) this.cursors[index] = page.nextCursor;
+    return page;
   }
 }
 
@@ -230,16 +221,7 @@ export class SheetStore {
     if (pending && sheet.columns.some(c => c.seriesId === pending.seriesId)) this.pendingColumn.set(null);
     this.page.set(null);
     this.snapshot = undefined;
-    try {
-      await this.start(this.range());
-    } catch (error) {
-      // Adding a series may invalidate a temporary roll-up. Keep the
-      // acknowledged layout usable and explain why it now shows raw data.
-      if (!this.range().rollup || !(error instanceof HttpErrorResponse && error.status === 422)) throw error;
-      const { from, to } = this.range();
-      await this.start({ ...(from && { from }), ...(to && { to }) });
-      this.error.set(diagnostic(error) + ' Showing raw values.');
-    }
+    await this.start(this.range());
   }
 
   add(seriesId: string, before?: string) {
@@ -310,31 +292,17 @@ export class SheetStore {
       if (range) {
         await this.start(range);
       } else {
-        const page = await this.block(index);
+        if (this.expired()) return;
+        const page = await this.snapshot?.page(index);
         if (!page) return;
         this.pageIndex.set(index);
         this.page.set({ ...page, columns: this.page()!.columns });
       }
     } catch (error) {
-      this.error.set(diagnostic(error));
+      this.expired.set(error instanceof HttpErrorResponse && error.status === 410);
+      this.error.set(this.expired() ? 'This snapshot expired.' : diagnostic(error));
     } finally {
       this.busy.set(false);
-    }
-  }
-
-  async block(index: number, mounted = () => true) {
-    const snapshot = this.snapshot;
-    const active = () => mounted() && snapshot === this.snapshot;
-    if (!snapshot || this.expired()) return null;
-    try {
-      const result = await snapshot.block(index, active);
-      return active() ? result : null;
-    } catch (error) {
-      if (active()) {
-        this.expired.set(error instanceof HttpErrorResponse && error.status === 410);
-        this.error.set(this.expired() ? 'This snapshot expired.' : diagnostic(error));
-      }
-      return null;
     }
   }
 
@@ -342,7 +310,7 @@ export class SheetStore {
     const sheet = this.layout()!;
     const fetch = (cursor?: string) => firstValueFrom(this.http.get<SheetWindow>(
       API + '/sheets/' + sheet.id + '/window',
-      { params: { ...range, limit: blockSize, ...(cursor && { cursor }) } }
+      { params: { ...range, limit: pageSize, ...(cursor && { cursor }) } }
     ));
     const page = await fetch();
     if (sheet.columns.length !== page.columns.length ||

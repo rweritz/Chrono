@@ -93,7 +93,7 @@ public sealed partial class FormulaApiTest
     [InlineData("count", 2, 2)]
     [InlineData("min", 2, 4)]
     [InlineData("max", 4, 10)]
-    public async Task PreviewPublicationAndDisplayAgreeAcrossSparseCalendarPages(string function, int feb, int april)
+    public async Task PreviewAndPublicationAgreeAcrossSparseCalendarMonths(string function, int feb, int april)
     {
         var source = await ImportAsync("Meter", """
             2024-01-31T12:00:00Z,50
@@ -103,21 +103,12 @@ public sealed partial class FormulaApiTest
             2024-04-30T23:00:00Z,10
             2024-05-01T00:00:00Z,100
             """);
-        string url = await FollowAsync(source.Id);
         string bounds = "from=2024-01-15T00:00:00Z&to=2024-04-02T00:00:00Z";
-        string view = $"{url}?{bounds}&rollup={function}&period=1mo&limit=1";
         string expression = $"{function}({source.FormulaName},1mo)";
         var preview = await PreviewAsync(expression, 14 * 24, 92 * 24);
         preview.Diagnostics.Should().BeEmpty();
         preview.Points.Should().Equal(new FormulaPoint(Start.AddMonths(1), feb), new FormulaPoint(Start.AddMonths(3), april));
 
-        var first = (await Client.GetFromJsonAsync<VersionWindow>(view))!;
-        first.NextCursor.Should().NotBeNullOrEmpty();
-        var second = (await Client.GetFromJsonAsync<VersionWindow>($"{view}&cursor={first.NextCursor}"))!;
-        second.NextCursor.Should().BeNull();
-        var column = first.Columns.Single();
-        (column.Period, column.ResolvedVersionId).Should().Be(("Month", source.CurrentVersionId));
-        first.Rows.Concat(second.Rows).Select(r => new FormulaPoint(r.At, r.Values[column.Id])).Should().Equal(preview.Points);
         await AssertNoDerivedWorkAsync();
 
         var target = await CreateAsync("monthly", expression);
@@ -144,44 +135,5 @@ public sealed partial class FormulaApiTest
         (await RunAsync()).Should().BeTrue();
         var saved = (await Client.GetFromJsonAsync<VersionWindow>($"/api/v1/series/{target.SeriesId}/window"))!;
         saved.Rows.Single().Values.Single().Value.Should().Be(preview.Points.Single().Value);
-
-        string url = await FollowAsync(source.Id);
-        var view = (await Client.GetFromJsonAsync<VersionWindow>(
-            $"{url}?to=2024-01-01T01:00:00Z&rollup=count&period=1mo"))!;
-        view.Rows.Single().Values.Single().Value.Should().Be(5000);
-    }
-
-    [Fact]
-    public async Task DisplayRequiresCompatibleColumnsAndCursorsKeepTheirOriginalTransformAndVersions()
-    {
-        var source = await ImportAsync("Meter", "2024-01-01T00:00:00Z,2\n2024-01-02T00:00:00Z,3");
-        var weekly = await ImportAsync("Weekly", period: "Week");
-        string url = await SaveSheetAsync(new SheetColumn(Guid.NewGuid(), source.Id, "FollowCurrent"),
-            new SheetColumn(Guid.NewGuid(), weekly.Id, "FollowCurrent"));
-        foreach (var filter in new[] { "rollup=sum&period=1mo", "rollup=sum", "period=1y", "rollup=avg&period=1w" })
-        {
-            using var response = await Client.GetAsync($"{url}?{filter}");
-            response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        }
-
-        url = await FollowAsync(source.Id);
-        string view = $"{url}?rollup=sum&period=1d&limit=1";
-        var first = (await Client.GetFromJsonAsync<VersionWindow>(view))!;
-        first.NextCursor.Should().NotBeNullOrEmpty();
-        foreach (var filter in new[] { "", "rollup=sum&period=1mo&", "rollup=count&period=1d&" })
-        {
-            using var response = await Client.GetAsync($"{url}?{filter}cursor={first.NextCursor}");
-            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        }
-
-        Guid corrected = await SourceVersion.PublishAsync(Client, source.Id, source.CurrentVersionId!.Value,
-            "Correction", "2024-01-02T00:00:00Z,7");
-        var second = (await Client.GetFromJsonAsync<VersionWindow>($"{view}&cursor={first.NextCursor}"))!;
-        second.Rows.Single().Values.Single().Value.Should().Be(3);
-        second.Columns.Single().ResolvedVersionId.Should().Be(source.CurrentVersionId);
-        second.Columns.Single().CurrentVersionId.Should().Be(corrected);
-        var fresh = (await Client.GetFromJsonAsync<VersionWindow>($"{url}?rollup=sum&period=1d"))!;
-        fresh.Rows.Last().Values.Single().Value.Should().Be(7);
-        await AssertNoDerivedWorkAsync();
     }
 }

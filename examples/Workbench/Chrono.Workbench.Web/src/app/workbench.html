@@ -45,15 +45,7 @@
         </span>
       }
       <div class="actions">
-        @if (sheet.layout()?.columns?.length || sheet.range().from || sheet.range().to || sheet.range().rollup) {
-          <div class="modes" role="group" aria-label="Sheet view">
-            <button [disabled]="sheet.busy()" [attr.aria-pressed]="!grid()" (click)="grid.set(false)" matTooltip="Accessible paged table">Table</button>
-            <button [disabled]="sheet.busy()" [attr.aria-pressed]="grid()" (click)="grid.set(true)" matTooltip="Continuous scrolling">Grid</button>
-          </div>
-          <button class="range" [disabled]="sheet.busy()" (click)="
-            operation = sheet.range().rollup ?? 'sum'; period = sheet.range().period ?? '1d'; dialog.open(summary)">
-            {{ sheet.range().rollup ? sheet.range().rollup + ' · ' + sheet.range().period : 'Roll-up' }}
-          </button>
+        @if (sheet.layout()?.columns?.length || sheet.range().from || sheet.range().to) {
           <button class="range" [disabled]="sheet.busy()" (click)="
             from = sheet.range().from?.slice(0,10) ?? '';
             to = sheet.range().to?.slice(0,10) ?? '';
@@ -102,55 +94,44 @@
     }
     @if (sheet.page(); as page) {
       @if (page.columns.length) {
-        @if (grid()) {
-          @defer {
-            @for (window of [page]; track window) {
-              <wb-sheet-grid [columns]="window.columns" [header]="columnHeader"/>
-            }
-          } @placeholder { <p class="empty-range" role="status">Loading grid…</p> }
-          @if (!page.rows.length) { <p class="empty-range">No published points in this range.</p> }
-        } @else {
-          <div class="viewport" tabindex="0" role="region" aria-label="Sheet data" #viewport>
-            <table [attr.aria-label]="sheet.layout()?.title">
-              <thead>
+        <div class="viewport" tabindex="0" role="region" aria-label="Sheet data" #viewport>
+          <table [attr.aria-label]="sheet.layout()?.title">
+            <thead>
+              <tr>
+                <th scope="col"><wb-icon name="clock"/>Timestamp <small>UTC</small></th>
+                @for (column of page.columns; track column.id; let i = $index) {
+                  <th scope="col" [attr.data-column-id]="column.id" [attr.data-version]="column.resolvedVersionId">
+                    <ng-container [ngTemplateOutlet]="columnHeader" [ngTemplateOutletContext]="{ $implicit: column, index: i }"/>
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of page.rows; track row.at) {
                 <tr>
-                  <th scope="col"><wb-icon name="clock"/>Timestamp <small>UTC</small></th>
-                  @for (column of page.columns; track column.id; let i = $index) {
-                    <th scope="col" [attr.data-column-id]="column.id" [attr.data-version]="column.resolvedVersionId">
-                      <ng-container [ngTemplateOutlet]="columnHeader" [ngTemplateOutletContext]="{ $implicit: column, index: i }"/>
-                    </th>
+                  <th scope="row"><time [attr.datetime]="row.at">{{ row.at.replace('T', ' ').replace('Z', '') }}</time></th>
+                  @for (column of page.columns; track column.id) {
+                    <td>
+                      @if (row.values[column.id] != null) {
+                        {{ row.values[column.id] }}
+                      } @else { <span aria-label="Missing" class="gap">—</span> }
+                    </td>
                   }
                 </tr>
-              </thead>
-              <tbody>
-                @for (row of page.rows; track row.at) {
-                  <tr>
-                    <th scope="row"><time [attr.datetime]="row.at">{{ row.at.replace('T', ' ').replace('Z', '') }}</time></th>
-                    @for (column of page.columns; track column.id) {
-                      <td>
-                        @if (row.values[column.id] != null) {
-                          {{ row.values[column.id] }}
-                        } @else { <span aria-label="Missing" class="gap">—</span> }
-                      </td>
-                    }
-                  </tr>
-                }
-              </tbody>
-            </table>
-            @if (!page.rows.length) { <p class="empty-range">No published points in this range.</p> }
-          </div>
-        }
+              }
+            </tbody>
+          </table>
+          @if (!page.rows.length) { <p class="empty-range">No published points in this range.</p> }
+        </div>
         <footer>
           <span class="legend"><span class="gap">—</span> Missing value</span>
-          @if (!grid()) {
-            <nav aria-label="Sheet pages">
-              <span aria-live="polite">{{ page.rows.length }} rows · Page {{ sheet.pageIndex() + 1 }}</span>
-              <button class="icon" aria-label="Previous page" [disabled]="sheet.busy() || sheet.expired() || !sheet.pageIndex()"
-                      (click)="turn(-1)"><wb-icon name="back"/></button>
-              <button class="icon" aria-label="Next page" [disabled]="sheet.busy() || sheet.expired() || !page.nextCursor"
-                      (click)="turn(1)"><wb-icon name="next"/></button>
-            </nav>
-          } @else { <span>Drag column headers to move them</span> }
+          <nav aria-label="Sheet pages">
+            <span aria-live="polite">{{ page.rows.length }} rows · Page {{ sheet.pageIndex() + 1 }}</span>
+            <button class="icon" aria-label="Previous page" [disabled]="sheet.busy() || sheet.expired() || !sheet.pageIndex()"
+                    (click)="turn(-1)"><wb-icon name="back"/></button>
+            <button class="icon" aria-label="Next page" [disabled]="sheet.busy() || sheet.expired() || !page.nextCursor"
+                    (click)="turn(1)"><wb-icon name="next"/></button>
+          </nav>
         </footer>
       } @else {
         <div class="empty">
@@ -224,31 +205,6 @@
       <button mat-menu-item (click)="sheet.remove(column.id)">Remove column</button>
     </mat-menu>
   </div>
-</ng-template>
-
-<ng-template #summary>
-  <h2 mat-dialog-title>Display roll-up</h2>
-  <mat-dialog-content>
-    <div class="fields">
-      <label>Operation
-        <select [(ngModel)]="operation">
-          @for (op of operations; track op) { <option [value]="op">{{ op }}</option> }
-        </select>
-      </label>
-      <label>Bucket period
-        <select [(ngModel)]="period">
-          @for (target of targets; track target) { <option [value]="target">{{ target }}</option> }
-        </select>
-      </label>
-    </div>
-    <p class="hint">Choose a coarser period shared by all columns. Buckets start in UTC.<br>
-      This temporary view leaves saved versions unchanged.</p>
-  </mat-dialog-content>
-  <mat-dialog-actions>
-    <button matButton mat-dialog-close (click)="rollup(true)">Raw values</button>
-    <button matButton mat-dialog-close>Cancel</button>
-    <button matButton="filled" mat-dialog-close (click)="rollup()">Apply</button>
-  </mat-dialog-actions>
 </ng-template>
 
 <ng-template #sheetTitle let-action>

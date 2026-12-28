@@ -410,53 +410,12 @@ wb-import-dialog, wb-version-dialog { overflow-wrap: anywhere; }
   }
 }
 .actions { flex-wrap: wrap; }
-.modes {
-  display: flex;
-  align-items: center;
-  padding: 3px;
-  background: var(--alt);
-  border-radius: 8px;
-  button {
-    color: var(--soft);
-    font-size: 13px;
-    font-weight: 540;
-    padding: 4px 10px;
-    border-radius: 5px;
-    &[aria-pressed=true] {
-      color: var(--button-text);
-      background: var(--button);
-      box-shadow: 0 1px 3px #101d3920;
-    }
-  }
-}
 wb-series-dialog { overflow-wrap: anywhere; }
-wb-sheet-grid {
-  display: block;
-  flex: 1;
-  min-height: 0;
-  ag-grid-angular { display: block; height: 100%; }
-  wb-grid-header { width: 100%; }
-  .ag-cell { font-variant-numeric: tabular-nums; }
-  .utc { background: var(--page); color: var(--soft); }
-  .number { text-align: right; }
-  .column { min-width: 0; font-size: 14px; font-weight: 620; white-space: normal; }
-  .column > div { min-width: 0; }
-  .column small { color: var(--soft); font-size: 12px; font-weight: 480; }
-  .column-title, .column small {
-    display: inline-block;
-    max-width: 100%;
-    vertical-align: middle;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-wb-sheet-grid + footer { min-height: 50px; }
 @media (max-width: 680px) {
   .toolbar { padding: 6px; gap: 2px; }
   .toolbar h1 { font-size: 15px; }
   .actions { margin: 0; gap: 4px; }
-  .range, .modes button { padding: 4px 6px; }
+  .range { padding: 4px 6px; }
   .archived { margin-bottom: 4px; font-size: 12px; }
 }
 
