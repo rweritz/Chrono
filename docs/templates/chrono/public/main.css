@@ -1,22 +1,134 @@
+/* Excribe-inspired teal palette. Keep Bootstrap's theme attributes so DocFX's
+   light, dark and automatic theme selection continue to work. */
+:root, [data-bs-theme="light"] {
+  --chrono-bg: #f7faf9;
+  --chrono-bg-rgb: 247, 250, 249;
+  --chrono-surface: #ffffff;
+  --chrono-surface-alt: #eaf3f0;
+  --chrono-text: #17343a;
+  --chrono-text-rgb: 23, 52, 58;
+  --chrono-muted: #486369;
+  --chrono-muted-rgb: 72, 99, 105;
+  --chrono-border: #c9dcd7;
+  --chrono-border-rgb: 201, 220, 215;
+  --chrono-accent: #056d60;
+  --chrono-accent-rgb: 5, 109, 96;
+  --chrono-hover: #004a43;
+  --chrono-hover-rgb: 0, 74, 67;
+  --chrono-hero: #e0f1eb;
+  --chrono-hero-text: #102e35;
+  --chrono-button: #07695b;
+  --chrono-button-text: #ffffff;
+  --chrono-code: #edf5f2;
+  --chrono-code-text: #175c50;
+  --chrono-keyword: #075e70;
+  --chrono-string: #79500c;
+  --chrono-comment: #50696c;
+}
+
+[data-bs-theme="dark"] {
+  --chrono-bg: #10282e;
+  --chrono-bg-rgb: 16, 40, 46;
+  --chrono-surface: #17343a;
+  --chrono-surface-alt: #1d4045;
+  --chrono-text: #e1efeb;
+  --chrono-text-rgb: 225, 239, 235;
+  --chrono-muted: #abc5c1;
+  --chrono-muted-rgb: 171, 197, 193;
+  --chrono-border: #34575a;
+  --chrono-border-rgb: 52, 87, 90;
+  --chrono-accent: #71e4c8;
+  --chrono-accent-rgb: 113, 228, 200;
+  --chrono-hover: #b4fae7;
+  --chrono-hover-rgb: 180, 250, 231;
+  --chrono-hero: #193b40;
+  --chrono-hero-text: #e1efeb;
+  --chrono-button: #71e4c8;
+  --chrono-button-text: #10282e;
+  --chrono-code: #122e34;
+  --chrono-code-text: #91e6d1;
+  --chrono-keyword: #83d8ea;
+  --chrono-string: #f1ce89;
+  --chrono-comment: #a0bcb8;
+}
+
+:root, [data-bs-theme] {
+  --bs-body-bg: var(--chrono-bg);
+  --bs-body-bg-rgb: var(--chrono-bg-rgb);
+  --bs-body-color: var(--chrono-text);
+  --bs-body-color-rgb: var(--chrono-text-rgb);
+  --bs-emphasis-color: var(--chrono-text);
+  --bs-emphasis-color-rgb: var(--chrono-text-rgb);
+  --bs-secondary-color: var(--chrono-muted);
+  --bs-secondary-color-rgb: var(--chrono-muted-rgb);
+  --bs-secondary-bg: var(--chrono-surface-alt);
+  --bs-tertiary-bg: var(--chrono-surface);
+  --bs-border-color: var(--chrono-border);
+  --bs-border-color-rgb: var(--chrono-border-rgb);
+  --bs-link-color: var(--chrono-accent);
+  --bs-link-color-rgb: var(--chrono-accent-rgb);
+  --bs-link-hover-color: var(--chrono-hover);
+  --bs-link-hover-color-rgb: var(--chrono-hover-rgb);
+  --bs-primary: var(--chrono-accent);
+  --bs-primary-rgb: var(--chrono-accent-rgb);
+  --bs-focus-ring-color: rgba(var(--chrono-accent-rgb), .35);
+  --bs-code-color: var(--chrono-code-text);
+}
+
 #logo { width: 34px; margin-right: .4rem }
 .navbar-brand { font-weight: 650; font-size: 1rem }
-[data-bs-theme="light"], :root { --bs-link-color-rgb: 5,109,96; --bs-link-hover-color-rgb: 0,74,67 }
-[data-bs-theme="dark"] { --bs-link-color-rgb: 113,228,200; --bs-link-hover-color-rgb: 180,250,231 }
+header, footer { background-color: var(--chrono-surface) }
+.navbar-brand:hover, .navbar-brand:focus { color: var(--chrono-accent) }
+.toc a.active, .affix a.active { color: var(--chrono-accent); font-weight: 600 }
+.form-control { background-color: var(--chrono-surface); color: var(--chrono-text) }
+.form-control:focus {
+  background-color: var(--chrono-surface);
+  color: var(--chrono-text);
+  border-color: var(--chrono-accent);
+  box-shadow: 0 0 0 .2rem rgba(var(--chrono-accent-rgb), .25);
+}
+:focus-visible { outline-color: var(--chrono-accent) }
+::selection { background: var(--chrono-accent); color: var(--chrono-button-text) }
+
+pre, pre code.hljs { background: var(--chrono-code); color: var(--chrono-text) }
+pre code.hljs { padding: 1rem; border-radius: .65rem }
+pre .hljs-keyword, pre .hljs-type, pre .hljs-built_in { color: var(--chrono-keyword) }
+pre .hljs-string, pre .hljs-number { color: var(--chrono-string) }
+pre .hljs-comment { color: var(--chrono-comment) }
+
 .hero, .sample { display: grid; align-items: center; gap: 5%; grid-template-columns: 1fr 1fr; margin: 3rem 0 }
-.hero { background: #e6f4ef; color: #102e35; border-radius: 1.6rem; padding: 5% }
+.hero {
+  background: var(--chrono-hero);
+  color: var(--chrono-hero-text);
+  border: 1px solid var(--chrono-border);
+  border-radius: 1.6rem;
+  padding: 5%;
+}
 .hero img, .demo img, .demo iframe { width: 100% }
-.hero small { color: #08695b; font: bold .82rem monospace; letter-spacing: .12em }
-.hero h1 { font-size: clamp(3.6rem,7vw,6.6rem); font-weight: 720; letter-spacing: -.065em; margin: .4rem 0 }
-.hero p { font-size: clamp(1.05rem,1.6vw,1.35rem); line-height: 1.5 }
+.hero small { color: var(--chrono-accent); font: bold .82rem monospace; letter-spacing: .12em }
+.hero h1 { font-size: clamp(3.6rem, 7vw, 6.6rem); font-weight: 720; letter-spacing: -.065em; margin: .4rem 0 }
+.hero p { font-size: clamp(1.05rem, 1.6vw, 1.35rem); line-height: 1.5 }
 .hero nav { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.6rem }
-.hero nav a { background: white; color: #103c3b; padding: .72rem 1rem; text-decoration: none; font-weight: 600; border-radius: .6rem }
-.hero nav a:first-child { color: white; background: #07695b }
+.hero nav a {
+  background: var(--chrono-surface);
+  color: var(--chrono-text);
+  border: 1px solid var(--chrono-border);
+  padding: .72rem 1rem;
+  text-decoration: none;
+  font-weight: 600;
+  border-radius: .6rem;
+}
+.hero nav a:first-child {
+  color: var(--chrono-button-text);
+  background: var(--chrono-button);
+  border-color: var(--chrono-button);
+}
 .hero nav a:hover { text-decoration: underline }
 .sample { grid-template-columns: 35% 60%; padding: 0 4% }
 .sample > div { min-width: 0 }
 .sample pre { border-radius: 1rem; padding: 1.4rem; overflow: auto }
 .demo button { display: block; position: relative; border: 0; padding: 0; background: transparent }
-.demo span { position: absolute; inset: 45% auto auto 30%; background: #102e35; color: white; padding: .8rem }
+.demo span { position: absolute; inset: 45% auto auto 30%; background: var(--chrono-button); color: var(--chrono-button-text); padding: .8rem }
 .demo iframe { aspect-ratio: 16/9; border: none }
 @media (max-width: 900px) {
   .hero, .sample { grid-template-columns: 100%; gap: 1.5rem; margin: 1.4rem 0 }
