@@ -10,6 +10,20 @@ permissions:
   contents: read
 
 jobs:
+  configuration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check test discovery, workflow permissions and release version updates
+        run: |
+          python -m pip install --only-binary=:all: PyYAML==6.0.3
+          python scripts/check_ci.py
+
   lean-verification:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -57,24 +71,25 @@ jobs:
         run: dotnet restore Chrono.slnx
 
       - name: Build
-        run: dotnet build Chrono.slnx --no-restore -c Release
+        run: dotnet build Chrono.slnx --no-restore -c Release -p:TreatWarningsAsErrors=true -p:WarningsNotAsErrors=CS1591
+
+      - name: Verify library packages
+        run: |
+          for project in src/*/*.csproj; do
+            dotnet pack "$project" --no-build -c Release --output artifacts/packages
+          done
 
       - name: Build Angular
         working-directory: examples/Workbench/Chrono.Workbench.Web
         run: |
           npm ci
+          npm run check:e2e
           npm run build
 
-      - name: Test libraries and PostgreSQL API
+      - name: Test all projects including PostgreSQL and Aspire restart
         env:
           WORKBENCH_TEST_POSTGRES: Host=127.0.0.1;Database=postgres;Username=postgres;Password=local-test
-        run: |
-          for project in Chrono.TimeSeries.Test Chrono.TimeSeries.Named.Test Chrono.TimeSeries.Formulas.Test Chrono.Testing.Test Chrono.Workbench.Test; do
-            dotnet test tests/"$project" --no-build -c Release --logger trx --results-directory TestResults
-          done
-
-      - name: Test Aspire startup, migration gating and restart
-        run: dotnet test tests/Chrono.Workbench.StartupTest --no-build -c Release --logger trx --results-directory TestResults
+        run: dotnet test Chrono.slnx -m:1 --no-build -c Release --logger trx --results-directory TestResults -- RunConfiguration.TreatNoTestsAsError=true
 
       - name: Test Workbench in Chromium
         env:
@@ -98,3 +113,4 @@ jobs:
         with:
           name: test-results
           path: TestResults/
+          if-no-files-found: error

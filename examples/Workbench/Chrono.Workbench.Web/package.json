@@ -4,6 +4,7 @@
   "scripts": {
     "start": "ng serve",
     "build": "ng build",
+    "check:e2e": "tsc -p tsconfig.e2e.json",
     "e2e": "playwright test"
   },
   "dependencies": {

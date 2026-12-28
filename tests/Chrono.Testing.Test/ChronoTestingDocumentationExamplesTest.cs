@@ -65,7 +65,8 @@ public sealed class ChronoTestingDocumentationExamplesTest
             .HavePeriod(Period.Hour)
             .And.HaveCount(3)
             .And.ContainValueAt(start.AddHours(2), expectedValue: 8.0, tolerance: 0.05)
-            .And.BeStructurallyEquivalentTo(expected, tolerance: 0.05)
+            .And.BeEquivalentTo(expected, tolerance: 0.05)
+            .And.HaveAllValuesGreaterThan(4.0)
             .And.HaveNoGaps();
     }
 }

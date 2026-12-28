@@ -84,7 +84,7 @@ public static class TimeSeriesAssert
 
         foreach (var point in series.GetPoints())
         {
-            if (point.Value <= threshold)
+            if (!(point.Value > threshold))
             {
                 Fail(
                     $"Time series value not greater than threshold at {FormatTimestamp(point.Timestamp)}. Actual {FormatValue(point.Value)}. Threshold {FormatValue(threshold)}.");

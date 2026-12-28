@@ -45,15 +45,13 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        var second = ChronoTimeSeriesGenerator
-            .For<decimal>()
-            .WithPeriod(Period.Hour)
+        var walk = TimeSeriesGenerator.RandomWalk<decimal>(Period.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(42)
-            .RandomWalk(100m, 2m)
-            .WithProfile(TimeSeriesProfile.MemoryEfficient)
-            .Build();
+            .WithInitialValue(100m)
+            .WithVolatility(2m)
+            .WithProfile(TimeSeriesProfile.MemoryEfficient);
 
         first.Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
         first.Period.Should().Be(Period.Hour);
@@ -64,7 +62,8 @@ public sealed class ChronoTimeSeriesGeneratorTest
             start.AddHours(2),
             start.AddHours(3),
             start.AddHours(4));
-        first.GetPoints().Should().Equal(second.GetPoints());
+        first.GetPoints().Should().Equal(walk.Build().GetPoints());
+        first.GetPoints().Should().Equal(walk.Build().GetPoints(), "each build restarts the seeded walk");
     }
 
     [Fact]
