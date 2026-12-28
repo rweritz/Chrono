@@ -40,10 +40,8 @@ export class FormulaDialog {
   readonly retry = signal(false);
   readonly revision = signal('');
   displayName = this.data?.displayName ?? '';
-  formulaName = '';
   expression = '';
   policy: MissingValuePolicy = 'Intersection';
-  unit = '';
   from: string;
   to: string;
 
@@ -78,7 +76,6 @@ export class FormulaDialog {
     this.conflict.set(null);
     this.etag = response.headers.get('ETag')!;
     this.revision.set(response.body!.desiredFormulaRevisionId);
-    this.unit = response.body!.unit;
     if (!keepDraft) {
       this.expression = response.body!.expression;
       this.policy = response.body!.missingValuePolicy;
@@ -109,7 +106,7 @@ export class FormulaDialog {
   }
 
   private draft() {
-    return { expression: this.expression, unit: this.unit.trim() || undefined, missingValuePolicy: this.policy };
+    return { expression: this.expression, missingValuePolicy: this.policy };
   }
 
   check() {
@@ -140,7 +137,7 @@ export class FormulaDialog {
       const request = this.data
         ? this.http.put<FormulaSave>(this.definitionUrl, this.draft(), { headers: { 'If-Match': this.etag! } })
         : this.http.post<FormulaSave>(API + '/series/derived', {
-            ...this.draft(), displayName: this.displayName.trim(), formulaName: this.formulaName
+            ...this.draft(), displayName: this.displayName.trim()
           }, { headers: { 'Idempotency-Key': this.key } });
       const saved = await firstValueFrom(request);
       this.dialog.close({ saved, newName: this.data ? undefined : this.displayName.trim() });

@@ -4,7 +4,7 @@ using NpgsqlTypes;
 namespace Chrono.Workbench.Persistence;
 
 public sealed record FormulaDefinition(Guid SeriesId, Guid DesiredFormulaRevisionId, string Expression,
-    string Unit, string Period, string Alignment, string MissingValuePolicy, int LanguageVersion);
+    string Period, string Alignment, string MissingValuePolicy, int LanguageVersion);
 
 public sealed record VersionPosition(int RevisionNumber);
 public sealed record VersionSummary(Guid VersionId, int RevisionNumber, string Operation,
@@ -54,7 +54,7 @@ public static class SeriesHistory
         NpgsqlDataSource database, Guid id, CancellationToken token)
     {
         await using var query = database.CreateCommand("""
-            SELECT f.id, f.expression, s.unit, s.period, s.alignment, f.missing_value_policy, f.language_version
+            SELECT f.id, readable_expression(f.id, f.expression), s.period, s.alignment, f.missing_value_policy, f.language_version
             FROM time_series s JOIN formula_revision f ON f.id = s.desired_formula_revision_id
             WHERE s.id = $1
             """);
@@ -62,8 +62,8 @@ public static class SeriesHistory
         await using var reader = await query.ExecuteReaderAsync(token);
         if (!await reader.ReadAsync(token))
             return null;
-        return new FormulaDefinition(id, reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
-            reader.GetString(3), reader.GetString(4), reader.GetString(5), reader.GetInt32(6));
+        return new FormulaDefinition(id, reader.GetGuid(0), reader.GetString(1),
+            reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetInt32(5));
     }
 
     // Only the version's own revision and direct edges describe its origin.
@@ -73,7 +73,7 @@ public static class SeriesHistory
     {
         await using var query = database.CreateCommand("""
             SELECT v.revision_number, v.operation, v.point_count, v.min_at, v.max_at, encode(v.payload_hash, 'hex'),
-                   v.formula_revision_id, v.evaluator_version, f.expression, f.missing_value_policy, f.language_version,
+                   v.formula_revision_id, v.evaluator_version, readable_expression(f.id, f.expression), f.missing_value_policy, f.language_version,
                    d.input_series_id, d.input_version_id, i.formula_name,
                    v.predecessor_id, v.restored_from_version_id, s.display_name, s.formula_name
             FROM time_series_version v

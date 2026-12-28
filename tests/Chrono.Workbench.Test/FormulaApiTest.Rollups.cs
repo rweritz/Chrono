@@ -110,14 +110,13 @@ public sealed partial class FormulaApiTest
         var preview = await PreviewAsync(expression, 14 * 24, 92 * 24);
         preview.Diagnostics.Should().BeEmpty();
         preview.Points.Should().Equal(new FormulaPoint(Start.AddMonths(1), feb), new FormulaPoint(Start.AddMonths(3), april));
-        preview.Unit.Should().Be(function == "count" ? "count" : "kW");
 
         var first = (await Client.GetFromJsonAsync<VersionWindow>(view))!;
         first.NextCursor.Should().NotBeNullOrEmpty();
         var second = (await Client.GetFromJsonAsync<VersionWindow>($"{view}&cursor={first.NextCursor}"))!;
         second.NextCursor.Should().BeNull();
         var column = first.Columns.Single();
-        (column.Period, column.Unit, column.ResolvedVersionId).Should().Be(("Month", preview.Unit!, source.CurrentVersionId));
+        (column.Period, column.ResolvedVersionId).Should().Be(("Month", source.CurrentVersionId));
         first.Rows.Concat(second.Rows).Select(r => new FormulaPoint(r.At, r.Values[column.Id])).Should().Equal(preview.Points);
         await AssertNoDerivedWorkAsync();
 

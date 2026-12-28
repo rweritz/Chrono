@@ -1,6 +1,8 @@
 import { Component, input } from '@angular/core';
 
 const paths = {
+  moon: 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
   upload: 'M12 16V3m-6 6 6-6 6 6M4 15v4q0 2 2 2h12q2 0 2-2v-4',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
   chart: 'M3 16l5-6 5 3 8-8M3 20h18',

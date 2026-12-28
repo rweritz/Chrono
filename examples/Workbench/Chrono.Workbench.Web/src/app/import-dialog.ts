@@ -27,7 +27,33 @@ export class ImportDialog {
   private monitor?: string;
 
   readonly periods = periods;
-  readonly seriesId = inject<string | null>(MAT_DIALOG_DATA);
+  private readonly data = inject<{ seriesId?: string; manual: boolean }>(MAT_DIALOG_DATA);
+  readonly seriesId = this.data.seriesId;
+  manual = this.data.manual;
+  points: { at: string; value: number | null }[] = [{ at: '', value: null }];
+
+  addPoint() {
+    const previous = this.points.at(-1)?.at;
+    const period = this.base()?.period ?? this.period;
+    const minutes = new Map([
+      ['FiveMinutes', 5], ['QuaterHour', 15], ['HalfHour', 30], ['Hour', 60],
+      ['HalfDay', 720], ['Day', 1440], ['Week', 10080]
+    ]);
+    const months = new Map([['Month', 1], ['QuaterYear', 3], ['HalfYear', 6], ['Year', 12]]);
+    let at = '';
+    if (previous && period !== 'NonStandard') {
+      const next = new Date(previous + 'Z');
+      if (months.has(period)) next.setUTCMonth(next.getUTCMonth() + months.get(period)!);
+      else next.setUTCMinutes(next.getUTCMinutes() + minutes.get(period)!);
+      if (Number.isFinite(next.getTime())) at = next.toISOString().slice(0, 19);
+    }
+    this.points.push({ at, value: null });
+  }
+
+  get duplicateTime() {
+    const times = this.points.filter(p => p.at).map(p => Date.parse(p.at + 'Z'));
+    return new Set(times).size !== times.length;
+  }
   readonly base = signal<Series | null>(null);
   operation = 'Append';
   restore?: Version;
@@ -38,7 +64,6 @@ export class ImportDialog {
   readonly headers = signal<string[]>([]);
   retry = false;
   displayName = '';
-  unit = '';
   period = 'NonStandard';
   timestampColumn = '';
   valueColumn = '';
@@ -69,8 +94,12 @@ export class ImportDialog {
     if (this.seriesId) {
       if (!this.base()?.currentVersionId) return false;
       if (this.operation === 'Restore') return !!this.restore;
-    } else if (this.alignment !== this.requiredAlignment || !this.displayName.trim() || !this.unit.trim()) {
+    } else if (this.alignment !== this.requiredAlignment || !this.displayName.trim()) {
       return false;
+    }
+    if (this.manual) {
+      return !this.duplicateTime && this.points.every(p => p.at &&
+        (Number.isFinite(p.value) || (this.operation === 'Correction' && p.value === null)));
     }
     return this.headers().length > 0 && this.timestampColumn !== this.valueColumn;
   }
@@ -131,9 +160,17 @@ export class ImportDialog {
       }
     } else {
       data.append('displayName', this.displayName.trim());
-      data.append('unit', this.unit.trim());
       data.append('period', this.period);
       data.append('alignment', this.alignment);
+    }
+    if (this.manual) {
+      // Share the streaming validator, publication history and retry semantics with file uploads.
+      const rows = this.points.map(p => [new Date(p.at + 'Z').toISOString(), p.value]);
+      const csv = Papa.unparse([['timestamp', 'value'], ...rows]);
+      data.append('timestampColumn', 'timestamp');
+      data.append('valueColumn', 'value');
+      data.append('file', new Blob([csv], { type: 'text/csv' }), 'points.csv');
+      return data;
     }
     data.append('timestampColumn', this.timestampColumn);
     data.append('valueColumn', this.valueColumn);
@@ -144,7 +181,7 @@ export class ImportDialog {
   async publish() {
     if (!this.canPublish) return;
     this.dialog.disableClose = true;
-    this.status.set(this.operation === 'Restore' ? 'Preparing restoration…' : 'Uploading and validating…');
+    this.status.set(this.operation !== 'Restore' && this.manual ? 'Validating points…' : this.operation === 'Restore' ? 'Preparing restoration…' : 'Uploading and validating…');
     this.error.set('');
     try {
       if (!this.monitor) {
@@ -170,7 +207,7 @@ export class ImportDialog {
           return;
         }
         if (attempt.status === 'Failed') {
-          this.failed(attempt.detail ?? 'Publication failed. Check the CSV and try again.');
+          this.failed(attempt.detail ?? 'Publication failed. Check the points and try again.');
           return;
         }
         await firstValueFrom(timer(750));

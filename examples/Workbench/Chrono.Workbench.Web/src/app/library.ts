@@ -42,8 +42,8 @@ import { StatusDialog } from './status';
             <span>
               <strong>{{ series.displayName }}</strong>
               @if (series.archived) { <small>Archived · </small> }
-              @if (picker()) { <code>{{ series.formulaName }}</code> }
-              <small>{{ series.unit }} · {{ periods.get(series.period) }}
+              <code>{{ series.formulaName }}</code>
+              <small>{{ periods.get(series.period) }}
                 @if (series.kind === 'Derived') {
                   · {{ sheet.statuses().get(series.id)?.freshness ?? series.freshness }}
                 }
@@ -81,7 +81,7 @@ import { StatusDialog } from './status';
           <p role="status">No matching series</p>
           <button matButton (click)="search('')">Clear search</button>
         } @else {
-          <p>Your imported series will appear here.</p>
+          <p>Your series will appear here.</p>
         }
       }
     </div>

@@ -17,9 +17,15 @@ Aspire starts PostgreSQL 17 on the named volume `chrono-workbench-data` and runs
 
 Stop the AppHost with Ctrl+C. Start it again with the same command to reopen your workspace. Keep both the volume and the generated PostgreSQL password in the AppHost user secrets. Back up the database and plan an explicit upgrade before changing the PostgreSQL major version.
 
+## Create a series by hand
+
+Choose **New series**, enter a unique name and select a period. Enter a UTC timestamp and a value. **Add point** suggests the next timestamp for regular periods. Choose **Create series**, then select the series in the library to add it to the sheet. To change it later, choose **Update source** and select **Manual entry**.
+
+The theme follows your system initially. The sun or moon button switches between light and dark and remembers the choice in this browser.
+
 ## Compare two CSV files
 
-Save the following as `load.csv`.
+Save the following as `load-hourly.csv`.
 
 ```csv
 when,reading,station
@@ -27,7 +33,7 @@ when,reading,station
 2026-01-01T02:00:00Z,4.2,North
 ```
 
-Choose **Import CSV**, select the file, map **when** and **reading**, and enter **Load** and **kW**. Select **Hourly** with **UTC** alignment. Import the series and add it from the library to the sheet. Repeat with a second series named **Solar** using these rows.
+Choose **Import CSV**, select the file, map **when** and **reading**, and enter **Load**. Select **Hourly** with **UTC** alignment. Import the series and add it from the library to the sheet. Repeat with a second series named **Solar** using these rows from `solar-hourly.csv`.
 
 ```csv
 when,reading
@@ -39,7 +45,7 @@ The first row shows a measured zero for Load. A dash marks an absent value. At 0
 
 ## Import and read rules
 
-- Use comma-separated UTF-8 data with a header under 64 KiB. Map one timestamp and one numeric column per import. Use a unique display name and a nonempty unit.
+- Use comma-separated UTF-8 data with a header under 64 KiB. Map one timestamp and one numeric column per import. Use a unique display name.
 - Include `Z` or an explicit offset on ISO timestamps. Instants are normalized to UTC and must be representable at microsecond precision. All standard periods use Chrono's UTC grid, including Monday weeks. Choose **Irregular** for unrestricted alignment.
 - Empty inputs, duplicate instants, misalignment and non-finite numbers fail the entire import. Correct the file and submit a new import. A network retry of an accepted request with the same idempotency key returns the original attempt.
 - The API streams points to private PostgreSQL batches. After validation it publishes the complete immutable version, Initial origin and current pointer in one transaction. It retains neither the file nor CSV mapping information. Startup discards interrupted uploads and resumes complete candidates.
@@ -61,35 +67,37 @@ Workbench saves each layout change automatically. Wait for **Saved** before clos
 
 ### Organize the library
 
+Workbench derives a permanent formula name when you create or import a series. It lowercases ASCII letters, converts spaces to underscores and keeps digits and drops punctuation. For example, **Hallo1 Test** becomes `hallo1_test`. Leading underscores are removed so the name starts with a letter. A leading digit gets a prefix, so **123** becomes `series_123`. If no letters or digits remain, Workbench uses `series`. When a name is taken, Workbench adds `_a`, `_b` and so on. The library shows the assigned name.
+
 Search by display name or formula name. In the series menu, **Rename series** changes the display name everywhere. The formula name stays bound to the same series, even if you reuse its old display name for another import.
 
 **Archive series** hides a series from the default library and new formula picker. Existing sheet columns and saved references remain intact. Select **Include archived** to find the series, open **Version history** or add a historical comparison to a sheet. Archived series keep their names and cannot be renamed or edited. Archival is permanent in this release.
 
 ## Calculate net load
 
-Choose **New formula**, name the result **Net load** and enter `net_load` as its permanent formula name. Insert **Load** from the formula library, type ` - ` and insert **Solar**. The editor uses each series’ permanent formula name. Leave the output unit empty to infer kW.
+Choose **New formula** and name the result **Net load**. Workbench assigns `net_load` if it is available. Insert **Load** from the formula library, type ` - ` and insert **Solar**. The editor uses each series’ permanent formula name.
 
 Set **From** to January 1 and **To** to January 2, 2026 UTC. Try **Preview** with each missing-value policy. The policy applies at each operation between two series.
 
 | Policy | Result for Load minus Solar |
 | --- | --- |
-| Intersection | Only 02:00 is shared, giving 2.5 kW. |
-| Union with zero | Substitute zero for each missing operand. The three results are 0, −1.3 and 2.5 kW. |
+| Intersection | Only 02:00 is shared, giving 2.5. |
+| Union with zero | Substitute zero for each missing operand. The three results are 0, −1.3 and 2.5. |
 | Throw | Report the first unmatched timestamp, 00:00, where Solar is absent. |
 
 Return to **Intersection** before saving. Preview shows up to 500 points. Expand **Preview input versions** to see exactly what was read. Narrow the interval if the preview exceeds its input budget. The full calculation can still encounter errors outside the preview or use newer inputs.
 
 Choose **Save formula**. Workbench persists the desired revision and adds a Follow Current column. If the layout save fails, **Retry column addition** uses the existing series. The worker calculates the full range in the background. Choose **Refresh to latest** when a new version is available. You can edit the desired formula from the column menu. A failed calculation leaves the last successful version available.
 
-Write one expression without a leading `=`. Parentheses, unary signs and standard arithmetic precedence apply. Series operands must have the same period and alignment. Addition and subtraction require matching units. Multiplying or dividing two series needs an explicit output unit. Scalar operations preserve units. Scalar minus series and scalar divided by series are unsupported. The final result must be a series.
+Write one expression without a leading `=`. Parentheses, unary signs and standard arithmetic precedence apply. Series operands must have the same period and alignment. Scalar minus series and scalar divided by series are unsupported. The final result must be a series.
 
 Editing opens the latest desired definition. Changing the policy saves a new revision. Formatting-only changes schedule no work. If someone saved in another tab, compare your draft with the latest definition before choosing **Keep draft for next save** or **Load latest formula**.
 
 ## Summarize by period
 
-For a temporary daily view, choose **Roll-up**, **average**, **1d** and **Apply**. The first Load file averages to 2.1 kW because both the measured zero and 4.2 count. Open the roll-up again and choose **Raw values** to return. This view creates no series or version.
+For a temporary daily view, choose **Roll-up**, **average**, **1d** and **Apply**. The first Load file averages to 2.1 because both the measured zero and 4.2 count. Open the roll-up again and choose **Raw values** to return. This view creates no series or version.
 
-For a reusable result, create a formula such as `average(net_load, 1d)`. Use `sum`, `average`, `min`, `max` or `count`. Count gives the number of present points in unit `count`. The others keep the input unit. Empty buckets are omitted.
+For a reusable result, create a formula such as `average(net_load, 1d)`. Use `sum`, `average`, `min`, `max` or `count`. Count gives the number of present points. Empty buckets are omitted.
 
 Choose a strictly coarser period along one of these paths. You may skip steps. A display roll-up must work for every column.
 
@@ -107,7 +115,7 @@ when,reading
 2026-01-01T02:00:00Z,5.2
 ```
 
-Map the same columns and choose **Publish version**. Once Net load is Current, choose **Refresh to latest**. At 02:00 the following Load column shows 5.2, its pinned copy still shows 4.2, and Net load is now 3.5 kW. Scroll or page before refreshing to keep inspecting the same snapshot. Pins survive refresh and reload.
+Map the same columns and choose **Publish version**. Once Net load is Current, choose **Refresh to latest**. At 02:00 the following Load column shows 5.2, its pinned copy still shows 4.2, and Net load is now 3.5. Scroll or page before refreshing to keep inspecting the same snapshot. Pins survive refresh and reload.
 
 Choose **View origin** on Net load. Open a direct input to inspect the exact version used by that calculation. You can trace the source back to its predecessor and, after a restore, to the version that supplied the restored data. Editing a formula always opens its latest saved definition.
 

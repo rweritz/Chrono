@@ -49,6 +49,7 @@ public sealed class SheetLifecycleTest : IClassFixture<WorkbenchFixture>
             CREATE TABLE prior_columns AS SELECT * FROM sheet_column;
             """);
         await ApplyAsync("007_sheet_library");
+        await ApplyAsync("009_remove_units");
         await using var query = new NpgsqlCommand("""
             SELECT array_agg(title ORDER BY title), count(*) FILTER (WHERE revision = 2)
             FROM calculation_sheet s JOIN sheet_column c ON s.id = c.sheet_id

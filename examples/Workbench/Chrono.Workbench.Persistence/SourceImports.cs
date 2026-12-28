@@ -4,7 +4,7 @@ using NpgsqlTypes;
 
 namespace Chrono.Workbench.Persistence;
 
-public sealed record SourceDescription(string DisplayName, string Unit, Period Period)
+public sealed record SourceDescription(string DisplayName, Period Period)
 {
     public string Alignment => Period == Period.NonStandard ? "Unrestricted" : "UTC";
 }
@@ -50,12 +50,11 @@ public sealed partial class SourceImports(NpgsqlDataSource database)
             return await ReplayAsync(connection, transaction, key, null, token);
 
         await using var reserve = new NpgsqlCommand("""
-            INSERT INTO source_import (attempt_id, display_name, unit, period, alignment)
-            VALUES ($1, $2, $3, $4, $5) ON CONFLICT (display_name) DO NOTHING
+            INSERT INTO source_import (attempt_id, display_name, period, alignment)
+            VALUES ($1, $2, $3, $4) ON CONFLICT (display_name) DO NOTHING
             """, connection, transaction);
         reserve.Parameters.AddWithValue(attemptId);
         reserve.Parameters.AddWithValue(source.DisplayName);
-        reserve.Parameters.AddWithValue(source.Unit);
         reserve.Parameters.AddWithValue(source.Period.ToString());
         reserve.Parameters.AddWithValue(source.Alignment);
         if (await reserve.ExecuteNonQueryAsync(token) == 0)

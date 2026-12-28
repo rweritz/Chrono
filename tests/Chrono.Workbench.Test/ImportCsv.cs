@@ -11,9 +11,9 @@ internal static class ImportCsv
     internal sealed record Attempt(Guid AttemptId, string Status, Guid? SeriesId, Guid? VersionId, string? Detail);
 
     public static async Task<(Guid SeriesId, Guid VersionId)> PublishAsync(
-        HttpClient client, string displayName, string rows, string period = "Hour", string unit = "kW")
+        HttpClient client, string displayName, string rows, string period = "Hour")
     {
-        using HttpRequestMessage request = Request(displayName, rows, Guid.NewGuid(), period, unit);
+        using HttpRequestMessage request = Request(displayName, rows, Guid.NewGuid(), period);
         Receipt receipt = await SubmitAsync(client, request);
         Attempt attempt = await WaitAsync(client, receipt);
         attempt.Status.Should().Be("Succeeded", "the import should succeed. Diagnostic: {0}", attempt.Detail);
@@ -21,7 +21,7 @@ internal static class ImportCsv
     }
 
     public static HttpRequestMessage Request(
-        string displayName, string rows, Guid key, string period = "Hour", string unit = "kW",
+        string displayName, string rows, Guid key, string period = "Hour",
         string? alignment = null, string header = "private_timestamp,private_value")
     {
         alignment ??= period == "NonStandard" ? "Unrestricted" : "UTC";
@@ -30,7 +30,6 @@ internal static class ImportCsv
             Content = new MultipartFormDataContent
             {
                 { new StringContent(displayName), "displayName" },
-                { new StringContent(unit), "unit" },
                 { new StringContent(period), "period" },
                 { new StringContent(alignment), "alignment" },
                 { new StringContent("private_timestamp"), "timestampColumn" },

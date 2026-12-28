@@ -35,7 +35,7 @@ internal sealed partial class Fixture(NpgsqlDataSource database, int points)
     {
         var imports = new SourceImports(database);
         var reservation = update is null
-            ? await imports.ReserveAsync(Guid.NewGuid(), new($"Source {source}", "kW", Period.FiveMinutes), default)
+            ? await imports.ReserveAsync(Guid.NewGuid(), new($"Source {source}", Period.FiveMinutes), default)
             : await imports.ReserveUpdateAsync(Guid.NewGuid(), update, default);
         if (reservation?.NewPayloadId is not Guid payload)
             throw new InvalidOperationException("Source reservation failed.");

@@ -1,9 +1,9 @@
-<h2 mat-dialog-title>{{ seriesId ? 'Update source' : 'Import CSV' }}</h2>
+<h2 mat-dialog-title>{{ seriesId ? 'Update source' : manual ? 'New series' : 'Import CSV' }}</h2>
 <form #form="ngForm" (ngSubmit)="publish()">
   <mat-dialog-content>
     <fieldset [disabled]="!!status() || retry">
       @if (base(); as source) {
-        <strong>{{ source.displayName }} · {{ source.unit }} · {{ periods.get(source.period) }}</strong>
+        <strong>{{ source.displayName }} · {{ periods.get(source.period) }}</strong>
         <p class="hint">Editing current version {{ source.currentVersionId }}. Pinned versions stay unchanged.</p>
         <label>Operation
           <select name="operation" [(ngModel)]="operation">
@@ -13,11 +13,19 @@
             <option>Restore</option>
           </select>
         </label>
+        @if (operation !== 'Restore') {
+          <label>Enter data
+            <select name="entry" [(ngModel)]="manual">
+              <option [ngValue]="false">Upload CSV</option>
+              <option [ngValue]="true">Manual entry</option>
+            </select>
+          </label>
+        }
         <p class="hint">
           @switch (operation) {
             @case ('Append') { Add points strictly after the last timestamp. }
             @case ('Correction') { Add or replace the listed points. Leave the value empty to delete a point. }
-            @case ('Replacement') { Replace the entire series with the points in this CSV. }
+            @case ('Replacement') { Replace the entire series with the provided points. }
             @case ('Restore') { Choose a version to copy into a new publication. }
           }
         </p>
@@ -27,7 +35,7 @@
           @if (restore) { <p class="notice">Restoring v{{ restore.revisionNumber }} · {{ restore.versionId }}</p> }
         }
       }
-      @if ((!seriesId || base()) && operation !== 'Restore') {
+      @if ((!seriesId || base()) && operation !== 'Restore' && !manual) {
         <label class="file">
           <input type="file" accept=".csv,text/csv" aria-label="CSV file"
                  #picker (change)="choose(picker.files?.[0]); picker.value = ''">
@@ -56,11 +64,8 @@
       }
       @if (!seriesId) {
         <div class="fields">
-          <label>Series name
+          <label class="series-name">Series name
             <input name="name" [(ngModel)]="displayName" required maxlength="200" placeholder="e.g. Inlet pressure">
-          </label>
-          <label>Unit
-            <input name="unit" [(ngModel)]="unit" required maxlength="64" placeholder="e.g. kPa">
           </label>
           <label>Period
             <select name="period" [ngModel]="period" (ngModelChange)="selectPeriod($event)">
@@ -80,6 +85,25 @@
           <p class="hint">Irregular series accept any timestamp. Standard periods use UTC boundaries.</p>
         }
       }
+      @if (manual && operation !== 'Restore') {
+        @for (point of points; track point; let i = $index) {
+          <div class="point">
+            <label>Timestamp (UTC)
+              <input type="datetime-local" step="1" name="at{{i}}" [(ngModel)]="point.at" required>
+            </label>
+            <label>Value
+              <input type="number" step="any" name="value{{i}}" [(ngModel)]="point.value"
+                     [required]="operation !== 'Correction'" placeholder="0">
+            </label>
+            <button type="button" class="icon" [disabled]="points.length === 1"
+                    [attr.aria-label]="'Remove point ' + (i + 1)" (click)="points.splice(i, 1)">
+              <wb-icon name="close"/>
+            </button>
+          </div>
+        }
+        @if (duplicateTime) { <p role="alert">Each timestamp must be unique.</p> }
+        <button matButton type="button" (click)="addPoint()"><wb-icon name="add"/>Add point</button>
+      }
     </fieldset>
     @if (error()) { <p role="alert">{{ error() }}</p> }
     @if (seriesId && (!base() || stale) && !status()) {
@@ -94,6 +118,7 @@
     <button matButton type="button" mat-dialog-close [disabled]="!!status()">Cancel</button>
     <button matButton="filled" type="submit" [disabled]="form.invalid || !canPublish">
       @if (seriesId) { {{ retry ? 'Retry publication' : 'Publish version' }} }
+      @else if (manual) { {{ retry ? 'Retry creation' : 'Create series' }} }
       @else { {{ retry ? 'Retry import' : 'Import series' }} }
     </button>
   </mat-dialog-actions>

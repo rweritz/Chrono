@@ -5,7 +5,7 @@
       @if (data) {
         <strong>{{ displayName }}</strong>
         @if (revision()) {
-          <p class="hint">Desired revision {{ revision() }} · {{ unit }}. Displayed values may use an earlier formula.</p>
+          <p class="hint">Desired revision {{ revision() }}. Displayed values may use an earlier formula.</p>
         } @else if (busy()) {
           <p role="status">Loading desired formula…</p>
         } @else {
@@ -14,15 +14,10 @@
       }
       <fieldset [disabled]="busy() || retry() || (data && !revision())" (input)="changed()">
         @if (!data) {
-          <div class="fields">
-            <label>Series name
-              <input [(ngModel)]="displayName" maxlength="200" placeholder="Net demand">
-            </label>
-            <label>Formula name
-              <input [(ngModel)]="formulaName" required maxlength="200" pattern="[a-z][a-z0-9_]*" placeholder="net_demand">
-            </label>
-          </div>
-          <p class="hint">Formula names are permanent. Start with a lowercase letter and use lowercase letters, digits or underscores.</p>
+          <label>Series name
+            <input [(ngModel)]="displayName" maxlength="200" placeholder="Net demand">
+          </label>
+          <p class="hint">Workbench creates a permanent formula name from this name. For example, Net demand 2 becomes <code>net_demand_2</code>.</p>
         }
         <label>Expression
           <textarea #editor rows="3" spellcheck="false" [(ngModel)]="expression"
@@ -50,11 +45,6 @@
             @case ('Throw') { Fail the calculation at the first timestamp missing from either series. }
           }
         </p>
-        @if (!data) {
-          <label>Output unit
-            <input [(ngModel)]="unit" maxlength="64" placeholder="Inferred unless multiplying or dividing two series">
-          </label>
-        }
         @if (conflict(); as latest) {
           <div role="alert">
             The desired formula changed elsewhere. Your draft is still above.
@@ -91,7 +81,7 @@
       @if (error()) { <p role="alert">{{ error() }}</p> }
       @if (preview(); as sample) {
         @if (!sample.diagnostics.length) {
-          <p role="status">{{ sample.points.length }} preview points · {{ sample.unit }} · {{ periods.get(sample.period) }}</p>
+          <p role="status">{{ sample.points.length }} preview points · {{ periods.get(sample.period) }}</p>
           @if (sample.points.length) {
             <div class="sample" tabindex="0">
               <table aria-label="Formula preview">
@@ -122,7 +112,7 @@
 <mat-dialog-actions>
   <button matButton mat-dialog-close [disabled]="busy()">Cancel</button>
   <button matButton="filled" [disabled]="busy() || reloadRequired() || !!conflict() || !expression.trim() ||
-      (data ? !revision() : !displayName.trim() || !formulaName)" (click)="save()">
+      (data ? !revision() : !displayName.trim())" (click)="save()">
     {{ retry() ? 'Retry save' : 'Save formula' }}
   </button>
 </mat-dialog-actions>

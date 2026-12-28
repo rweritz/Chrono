@@ -215,8 +215,8 @@ public sealed class SheetTest(WorkbenchFixture fixture)
         var source = await ImportCsv.PublishAsync(Client, _name, "2024-01-01T00:00:00Z,1\n2024-01-01T01:00:00Z,2");
         SheetColumn pending = Column(Guid.NewGuid());
         await using var create = fixture.Database.CreateCommand("""
-            INSERT INTO time_series (id, display_name, formula_name, unit, period, alignment)
-                VALUES ($1, $2, $3, 'kW', 'Hour', 'UTC')
+            INSERT INTO time_series (id, display_name, formula_name, period, alignment)
+                VALUES ($1, $2, $3, 'Hour', 'UTC')
             """);
         create.Parameters.AddWithValue(pending.SeriesId);
         create.Parameters.AddWithValue(_name + " pending");

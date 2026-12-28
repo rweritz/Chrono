@@ -1,55 +1,56 @@
-/* Excribe-inspired teal palette. Keep Bootstrap's theme attributes so DocFX's
-   light, dark and automatic theme selection continue to work. */
+/* Excribe blue palette. Keep DocFX's automatic and explicit theme selection. */
 :root, [data-bs-theme="light"] {
-  --chrono-bg: #f7faf9;
-  --chrono-bg-rgb: 247, 250, 249;
+  --chrono-bg: #e6efff;
+  --chrono-bg-rgb: 230, 239, 255;
   --chrono-surface: #ffffff;
-  --chrono-surface-alt: #eaf3f0;
-  --chrono-text: #17343a;
-  --chrono-text-rgb: 23, 52, 58;
-  --chrono-muted: #486369;
-  --chrono-muted-rgb: 72, 99, 105;
-  --chrono-border: #c9dcd7;
-  --chrono-border-rgb: 201, 220, 215;
-  --chrono-accent: #056d60;
-  --chrono-accent-rgb: 5, 109, 96;
-  --chrono-hover: #004a43;
-  --chrono-hover-rgb: 0, 74, 67;
-  --chrono-hero: #e0f1eb;
-  --chrono-hero-text: #102e35;
-  --chrono-button: #07695b;
+  --chrono-surface-alt: #f3f7ff;
+  --chrono-text: #101d39;
+  --chrono-text-rgb: 16, 29, 57;
+  --chrono-muted: #394967;
+  --chrono-muted-rgb: 57, 73, 103;
+  --chrono-border: #344f8a40;
+  --chrono-border-rgb: 52, 79, 138;
+  --chrono-accent: #2754bb;
+  --chrono-accent-rgb: 39, 84, 187;
+  --chrono-hover: #1556aa;
+  --chrono-hover-rgb: 21, 86, 170;
+  --chrono-hero: #f3f7ff;
+  --chrono-hero-text: #101d39;
+  --chrono-button: #3869ed;
   --chrono-button-text: #ffffff;
-  --chrono-code: #edf5f2;
-  --chrono-code-text: #175c50;
-  --chrono-keyword: #075e70;
-  --chrono-string: #79500c;
-  --chrono-comment: #50696c;
+  --chrono-code: var(--chrono-surface);
+  --chrono-code-text: #1556aa;
+  --chrono-keyword: #7938b3;
+  --chrono-string: #006955;
+  --chrono-value: #a64009;
+  --chrono-comment: #536580;
 }
 
 [data-bs-theme="dark"] {
-  --chrono-bg: #10282e;
-  --chrono-bg-rgb: 16, 40, 46;
-  --chrono-surface: #17343a;
-  --chrono-surface-alt: #1d4045;
-  --chrono-text: #e1efeb;
-  --chrono-text-rgb: 225, 239, 235;
-  --chrono-muted: #abc5c1;
-  --chrono-muted-rgb: 171, 197, 193;
-  --chrono-border: #34575a;
-  --chrono-border-rgb: 52, 87, 90;
-  --chrono-accent: #71e4c8;
-  --chrono-accent-rgb: 113, 228, 200;
-  --chrono-hover: #b4fae7;
-  --chrono-hover-rgb: 180, 250, 231;
-  --chrono-hero: #193b40;
-  --chrono-hero-text: #e1efeb;
-  --chrono-button: #71e4c8;
-  --chrono-button-text: #10282e;
-  --chrono-code: #122e34;
-  --chrono-code-text: #91e6d1;
-  --chrono-keyword: #83d8ea;
-  --chrono-string: #f1ce89;
-  --chrono-comment: #a0bcb8;
+  --chrono-bg: #030612;
+  --chrono-bg-rgb: 3, 6, 18;
+  --chrono-surface: #0d1426;
+  --chrono-surface-alt: #151f37;
+  --chrono-text: #f8faff;
+  --chrono-text-rgb: 248, 250, 255;
+  --chrono-muted: #bac6df;
+  --chrono-muted-rgb: 186, 198, 223;
+  --chrono-border: #b6caff38;
+  --chrono-border-rgb: 182, 202, 255;
+  --chrono-accent: #8ebeff;
+  --chrono-accent-rgb: 142, 190, 255;
+  --chrono-hover: #b6caff;
+  --chrono-hover-rgb: 182, 202, 255;
+  --chrono-hero: #0e172c;
+  --chrono-hero-text: #f8faff;
+  --chrono-button: #3869ed;
+  --chrono-button-text: #ffffff;
+  --chrono-code: var(--chrono-surface);
+  --chrono-code-text: #91c6ff;
+  --chrono-keyword: #d6afff;
+  --chrono-string: #8be4c8;
+  --chrono-value: #ffbf8f;
+  --chrono-comment: #9aaec9;
 }
 
 :root, [data-bs-theme] {
@@ -88,13 +89,18 @@ header, footer { background-color: var(--chrono-surface) }
   box-shadow: 0 0 0 .2rem rgba(var(--chrono-accent-rgb), .25);
 }
 :focus-visible { outline-color: var(--chrono-accent) }
-::selection { background: var(--chrono-accent); color: var(--chrono-button-text) }
+::selection { background: var(--chrono-accent); color: var(--chrono-surface) }
 
-pre, pre code.hljs { background: var(--chrono-code); color: var(--chrono-text) }
-pre code.hljs { padding: 1rem; border-radius: .65rem }
-pre .hljs-keyword, pre .hljs-type, pre .hljs-built_in { color: var(--chrono-keyword) }
-pre .hljs-string, pre .hljs-number { color: var(--chrono-string) }
-pre .hljs-comment { color: var(--chrono-comment) }
+/* Map DocFX's Highlight.js tokens to the Excribe blog's syntax palette. */
+pre, [data-bs-theme] pre code.hljs { background: var(--chrono-code); color: var(--chrono-text) }
+[data-bs-theme] pre code.hljs { padding: 1rem; border-radius: .65rem; border: 1px solid var(--chrono-border) }
+[data-bs-theme] pre .hljs :is(.hljs-keyword, .hljs-operator, .hljs-meta) { color: var(--chrono-keyword) }
+[data-bs-theme] pre .hljs :is(.hljs-string, .hljs-char, .hljs-regexp) { color: var(--chrono-string) }
+[data-bs-theme] pre .hljs :is(.hljs-title, .hljs-property, .hljs-type, .hljs-built_in, .hljs-section, .hljs-attr) {
+  color: var(--chrono-code-text);
+}
+[data-bs-theme] pre .hljs :is(.hljs-number, .hljs-literal, .hljs-variable, .hljs-params) { color: var(--chrono-value) }
+[data-bs-theme] pre .hljs-comment { color: var(--chrono-comment); font-style: italic }
 
 .hero, .sample { display: grid; align-items: center; gap: 5%; grid-template-columns: 1fr 1fr; margin: 3rem 0 }
 .hero {
