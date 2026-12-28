@@ -29,7 +29,7 @@ For a quick smoke test, add `--smoke` after both `seed` and `measure`. This keep
 * The zero-based source index is `i` and the slot is `k`. Starting at 2024-01-01 00:00 UTC, 110,000 five-minute slots omit `(9701 + i + k) % 11 == 0`. The remaining readings are `(9701 + 31*i + 17*k) % 1000`. Different sources have staggered gaps and explicit zeros. Publication IDs are opaque and change between runs.
 * Seed publishes 96 sources through CSV. Measure adds two chains, source 0 → d96 → d98 and source 1 → d97 → d99. Each hop adds 1 with Intersection. This produces exactly 100 × 100,000 current points.
 * The runner captures a wide window, replaces source 0 with readings increased by 1,000, then stages and publishes the same change to source 1 while the worker recalculates. A reader alternates fresh requests and continuations of the original window until both chains settle. It verifies versions, gaps and values during publication. It checks the original continuation again after all six new versions are visible. Both history checks verify counts and exact direct dependency versions.
-* Current and pinned reads use two and 100 columns with 200 rows at five evenly spaced starts. Pins select every first version, including six historical versions. Each full scan reads 220 pages of 500 union rows and verifies all 10 million values, timestamps and gaps. Each daily sum reads all 100 columns over the same interval and checks each bucket, including the final partial day, against the generated readings.
+* Current and pinned reads use two and 100 columns with 200 rows at five evenly spaced starts. Pins select every first version, including six historical versions. Each full scan reads 220 pages of 500 union rows and verifies all 10 million values, timestamps and gaps.
 * Page samples time `SheetWindow.ReadAsync` through materialization, excluding validation. Scan time sums its page samples. Each worker sample measures a complete `RunOnceAsync`. Seed times include fixture generation. Replacement load times start after CSV generation and include staging through upload completion. Publication includes hashing and commit. Concurrent wall time includes checks and the final continuation. Peak RSS and cumulative managed allocation refer to the current .NET process including the driver. Database bytes come from `pg_database_size` and point-table bytes include indexes. WAL and server memory are separate.
 
 ## Release baseline
@@ -45,7 +45,7 @@ This was a shared development machine with other builds and tests. The seed used
 | 2 columns × 200 rows, median of five | 46.1 ms | 148.1 ms |
 | 100 columns × 200 rows, median of five | 243.2 ms | 598.2 ms |
 | Full 10-million-point scan | 154.35 s | 144.41 s |
-| Full daily sum, 382 rows | 169.42 s | 78.22 s |
+| Daily sum, 382 rows (historical run only) | 169.42 s | 78.22 s |
 
 Seeding took 333.37 s. Initial calculations took 95.36 s in total.
 

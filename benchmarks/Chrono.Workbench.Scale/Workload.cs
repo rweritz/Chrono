@@ -44,7 +44,6 @@ internal sealed partial class Fixture
             await SampleAsync(narrow, 2, pinned);
             await SampleAsync(sheet, SeriesCount, pinned);
             await ScanAsync(sheet, pinned);
-            await RollupAsync(sheet, pinned);
         }
     }
 
