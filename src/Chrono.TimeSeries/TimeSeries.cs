@@ -93,12 +93,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     public bool TryGetValue(DateTimeOffset timestamp, out T value)
     {
         if (_sorted is not null)
-        {
-            if (_sorted.TryGetValue(timestamp, out value))
-                return true;
-            Calendar?.Validate(timestamp, Period);
-            return false;
-        }
+            return TryGetSortedValue(timestamp, out value);
         var slot = _grid.ToSlot(timestamp);
         return _window is not null ? _window.TryGetValue(slot, out value) : _adaptive!.TryGetValue(slot, out value);
     }
@@ -108,13 +103,30 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     {
         if (_sorted is not null)
         {
-            Calendar?.Validate(timestamp, Period);
-            _sorted.Set(timestamp, value);
+            SetSortedValue(timestamp, value);
+            return;
         }
-        else if (_window is not null)
-            _window.Set(_grid.ToSlot(timestamp), value);
+        var slot = _grid.ToSlot(timestamp);
+        if (_window is not null)
+            _window.Set(slot, value);
         else
-            _adaptive!.Set(_grid.ToSlot(timestamp), value);
+            _adaptive!.Set(slot, value);
+    }
+
+    // Keep calendar validation out of the regular grid dispatch so the JIT
+    // can inline point reads and writes into loops over fixed slots.
+    private bool TryGetSortedValue(DateTimeOffset timestamp, out T value)
+    {
+        if (_sorted!.TryGetValue(timestamp, out value))
+            return true;
+        Calendar?.Validate(timestamp, Period);
+        return false;
+    }
+
+    private void SetSortedValue(DateTimeOffset timestamp, T value)
+    {
+        Calendar?.Validate(timestamp, Period);
+        _sorted!.Set(timestamp, value);
     }
 
     /// <summary>Assigns every grid slot in the half-open interval.</summary>
