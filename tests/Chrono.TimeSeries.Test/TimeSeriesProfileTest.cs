@@ -84,6 +84,30 @@ public class TimeSeriesProfileTest
 
     [Theory]
     [MemberData(nameof(ProfilePairs))]
+    public void Throw_ShouldSkipSharedGapsButRejectAnUnmatchedZeroInEitherDirection(
+        TimeSeriesProfile leftProfile, TimeSeriesProfile rightProfile)
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var end = start.AddHours(65);
+        var left = TimeSeries<int>.Create(Period.Hour, leftProfile, capacity: 256);
+        var right = TimeSeries<int>.Create(Period.Hour, rightProfile, capacity: 256);
+        foreach (var series in new[] { left, right })
+        {
+            series[start.AddHours(1)] = 2;
+            series[start] = 0;
+            series[end] = 3;
+            series.Remove(start.AddHours(1));
+        }
+
+        TimeSeriesMath.Add(left, right, MissingValuePolicy.Throw).GetPoints().Should().Equal(
+            new TimeSeriesPoint<int>(start, 0), new TimeSeriesPoint<int>(end, 6));
+        left[end.AddHours(1)] = 0;
+        Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(left, right, MissingValuePolicy.Throw));
+        Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(right, left, MissingValuePolicy.Throw));
+    }
+
+    [Theory]
+    [MemberData(nameof(ProfilePairs))]
     public void MixedEditsAndArithmetic_ShouldMatchPointwiseReferenceAcrossProfiles(
         TimeSeriesProfile leftProfile, TimeSeriesProfile rightProfile)
     {

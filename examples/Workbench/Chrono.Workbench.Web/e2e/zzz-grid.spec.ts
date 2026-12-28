@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page, Route, test } from '@playwright/test';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const header = (page: Page, name: string) => page.getByRole('columnheader', { name });
@@ -37,13 +37,46 @@ async function nameSheet(page: Page, action: 'Create' | 'Rename', name: string) 
   await submitDialog(page, action + ' sheet');
 }
 
-async function create(page: Page, name: string) {
+async function submitNewSheet(page: Page, name: string) {
   await expect(button(page, 'New sheet').first()).toBeEnabled();
   await button(page, 'New sheet').first().press('Enter');
   await nameSheet(page, 'Create', name);
+}
+
+async function create(page: Page, name: string) {
+  await submitNewSheet(page, name);
   await expect(titles(page).locator('option:checked')).toHaveText(name);
   await expect(titles(page)).toBeEnabled();
 }
+
+test('keyboard creation keeps the saved selection until the second sheet is acknowledged', async ({ page }) => {
+  const first = 'Sources ' + randomUUID();
+  const second = 'Compare ' + randomUUID();
+  await page.goto('/');
+  await create(page, first);
+  const previous = await titles(page).inputValue();
+
+  // Hold just this POST so the pending state is observable even on fast runners.
+  const pending = Promise.withResolvers<Route>();
+  await page.route('**/api/v1/sheets', route => pending.resolve(route), { times: 1 });
+  await submitNewSheet(page, second);
+  const route = await pending.promise;
+  try {
+    expect(route.request().method()).toBe('POST');
+    await expect(titles(page)).toBeDisabled();
+    await expect(titles(page)).toHaveValue(previous);
+    await expect(button(page, 'New sheet').first()).toBeDisabled();
+  } finally {
+    await route.continue();
+  }
+  await expect(titles(page)).toBeEnabled();
+  await expect(titles(page).locator('option:checked')).toHaveText(second);
+  const selected = await titles(page).inputValue();
+  expect(selected).not.toBe(previous);
+  await page.reload();
+  await expect(titles(page)).toHaveValue(selected);
+  await expect(titles(page).locator('option:checked')).toHaveText(second);
+});
 
 async function add(page: Page, name: string) {
   await page.getByRole('searchbox').fill(name);

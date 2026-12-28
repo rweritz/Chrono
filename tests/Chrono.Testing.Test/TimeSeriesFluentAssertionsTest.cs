@@ -6,6 +6,16 @@ namespace Chrono.Testing.Test;
 
 public sealed class TimeSeriesFluentAssertionsTest
 {
+    [Theory]
+    [InlineData(double.NaN, 0)]
+    [InlineData(1, double.NaN)]
+    public void StrictLowerBoundRejectsUnorderedComparisons(double value, double threshold)
+    {
+        var series = TimeSeries<double>.Create(Period.Hour);
+        series[DateTimeOffset.UnixEpoch] = value;
+        Assert.Throws<TimeSeriesAssertionException>(() => TimeSeriesAssert.AllValuesGreaterThan(series, threshold));
+    }
+
     [Fact]
     public void ReadOnlySeriesSupportsComparisonsAcrossProfiles()
     {

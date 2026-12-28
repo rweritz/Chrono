@@ -90,9 +90,25 @@ feat(aggregation)!: rename Sum to Aggregate with strategy parameter
 
 ### CI Checks
 
-All PRs must pass:
-- **CI** — build and test (`.github/workflows/ci.yml`)
-- **PR Title Lint** — validates PR title follows conventional commits (`.github/workflows/pr-title-lint.yml`)
+CI builds the solution in Release, packs each library locally and runs all solution tests. Add new projects under `tests/` to `Chrono.slnx` so they run with the rest of the suite. Compiler warnings fail CI except for missing XML comments (CS1591). PR Title Lint checks the squash commit title.
+
+Run the configuration checks from the repository root in a Python 3.12 virtual environment.
+
+```sh
+python -m pip install PyYAML==6.0.3
+python scripts/check_ci.py
+```
+
+| Regression | Check |
+|---|---|
+| Skipped test projects or empty test runs | Solution inclusion check and VSTest's `TreatNoTestsAsError` |
+| Missing token permissions or expired release credentials | Read-only workflow defaults, job-scoped permissions and release-please's built-in token |
+| Unsupported release type or missed package version | Compare each XML update with the manifest and the packages selected for publication |
+| Gaps confused with zeros or unmatched tails silently ignored | Exercise every pair of storage profiles with the same observations |
+| Workbench restart or keyboard sheet selection fails | Read a saved sheet through the API and web proxy with the worker offline, and delay a second sheet creation in Chromium |
+| Missing documentation versions or disabled Pages | Check every version menu and search index and verify the Pages source before deployment |
+
+See the [publishing guide](docs/publishing.md) and [Workbench checks](#workbench-checks) for the full integration runs.
 
 ## How Releases Work
 
@@ -173,6 +189,7 @@ Start the worker in a second terminal with the same database setting using `dotn
 
 ```sh
 cd examples/Workbench/Chrono.Workbench.Web
+npm run check:e2e
 npm run build
 npx playwright install --with-deps chromium
 API_URL=http://127.0.0.1:5187 npm run e2e

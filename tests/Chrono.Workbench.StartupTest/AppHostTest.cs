@@ -4,7 +4,6 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using FluentAssertions;
-using Npgsql;
 using Xunit;
 
 namespace Chrono.Workbench.StartupTest;
@@ -60,7 +59,9 @@ public class AppHostTest : IAsyncLifetime
         {
             using var client = restarted.CreateHttpClient(service, "http");
             var sheets = await client.GetFromJsonAsync<Sheet[]>("/api/v1/sheets", token);
-            sheets.Should().ContainSingle().Which.Should().Be(saved);
+            sheets.Should().ContainSingle(sheet => sheet.Id == saved.Id).Which.Should().Be(saved);
+            var detail = await client.GetFromJsonAsync<Sheet>($"/api/v1/sheets/{saved.Id}", token);
+            detail.Should().Be(saved);
         }
     }
 
@@ -74,10 +75,12 @@ public class AppHostTest : IAsyncLifetime
         await app.ResourceNotifications.WaitForResourceHealthyAsync("worker", token);
 
         string title = $"Saved sheet {Guid.NewGuid():N}";
-        await using var database = NpgsqlDataSource.Create((await app.GetConnectionStringAsync("workbench", token))!);
-        await using var command = database.CreateCommand("UPDATE calculation_sheet SET title = $1 RETURNING id");
-        command.Parameters.AddWithValue(title);
-        return new Sheet((Guid)(await command.ExecuteScalarAsync(token))!, title);
+        using var api = app.CreateHttpClient("api", "http");
+        using var response = await api.PostAsJsonAsync("/api/v1/sheets", new { title }, token);
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Created);
+        var saved = await response.Content.ReadFromJsonAsync<Sheet>(token);
+        saved!.Title.Should().Be(title);
+        return saved;
     }
 
     private static async Task<int> MigrationExitCodeAsync(DistributedApplication app, CancellationToken token)

@@ -15,6 +15,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pages-configuration:
+    runs-on: ubuntu-latest
+    permissions:
+      pages: read
+    steps:
+      - name: Confirm GitHub Actions can deploy to Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type) || {
+            echo "::error::Cannot read Pages settings. Check Pages access and enable Pages in Settings > Pages."
+            exit 1
+          }
+          if [[ "$source" != workflow ]]; then
+            echo "::error::Select GitHub Actions as the source in Settings > Pages."
+            exit 1
+          fi
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -42,7 +60,7 @@ jobs:
           path: .docfx/Chrono/
 
   deploy:
-    needs: build
+    needs: [build, pages-configuration]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -19,15 +19,28 @@ class Page(HTMLParser):
                 self.ids.add(value)
 
 
-def validate(site):
+def validate(site, releases):
+    site = site.resolve()
     pages = {file: Page(file) for file in site.rglob("*.html")}
     errors = []
+    roots = [site, site / "preview", *(site / "versions" / version for version in releases)]
+    destinations = {root / "index.html" for root in roots}
+    for root in roots:
+        menu = root / "versions.html"
+        if menu not in pages:
+            errors.append(f"Missing version navigation at {menu}")
+            continue
+        links = {
+            (root / unquote(target.path)).resolve()
+            for url in pages[menu].links
+            if not (target := urlsplit(url)).scheme and not target.netloc
+        }
+        for missing in destinations - links:
+            errors.append(f"{menu.relative_to(site)} lacks a link to {missing.relative_to(site)}")
+        if not json.loads((root / "index.json").read_text(encoding="utf-8-sig")):
+            errors.append(f"Empty search index at {root}")
+
     for path, page in pages.items():
-        if path.name == "versions.html":
-            if not any("preview/index.html" in url for url in page.links):
-                errors.append(f"No version navigation on {path}")
-            if not json.loads((path.parent / "index.json").read_text(encoding="utf-8-sig")):
-                errors.append(f"Empty search index at {path}")
         for url in page.links:
             target = urlsplit(url)
             if target.scheme in ("https", "http", "mailto", "data") or target.netloc:

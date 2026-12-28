@@ -38,6 +38,8 @@ Keep preview and RC versions out of `releases.json`. See the [NuGet prerelease p
 
 ## Enable GitHub Pages
 
+The read-only `pages-configuration` job checks that the repository uses the GitHub Actions source. A failed check blocks deployment. The build job still produces a reviewable site when the settings check fails.
+
 In repository **Settings → Pages**, select **GitHub Actions** as the source. Permit deployments from main in the **github-pages** environment and allow the actions used by [docs.yml](../.github/workflows/docs.yml). Merge to main or manually run **Documentation** on main. Pull requests produce a downloadable `chrono-docs` artifact with read-only repository access. Only the deployment job receives Pages write and OIDC permissions.
 
 The project URL is [rweritz.github.io/Chrono](https://rweritz.github.io/Chrono/). Internal site routes use relative paths. For a future move to `chrono.excribe.dev`, configure that subdomain separately in Pages, update the public links in this guide, README and standalone guides, and verify HTTPS. Leave the existing Excribe site unchanged.

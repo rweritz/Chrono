@@ -241,7 +241,7 @@ def main():
             target = site / "versions" / version if version else site / "preview"
             shutil.copytree(result, target)
             navigation(target, "../../" if version else "../", version or "preview")
-        validate(site)
+        validate(site, RELEASES)
         output = WORK / "Chrono"
         if output.exists():
             shutil.rmtree(output)
