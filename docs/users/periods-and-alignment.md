@@ -4,6 +4,8 @@ The `Granularity` enum defines the time granularity of a series. It controls how
 
 See the [Granularity reference](xref:Chrono.TimeSeries.Granularity) for the complete list.
 
+The rules below apply to the factory and UTC operations. [Zoned roll-ups](aggregation.md#local-calendars-and-reusable-plans) use local boundaries for half-days and larger periods.
+
 ## Fixed vs Calendar Periods
 
 Periods fall into two categories based on whether they have a constant number of ticks:

@@ -15,6 +15,7 @@ Welcome to the Chrono time series library documentation. Chrono provides high-pe
 9. [Named series](named.md) — register numeric data and look up metadata by name or ID
 10. [Formulas](formulas.md) — evaluate expressions and plan dependent calculations
 11. [Chrono Workbench](workbench.md) — import CSV data, compare versions and save formulas in a local workspace
+12. [NodaTime](nodatime.md) — instants, zone rules, shared views and copies
 
 ## Overview
 

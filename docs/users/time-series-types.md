@@ -18,7 +18,7 @@ var events = TimeSeries<double>.CreateIrregular(capacity: 500);
 
 [Choose a profile](choosing-a-time-series.md) based on the distribution of values, length of gaps and frequency of edits. Capacity is an initial hint in slots or irregular observations. It never limits future growth. The default profile is `Performance` and the default alignment is strict.
 
-`Granularity.NonStandard` selects internal sorted arrays regardless of the supplied profile. Use `CreateIrregular()` for this case. All other periods select internal slot storage. A profile changes the storage cost and preserves the same observations.
+`Granularity.NonStandard` selects internal sorted arrays regardless of the supplied profile. Use `CreateIrregular()` for this case. All other periods in the factory select internal slot storage. Zoned calendar roll-ups retain the exact UTC starts of their buckets. A profile changes the storage cost and preserves the same observations.
 
 ## Observations and gaps
 
@@ -65,20 +65,44 @@ Call `Optimize()` after bulk edits to repack adaptive blocks or trim irregular a
 
 `GetStatistics()` reports the number of allocated blocks by encoding. One uniform page stored as a single constant block contributes one physical block. `BufferBytes` counts block, mask, timestamp, selector and value array payloads at capacity. Object headers, the page directory and cached page keys are excluded. The [benchmark matrix](benchmarks.md) also counts the directory and key arrays.
 
+## Bounded stepwise series
+
+Use `StepwiseTimeSeries<T>` for inclusive coverage with a value at every slot. The [companion package](nodatime.md) offers the equivalent `NodaStepwiseTimeSeries<T>`.
+
+```csharp
+var first = DateTimeOffset.UnixEpoch;
+var boundedTariff = new StepwiseTimeSeries<decimal>(Granularity.Hour, first, first.AddHours(23), 0.19m);
+boundedTariff.SetSegment(first.AddHours(8), first.AddHours(10), 0.25m);
+Console.WriteLine(boundedTariff.Count); // 24
+Console.WriteLine(boundedTariff.ChangePointCount); // 4, including both endpoints
+```
+
+`Count`, `LogicalSlotCount` and enumeration cover all slots. `GetChangePoints()` emits each run start and includes the final slot once. A point write changes one slot. Segments are half-open. Writes may extend coverage continuously on either side. There is no removal operation. `Clear()` restores the initial value throughout the current range, including expansions. A newly computed result uses its first value as its reset value.
+
+Construction uses the compressed `MemoryEfficient` profile. Operations on two bounded inputs and bounded roll-ups require a nonempty contiguous result. They throw if a gap would be necessary. Mixed arithmetic returns an ordinary series. `StepwiseTimeSeries<T>.TryCreate(source, out var bounded)` makes an independent copy when the source has nonempty, contiguous regular coverage.
+
 ## Migrating from the previous API
 
-This release makes a breaking change. Migrate construction and methods together.
+### Rename the enum and rebuild
+
+Replace references to the type `Chrono.TimeSeries.Period` with `Chrono.TimeSeries.Granularity`. For example, use `TimeSeries<int>.Create(Granularity.Hour)`. The property `series.Period`, parameter names such as `targetPeriod`, and `PeriodGrid` retain their names. `NodaTime.Period` can now be used alongside Chrono without an alias.
+
+This is a source and binary break. Upgrade dependent Chrono packages together and rebuild all callers, including plugins and test assemblies. The [member names](periods-and-alignment.md) and integer values 0 through 11 are unchanged, including `QuaterHour` and `QuaterYear`. Validate stored numeric and string enum values. Check serializers, schemas, reflection and configuration for fully qualified or assembly-qualified type names and migrate those references before reading existing data.
+
+### Moving from older storage-specific classes
+
+The unified factory replaces the former profile-specific constructors. Use the following equivalents for explicit observations.
 
 | Previous use | Replacement |
 | --- | --- |
 | `new SlotTimeSeries<T>(period)` | `TimeSeries<T>.Create(period)` |
 | `new SortedArrayTimeSeries<T>(Granularity.NonStandard)` | `TimeSeries<T>.CreateIrregular()` |
 | Sorted arrays with an aligned period | `TimeSeries<T>.Create(period, TimeSeriesProfile.Balanced)` for a gapped grid |
-| `StepwiseTimeSeries<T>` | `TimeSeries<T>.Create(period, TimeSeriesProfile.MemoryEfficient)` followed by explicit segment writes |
+| Converting bounded stepwise coverage to editable observations | `TimeSeries<T>.Create(period, TimeSeriesProfile.MemoryEfficient)` followed by explicit segment writes |
 | `ExplicitPointCount` or `LogicalSlotCount` | `Count` for the number of observations |
 | `GetChangePoints()` | `GetRuns()` for adjacent equal values with an explicit end |
 | Mutable or family-specific interfaces | `TimeSeries<T>` for creation, editing and calculations, or `IReadOnlyTimeSeries<T>` for reading |
 | `ChronoSeriesShape` in test generators | [Use `WithProfile` for regular data and `Granularity.NonStandard` for irregular fixtures](testing.md) |
 | Specialized result conversion methods | [Arithmetic](arithmetic-operations.md) and [aggregation](aggregation.md) return `TimeSeries<T>` directly |
 
-To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `PeriodGrid.AddPeriods(last, period)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. Keep application-specific bounds separately if you need to prohibit gaps or range growth.
+To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `PeriodGrid.AddPeriods(last, period)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. To prohibit gaps, use the bounded type above. Enforce any fixed outer limits in the application.

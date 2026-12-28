@@ -11,6 +11,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\src\Chrono.TimeSeries\Chrono.TimeSeries.csproj" />
+      <ProjectReference Include="..\..\src\Chrono.TimeSeries.NodaTime\Chrono.TimeSeries.NodaTime.csproj" />
     </ItemGroup>
 
 </Project>

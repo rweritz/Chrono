@@ -3,6 +3,8 @@
     <AspireVersion>13.6.5</AspireVersion>
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="NodaTime" Version="3.3.9" />
+
     <!-- Workbench -->
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="$(AspireVersion)" />

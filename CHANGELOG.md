@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Breaking change
+
+* Rename the public `Period` enum to `Granularity`, preserving all member names and values. [Rebuild callers and check persisted type names](docs/users/time-series-types.md#migrating-from-the-previous-api).
+
+### Shared storage
+
+* Reuse the native storage profiles, numeric operators and UTC aggregation paths across both timestamp APIs. Add independent storage snapshots.
+
+### Features
+
+* Add reusable aggregation plans, local calendar roll-ups and bounded stepwise coverage.
+* Add the optional `Chrono.TimeSeries.NodaTime` package with live views and snapshot conversions.
+
 ## [0.3.0](https://github.com/rweritz/Chrono/compare/Chrono.TimeSeries-v0.2.0...Chrono.TimeSeries-v0.3.0) (2026-05-23)
 
 

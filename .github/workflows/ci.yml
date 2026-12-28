@@ -79,6 +79,9 @@ jobs:
             dotnet pack "$project" --no-build -c Release --output artifacts/packages
           done
 
+      - name: Verify native, NodaTime and combined NuGet consumers
+        run: bash scripts/verify-packages.sh
+
       - name: Build Angular
         working-directory: examples/Workbench/Chrono.Workbench.Web
         run: |

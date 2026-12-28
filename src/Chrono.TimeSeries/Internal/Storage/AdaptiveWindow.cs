@@ -28,6 +28,20 @@ internal sealed partial class AdaptiveWindow<T> where T : struct, INumber<T>
 
     public int Count { get; private set; }
 
+    public AdaptiveWindow<T> Copy()
+    {
+        var copy = new AdaptiveWindow<T>(eager: _eager) { Count = Count, _highBlock = _highBlock };
+        copy._pages.EnsureCapacity(_pages.Count);
+        foreach (var (key, page) in _pages)
+        {
+            var blocks = new AdaptiveBlock<T>[page.Length];
+            for (int i = 0; i < page.Length; i++)
+                blocks[i] = page[i].Copy();
+            copy._pages.Add(key, blocks);
+        }
+        return copy;
+    }
+
     private long[] OrderedKeys
     {
         get

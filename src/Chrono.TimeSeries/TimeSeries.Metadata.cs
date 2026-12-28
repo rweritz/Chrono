@@ -2,6 +2,11 @@ using System.Numerics;
 
 namespace Chrono.TimeSeries;
 
+internal interface IMetadataView<T> where T : struct, INumber<T>
+{
+    IReadOnlyTimeSeries<T> Data { get; }
+}
+
 /// <summary>Attaches application properties to read-only time series.</summary>
 public static class TimeSeriesMetadata
 {
@@ -13,7 +18,7 @@ public static class TimeSeriesMetadata
 
 /// <summary>A live read-only view. Arithmetic intersects timestamps and returns plain series.</summary>
 public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetadata metadata)
-    : IReadOnlyTimeSeries<T> where T : struct, INumber<T>
+    : IReadOnlyTimeSeries<T>, IMetadataView<T> where T : struct, INumber<T>
 {
     /// <summary>The original data, including any subsequent writes.</summary>
     public IReadOnlyTimeSeries<T> Data { get; } = data ?? throw new ArgumentNullException(nameof(data));
@@ -23,6 +28,14 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
 
     /// <inheritdoc/>
     public Granularity Period => Data.Period;
+    /// <inheritdoc/>
+    public AlignMode AlignMode => Data.AlignMode;
+    /// <inheritdoc/>
+    public TimeSeriesProfile Profile => Data.Profile;
+    /// <inheritdoc/>
+    public string? CalendarId => Data.CalendarId;
+    /// <inheritdoc/>
+    public string? CalendarVersion => Data.CalendarVersion;
     /// <inheritdoc/>
     public int Count => Data.Count;
     /// <inheritdoc/>
@@ -55,11 +68,20 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     private TimeSeries<T> Combine<TOp>(TimeSeries<T, TMetadata> other, TOp op)
         where TOp : struct, INumericOperator<T>
     {
-        if (Data is TimeSeries<T> left && other.Data is TimeSeries<T> right)
+        static TimeSeries<T>? Storage(IReadOnlyTimeSeries<T> source)
+        {
+            while (source is IMetadataView<T> view)
+                source = view.Data;
+            return source is StepwiseTimeSeries<T> bounded ? bounded.Storage : source as TimeSeries<T>;
+        }
+
+        if (Storage(Data) is { } left && Storage(other.Data) is { } right)
             return left.Combine(right, MissingValuePolicy.Intersection, op);
         if (Period != other.Period)
             throw new InvalidOperationException("Periods must match.");
 
+        if (CalendarId is not null || other.CalendarId is not null)
+            throw new InvalidOperationException("Calendar rules must be available to combine zoned observations.");
         var result = Period == Granularity.NonStandard
             ? TimeSeries<T>.CreateIrregular()
             : TimeSeries<T>.Create(Period, TimeSeriesProfile.Balanced);

@@ -21,6 +21,13 @@ internal sealed class SortedArrayStorage<T>
 
     public int Count => _count;
 
+    internal SortedArrayStorage<T> Copy() => new()
+    {
+        _keys = _keys[.._count],
+        _values = _values[.._count],
+        _count = _count
+    };
+
     public TimeSeriesStatistics GetStatistics() =>
         new(0, 0, 0, 0, 0, 0, _keys.LongLength * (sizeof(long) + Unsafe.SizeOf<T>()));
 

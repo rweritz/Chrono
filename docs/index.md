@@ -49,6 +49,7 @@ Console.WriteLine(hourly[at]); // 12
 ## Choose your tools
 
 - [Core](xref:Chrono.TimeSeries) stores regular and irregular observations. [Choose a storage profile](users/choosing-a-time-series.md), fill intervals and control [missing values in arithmetic](users/arithmetic-operations.md).
+- [NodaTime](users/nodatime.md) provides instant-based series and local calendar totals.
 - [Named](xref:Chrono.TimeSeries.Named) associates readings with IDs, labels and units. [Build a catalog](users/named.md).
 - [Formulas](xref:Chrono.TimeSeries.Formulas) evaluates expressions over named inputs. [Calculate net consumption](users/formulas.md).
 

@@ -1,0 +1,327 @@
+using FluentAssertions;
+using static Chrono.TimeSeries.Granularity;
+#if NODATIME
+using Chrono.TimeSeries.NodaTime;
+using NodaTime;
+using Zone = NodaTime.DateTimeZone;
+using Stamp = NodaTime.Instant;
+using Point = Chrono.TimeSeries.NodaTime.NodaTimeSeriesPoint<int>;
+using Series = Chrono.TimeSeries.NodaTime.NodaTimeSeries<int>;
+using DecimalSeries = Chrono.TimeSeries.NodaTime.NodaTimeSeries<decimal>;
+using Stepwise = Chrono.TimeSeries.NodaTime.NodaStepwiseTimeSeries<int>;
+using MathApi = Chrono.TimeSeries.NodaTime.NodaTimeSeriesMath;
+#else
+using Zone = System.TimeZoneInfo;
+using Stamp = System.DateTimeOffset;
+using Point = Chrono.TimeSeries.TimeSeriesPoint<int>;
+using Series = Chrono.TimeSeries.TimeSeries<int>;
+using DecimalSeries = Chrono.TimeSeries.TimeSeries<decimal>;
+using Stepwise = Chrono.TimeSeries.StepwiseTimeSeries<int>;
+using MathApi = Chrono.TimeSeries.TimeSeriesMath;
+#endif
+
+namespace Chrono.TimeSeries.Contracts;
+
+// Compile the same consumer scenarios against each public API. Only fixture
+// construction depends on a provider. Expectations use explicit UTC offsets.
+public class CalendarContractTest
+{
+#if NODATIME
+    private static Zone Find(string id) => DateTimeZoneProviders.Tzdb[id];
+    private static Stamp At(DateTimeOffset utc) => Instant.FromDateTimeOffset(utc);
+#else
+    private static Zone Find(string id) => TimeZoneInfo.FindSystemTimeZoneById(id);
+    private static Stamp At(DateTimeOffset utc) => utc;
+#endif
+
+    private static readonly Zone Berlin = Find("Europe/Berlin");
+    private static DateTimeOffset Utc(int month, int day, int hour = 0, int minute = 0) =>
+        new(2026, month, day, hour, minute, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(3, 27, 23, 24)]
+    [InlineData(3, 28, 23, 23)]
+    [InlineData(10, 24, 22, 25)]
+    public void CompleteBerlinDay(int month, int day, int hour, int hours)
+    {
+        var start = Utc(month, day, hour);
+        var end = start.AddHours(hours);
+        var input = Series.Create(Hour);
+        input.SetSegment(At(start), At(end), 1);
+        input.Sum(Day, Berlin).GetPoints().Should().ContainSingle()
+            .Which.Should().Be(new Point(At(start), hours));
+        input.Count(Day, Berlin)[At(start)].Should().Be(hours);
+        input.Average(Day, Berlin)[At(start)].Should().Be(1);
+
+        var bounded = new Stepwise(QuaterHour, At(start), At(end.AddMinutes(-15)), 1);
+        var plan = bounded.CreateAggregationPlan(Day, Berlin);
+        bounded.Count(plan)[At(start)].Should().Be(hours * 4);
+        bounded.Set(At(start.AddMinutes(15)), 0);
+        bounded.Sum(Day, Berlin)[At(start)].Should().Be(hours * 4 - 1);
+    }
+
+    [Fact]
+    public void RepeatedHourIsTwoReadingsAndTheExclusiveEndStartsAnotherBucket()
+    {
+        var start = At(Utc(10, 24, 22));
+        var end = At(Utc(10, 25, 23));
+        var input = DecimalSeries.Create(Hour);
+        input.SetSegment(start, end, 1);
+        input[At(Utc(10, 25))] = 4;
+        input[At(Utc(10, 25, 1))] = 8;
+        input[end] = 100;
+        var plan = input.CreateAggregationPlan(Day, Berlin);
+        input.Sum(plan)[start].Should().Be(35);
+        input.Sum(plan)[end].Should().Be(100);
+        input.Count(plan)[start].Should().Be(25);
+        input.Average(plan)[start].Should().Be(35m / 25);
+        input.Remove(At(Utc(10, 25, 1))).Should().BeTrue();
+        input.Count(plan)[start].Should().Be(24);
+        input.Average(plan)[start].Should().Be(27m / 24);
+        input.Sum(Hour, Berlin).Sum(Day)[start].Should().Be(27);
+    }
+
+    [Theory]
+    [InlineData(2, 28, 23, 743)]
+    [InlineData(9, 30, 22, 745)]
+    public void MonthMatchesDailyRollupAcrossOffsetChanges(int month, int day, int hour, int hours)
+    {
+        var start = Utc(month, day, hour);
+        var input = Series.Create(Hour, TimeSeriesProfile.MemoryEfficient);
+        input.SetSegment(At(start), At(start.AddHours(hours)), 1);
+        var days = input.Sum(Day, Berlin);
+        days.Count.Should().Be(31);
+        days.CalendarId.Should().Be("Europe/Berlin");
+        days.Period.Should().Be(Day);
+        days.Sum(Month).GetPoints().Should().ContainSingle().Which.Should().Be(new Point(At(start), hours));
+        input.Sum(Month, Berlin).GetPoints().Should().Equal(days.Sum(Month).GetPoints());
+        ((days + days) * 2).Sum(Month)[At(start)].Should().Be(4 * hours);
+        days.Invoking(x => x.Sum(Month, Find("Asia/Tokyo"))).Should().Throw<InvalidOperationException>();
+        days.Invoking(x => x.Sum(Hour)).Should().Throw<InvalidOperationException>();
+        days.Invoking(x => x.Set(At(start.AddHours(1)), 4)).Should().Throw<ArgumentException>();
+    }
+
+    // Specify the civil transition rules rather than asking either zone
+    // implementation for the expected offset or date.
+    public static IEnumerable<object[]> Transitions()
+    {
+        foreach (var year in Enumerable.Range(2015, 21))
+        foreach (var profile in Enum.GetValues<TimeSeriesProfile>())
+        foreach (var (zone, month, sunday, before, after) in new[]
+        {
+            ("Europe/Berlin", 3, -1, 60, 120), ("Europe/Berlin", 10, -1, 120, 60),
+            ("Europe/London", 3, -1, 0, 60), ("Europe/London", 10, -1, 60, 0),
+            ("America/New_York", 3, 2, -300, -240), ("America/New_York", 11, 1, -240, -300),
+            ("America/Los_Angeles", 3, 2, -480, -420), ("America/Los_Angeles", 11, 1, -420, -480),
+            ("Australia/Lord_Howe", 4, 1, 660, 630), ("Australia/Lord_Howe", 10, 1, 630, 660),
+            ("Pacific/Chatham", 4, 1, 825, 765), ("Pacific/Chatham", 9, -1, 765, 825)
+        })
+        {
+            var date = new DateTimeOffset(year, month, 1, 0, 0, 0, TimeSpan.Zero);
+            if (sunday == -1)
+            {
+                date = date.AddMonths(1).AddDays(-1);
+                date = date.AddDays(-(int)date.DayOfWeek);
+            }
+            else
+                date = date.AddDays((7 - (int)date.DayOfWeek) % 7 + (sunday - 1) * 7);
+            yield return [zone, date.AddMinutes(-before), (1440 + before - after) / 15, profile];
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Transitions))]
+    public void QuarterHourTransitionWindows(string id, DateTimeOffset start, int slots, TimeSeriesProfile profile)
+    {
+        var zone = Find(id);
+        var end = start.AddMinutes(slots * 15);
+        var input = Series.Create(QuaterHour, profile);
+        input.SetSegment(At(start), At(end), 1);
+        input[At(end)] = 9;
+        input[At(start.AddMinutes(-15))] = 7;
+
+        var plan = input.CreateAggregationPlan(Day, zone);
+        var days = input.Sum(plan);
+        days.GetPoints().Select(p => p.Timestamp).Should().Equal(At(start.AddDays(-1)), At(start), At(end));
+        days.GetPoints().Select(p => p.Value).Should().Equal(7, slots, 9);
+        input.Sum(Day, zone).GetPoints().Should().Equal(days.GetPoints());
+        input.Count(plan)[At(start)].Should().Be(slots);
+        input.Average(plan)[At(start)].Should().Be(1);
+        var half = input.Sum(HalfDay, zone);
+        half[At(start)].Should().Be(slots - 48);
+        half[At(end.AddHours(-12))].Should().Be(48);
+
+        input.Remove(At(start.AddHours(4)));
+        input[At(start.AddHours(5))] = 0;
+        input.Sum(plan)[At(start)].Should().Be(slots - 2);
+        input.Count(plan)[At(start)].Should().Be(slots - 1);
+        input.Min(plan)[At(start)].Should().Be(0);
+        input.Max(plan)[At(start)].Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("America/Sao_Paulo", 2018, 11, 4, 3, 23)] // missing midnight
+    [InlineData("America/Havana", 2020, 11, 1, 4, 25)]    // repeated midnight
+    [InlineData("Pacific/Apia", 2011, 12, 29, 10, 24)]   // Dec 30 skipped
+    [InlineData("Pacific/Apia", 2011, 12, 30, 10, 24)]   // local Dec 31
+    public void MidnightAndSkippedDates(string id, int year, int month, int day, int hour, int hours)
+    {
+        var start = new DateTimeOffset(year, month, day, hour, 0, 0, TimeSpan.Zero);
+        var end = start.AddHours(hours);
+        var series = Series.CreateIrregular();
+        series[At(start)] = 2;
+        series[At(end.AddTicks(-1))] = 3;
+        series[At(end)] = 5;
+        var result = series.Sum(Day, Find(id));
+        result.GetPoints().Select(p => p.Timestamp).Should().Equal(At(start), At(end));
+        result.GetPoints().Select(p => p.Value).Should().Equal(5, 5);
+        result.GetRuns().Should().ContainSingle();
+        result.Remove(At(start)).Should().BeTrue();
+        result.SetSegment(At(start), At(end), 6);
+        result.Count.Should().Be(2);
+        result[At(start)].Should().Be(6);
+    }
+
+    [Fact]
+    public void FractionalOffsetCeilsSlotThresholdsAndOmitsEmptyDays()
+    {
+        var series = Series.Create(Hour);
+        series[At(Utc(3, 1, 18))] = 1;
+        series[At(Utc(3, 1, 19))] = 2;
+        series[At(Utc(3, 5, 19))] = 3;
+        var zone = Find("Asia/Kathmandu");
+        var result = series.Sum(Day, zone);
+        result.GetPoints().Select(p => p.Timestamp).Should().Equal(
+            At(Utc(2, 28, 18, 15)), At(Utc(3, 1, 18, 15)), At(Utc(3, 5, 18, 15)));
+        result.GetPoints().Select(p => p.Value).Should().Equal(1, 2, 3);
+        series.Sum(Hour, zone).GetPoints().Should().Equal(series.GetPoints());
+    }
+
+    [Theory]
+    [InlineData(Week, 3, 22, 23, 167)]
+    [InlineData(Month, 2, 28, 23, 743)]
+    [InlineData(QuaterYear, 3, 31, 22, 2184)]
+    [InlineData(HalfYear, 6, 30, 22, 4417)]
+    [InlineData(Year, 12, 31, 23, 8760)]
+    public void LargerBucketsFollowLocalCalendar(Granularity target, int month, int day, int hour, int hours)
+    {
+        var start = Utc(month, day, hour);
+        if (target == Year)
+            start = start.AddYears(-1);
+        var end = start.AddHours(hours);
+        var series = Series.Create(Hour);
+        series.SetSegment(At(start), At(end), 1);
+        series[At(end)] = 99;
+        var sums = series.Sum(target, Berlin);
+        sums.GetPoints().Select(p => p.Timestamp).Should().Equal(At(start), At(end));
+        sums.GetPoints().Select(p => p.Value).Should().Equal(hours, 99);
+    }
+
+    [Fact]
+    public void ALocalPlanCannotReassignAnExistingUtcDailyTotal()
+    {
+        var input = Series.Create(Hour);
+        input.SetSegment(At(Utc(3, 29)), At(Utc(3, 30)), 1);
+        var utc = input.Sum(Day);
+        var observations = Series.Create(Day);
+        observations[At(Utc(3, 29))] = 24;
+        var local = observations.CreateAggregationPlan(Month, Berlin);
+        observations.Sum(local).Count.Should().Be(1);
+        utc.Invoking(x => x.Sum(Month, Berlin)).Should().Throw<InvalidOperationException>();
+        (utc * 2).Invoking(x => x.Sum(local)).Should().Throw<InvalidOperationException>();
+        (observations + utc).Invoking(x => x.Sum(local)).Should().Throw<InvalidOperationException>();
+        utc.Sum(Month).Single().Value.Should().Be(24);
+    }
+
+    [Theory]
+    [InlineData(TimeSeriesProfile.Performance)]
+    [InlineData(TimeSeriesProfile.Balanced)]
+    [InlineData(TimeSeriesProfile.MemoryEfficient)]
+    public void TruncationExpansionAndSparseArithmeticUseTheSameContract(TimeSeriesProfile profile)
+    {
+        var series = Series.Create(Hour, new TimeSeriesOptions { Profile = profile, AlignMode = AlignMode.Truncate });
+        var start = Utc(3, 28, 23);
+        series[At(start.AddHours(1000))] = 5;
+        series[At(start.AddMinutes(59))] = 0;
+        series[At(start.AddHours(-1000))] = 6;
+        series.MinDate.Should().Be(At(start.AddHours(-1000)));
+        series.MaxDate.Should().Be(At(start.AddHours(1000)));
+        series.TryGetValue(At(start), out var zero).Should().BeTrue();
+        zero.Should().Be(0);
+        series.TryGetValue(At(start.AddHours(1)), out _).Should().BeFalse();
+        var other = Series.Create(Hour);
+        other[At(start)] = 2;
+        (series + other).Single().Value.Should().Be(2);
+        MathApi.Add(series, other, MissingValuePolicy.UnionWithZero).Select(p => p.Value).Should().Equal(6, 2, 5);
+        series.Invoking(x => MathApi.Add(x, other, MissingValuePolicy.Throw)).Should().Throw<InvalidOperationException>();
+        other.Invoking(x => x.Set(At(start.AddTicks(1)), 4)).Should().Throw<ArgumentException>();
+        Stepwise.TryCreate(series, out _).Should().BeFalse();
+    }
+
+    private struct Range : IAggregator<int, int>
+    {
+        private int _min, _max;
+        public void Reset() => (_min, _max) = (int.MaxValue, int.MinValue);
+        public void Add(int value) => (_min, _max) = (Math.Min(_min, value), Math.Max(_max, value));
+        public int Complete(int count) => _max - _min;
+    }
+
+    [Fact]
+    public async Task ReusePlanAcrossNumericTypesSparseDistributionsAndConcurrentReaders()
+    {
+        var first = At(Utc(3, 28, 23));
+        var last = At(Utc(3, 29, 22));
+        var a = Series.CreateIrregular();
+        a[last] = 2;
+        a[first] = 0;
+        a[At(Utc(3, 29))] = 5;
+        var plan = a.CreateAggregationPlan(Day, Berlin);
+        a.Aggregate<int, int, Range>(plan)[first].Should().Be(5);
+        a.Invoking(x => x.Resample(plan)).Should().Throw<InvalidOperationException>();
+        await Task.WhenAll(Enumerable.Range(1, 16).Select(i => Task.Run(() =>
+        {
+            var b = DecimalSeries.CreateIrregular();
+            b[first] = i;
+            b[last] = 9;
+            b.Resample(plan)[first].Should().Be(i);
+            b[At(Utc(3, 29, 2))] = 4;
+            b[At(Utc(3, 29, 7))] = 1;
+            b.Sum(plan)[first].Should().Be(i + 5);
+            b.Count(plan)[first].Should().Be(3);
+            b.Average(plan)[first].Should().Be((i + 5m) / 3);
+            b.Sum(plan)[last].Should().Be(9);
+        })));
+    }
+
+    [Fact]
+    public void PlansCheckBothEndsGranularityAlignmentAndCalendar()
+    {
+        var a = Series.Create(Hour);
+        var empty = a.CreateAggregationPlan(Day, Berlin);
+        a.Sum(empty).Count.Should().Be(0);
+        var start = At(Utc(3, 28, 23));
+        var end = At(Utc(3, 29, 22));
+        a[start] = 1;
+        a[end] = 2;
+        var plan = a.CreateAggregationPlan(Day, Berlin);
+        a.Invoking(x => x.Sum(empty)).Should().Throw<InvalidOperationException>();
+        foreach (var other in new[] { Series.Create(QuaterHour),
+                     Series.Create(Hour, new TimeSeriesOptions { AlignMode = AlignMode.Truncate }) })
+        {
+            other[start] = 1;
+            other[end] = 2;
+            other.Invoking(x => x.Sum(plan)).Should().Throw<InvalidOperationException>();
+        }
+
+        var berlin = a.Sum(plan);
+        var london = a.Sum(Day, Find("Europe/London"));
+        var month = berlin.CreateAggregationPlan(Month);
+        london.Invoking(x => x.Sum(month)).Should().Throw<InvalidOperationException>();
+        berlin.Invoking(x => MathApi.Add(x, london)).Should().Throw<InvalidOperationException>();
+        a.Remove(start);
+        a.Invoking(x => x.Sum(plan)).Should().Throw<InvalidOperationException>();
+        a[start] = 1;
+        a[At(Utc(4, 1))] = 2;
+        a.Invoking(x => x.Sum(plan)).Should().Throw<InvalidOperationException>();
+    }
+}

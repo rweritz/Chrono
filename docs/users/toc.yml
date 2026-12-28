@@ -12,6 +12,8 @@
   href: arithmetic-operations.md
 - name: Aggregation
   href: aggregation.md
+- name: NodaTime
+  href: nodatime.md
 - name: Named series
   href: named.md
 - name: Formulas

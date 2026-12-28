@@ -22,6 +22,39 @@ Console.WriteLine(hourlyAvg[start]);  // 6   (78/12, integer division)
 Console.WriteLine(hourlyCnt[start]);  // 12
 ```
 
+## Local calendars and reusable plans
+
+A UTC offset identifies an instant. A named zone also supplies the rules for the next boundary. For example, Berlin's clocks advance on March 29, 2026.
+
+```csharp
+var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+var readings = TimeSeries<decimal>.Create(Granularity.Hour);
+var first = new DateTimeOffset(2026, 3, 28, 23, 0, 0, TimeSpan.Zero);
+readings.SetSegment(first, first.AddHours(23), 1m);
+var daily = readings.Sum(Granularity.Day, berlin);
+Console.WriteLine(daily[first]); // 23
+
+var plan = readings.CreateAggregationPlan(Granularity.Day, berlin);
+var counts = readings.Count(plan);
+var means = readings.Average(plan);
+var monthly = daily.Sum(Granularity.Month);
+```
+
+A plan is immutable. Reuse it across profiles, numeric types, custom aggregators and independently read series with the same `Period`, `AlignMode`, source calendar rules and inclusive `MinDate` and `MaxDate`. Empty plans require empty inputs. Values and gaps may change inside the window. Build another plan when an endpoint moves. A plan captures no values or observation indices. The caller must synchronize writes to a series or its live views.
+
+| Target | Boundary |
+| --- | --- |
+| Five minutes through one hour | Elapsed UTC grid, preserving both occurrences of a repeated hour |
+| Half-day | Local midnight and noon |
+| Day and week | Local midnight, Monday for weeks |
+| Month, quarter, half-year and year | Local start of the corresponding calendar interval |
+
+Buckets include their start and exclude the next boundary. An ambiguous boundary uses its first occurrence. A missing boundary advances to the first valid instant. A skipped date contributes no bucket. Partial buckets are included and empty buckets are omitted. Each observation has equal weight, including each covered logical slot in a bounded series. Gaps contribute nothing.
+
+New series use UTC by default. A zoned result retains its provider, `CalendarId` and, when available, `CalendarVersion`. Calendar results store actual UTC boundary instants in sorted order. Reads, writes, segments and runs use the retained calendar. A strict daily lookup needs the instant of local day start. `PeriodGrid` describes canonical UTC grids only.
+
+Use a common provider and rule set for arithmetic or planned reuse. A zone name alone cannot establish compatibility. The native provider compares `TimeZoneInfo.HasSameRules`. The [NodaTime companion](nodatime.md) compares the retained `DateTimeZone` instances and their offset rules across the supported range. Views and snapshots keep the original provider. To change rules or split a calendar bucket, aggregate the original readings again. This also applies to moving a UTC daily total into a different zone. For example, daily totals can roll up to months in their retained calendar, while weeks may span two months. Summing daily averages does not compute a monthly average.
+
 ## Aggregation Functions
 
 Five built-in aggregation kinds are available, each with a convenience method:

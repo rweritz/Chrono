@@ -172,8 +172,10 @@ def tutorials(root, projects):
             code, marker, declaration = example.partition("public struct ")
             if marker:
                 declarations.append(marker + declaration)
-            program.append("{\n" + re.sub(r"^using Chrono[^;]*;", "", code, flags=re.M) + "\n}")
+            program.append("{\n" + re.sub(r"^using (?:Chrono[^;]*|NodaTime);", "", code, flags=re.M) + "\n}")
     imports = "".join(f"using {p.stem};\n" for p in projects)
+    if any(p.stem == "Chrono.TimeSeries.NodaTime" for p in projects):
+        imports += "using NodaTime;\n"
     if has_extensions:
         imports += "using Chrono.Testing;\n"
     write(sample / "Program.cs", imports + "\n".join(program + declarations))
