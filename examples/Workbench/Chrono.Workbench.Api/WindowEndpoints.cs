@@ -1,4 +1,3 @@
-using Chrono.TimeSeries.Formulas;
 using Chrono.Workbench.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Npgsql;
@@ -10,10 +9,9 @@ internal static class WindowEndpoints
 {
     public static Task<IResult> SheetAsync(
         Guid id, string? from, string? to, string? limit, string? cursor,
-        string? rollup, string? period, NpgsqlDataSource database, IDataProtectionProvider protection,
+        NpgsqlDataSource database, IDataProtectionProvider protection,
         CancellationToken token) =>
-        WindowAsync(new WindowTarget(id), from, to, limit, cursor, database, protection, token,
-            rollup == null && period == null ? null : new DisplayRollup(rollup ?? "", period ?? ""));
+        WindowAsync(new WindowTarget(id), from, to, limit, cursor, database, protection, token);
 
     public static Task<IResult> SeriesAsync(
         Guid id, string? version, string? from, string? to, string? limit, string? cursor,
@@ -32,7 +30,7 @@ internal static class WindowEndpoints
 
     private static async Task<IResult> WindowAsync(
         WindowTarget target, string? from, string? to, string? limit, string? cursor,
-        NpgsqlDataSource database, IDataProtectionProvider protection, CancellationToken token, DisplayRollup? rollup = null)
+        NpgsqlDataSource database, IDataProtectionProvider protection, CancellationToken token)
     {
         if (!PageCursor.TryPageSize(limit, 200, out int size))
         {
@@ -47,23 +45,14 @@ internal static class WindowEndpoints
 
         var scope = protection.CreateProtector("window.v2",
             $"{target.IsSeries}/{target.Id:D}/{target.PinnedVersionId:D}/{start:O}/{stop:O}");
-        var pages = new PageCursor(rollup == null ? scope :
-            scope.CreateProtector($"function={rollup.Function}", $"period={rollup.Period}"));
+        var pages = new PageCursor(scope);
         IResult? error = pages.Decode(cursor, out WindowPosition? position);
         if (error is not null)
         {
             return error;
         }
 
-        SheetWindow? window;
-        try
-        {
-            window = await SheetWindow.ReadAsync(database, target, start, stop, position, size + 1, token, rollup);
-        }
-        catch (FormulaException invalid)
-        {
-            return Problem(422, "invalid_rollup", invalid.Message);
-        }
+        var window = await SheetWindow.ReadAsync(database, target, start, stop, position, size + 1, token);
 
         if (window is null)
         {

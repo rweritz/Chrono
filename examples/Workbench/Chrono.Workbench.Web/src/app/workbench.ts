@@ -15,12 +15,11 @@ import { WindowColumn } from './api';
 import { VersionDialog } from './version-list';
 import { Library } from './library';
 import { SheetStore } from './sheet-store';
-import { SheetGrid } from './sheet-grid';
 import { StatusComponent } from './status';
 
 @Component({
   selector: 'chrono-app',
-  imports: [CdkDropList, NgTemplateOutlet, SheetGrid, StatusComponent, FormsModule, Icon, Library, MatButtonModule, MatDialogModule, MatMenuModule, MatTooltip],
+  imports: [CdkDropList, NgTemplateOutlet, StatusComponent, FormsModule, Icon, Library, MatButtonModule, MatDialogModule, MatMenuModule, MatTooltip],
   providers: [SheetStore],
   templateUrl: './workbench.html'
 })
@@ -43,11 +42,6 @@ export class Workbench {
   readonly sheet = inject(SheetStore);
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
   readonly marker = signal<number | null>(null);
-  readonly grid = signal(false);
-  readonly operations = ['sum', 'average', 'min', 'max', 'count'];
-  readonly targets = ['15m', '30m', '1h', '12h', '1d', '1w', '1mo', '3mo', '6mo', '1y'];
-  operation = 'sum';
-  period = '1d';
   title = '';
   from = '';
   to = '';
@@ -95,19 +89,17 @@ export class Workbench {
     this.viewport()?.nativeElement.scrollTo({ top: 0 });
   }
 
-  // Use the nearest visible header edge in either view. Grid columns
-  // outside its horizontal viewport need not be mounted.
   position(x: number | null) {
     const element = this.container().nativeElement;
     const bounds = element.getBoundingClientRect();
     this.marker.set(null);
     if (x == null || x < bounds.left || x > bounds.right) return;
     const columns = this.sheet.layout()?.columns ?? [];
-    const headers = element.querySelectorAll<HTMLElement>('th[data-column-id], .ag-header-cell[col-id]');
+    const headers = element.querySelectorAll<HTMLElement>('th[data-column-id]');
     let best = Infinity;
     let before: string | undefined;
     for (const header of headers) {
-      const id = header.dataset['columnId'] ?? header.getAttribute('col-id');
+      const id = header.dataset['columnId'];
       const index = columns.findIndex(c => c.id === id);
       if (index < 0) continue;
       const rect = header.getBoundingClientRect();
@@ -129,18 +121,8 @@ export class Workbench {
     this.marker.set(null);
   }
 
-  rollup(raw = false) {
-    const { from, to } = this.sheet.range();
-    this.sheet.navigate(0, {
-      ...(from && { from }), ...(to && { to }),
-      ...(!raw && { rollup: this.operation, period: this.period })
-    });
-  }
-
   dates() {
-    const { rollup, period } = this.sheet.range();
     this.sheet.navigate(0, {
-      ...(rollup && { rollup, period }),
       ...(this.from && { from: this.from + 'T00:00:00Z' }),
       ...(this.to && { to: this.to + 'T00:00:00Z' })
     });

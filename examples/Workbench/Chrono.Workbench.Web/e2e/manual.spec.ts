@@ -28,12 +28,7 @@ test('create and append UTC points by hand and remember the theme', async ({ pag
   await expect(add.locator('code')).toHaveText(name.toLowerCase().replace(' ', '_'));
   await add.click();
   await expect(page.getByRole('cell', { name: '-34.125', exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Grid', exact: true }).click();
-  const grid = page.locator('.ag-root-wrapper');
-  await expect(grid).toHaveCSS('background-color', 'rgb(13, 20, 38)');
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
-  await expect(grid).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await page.getByRole('button', { name: 'Table', exact: true }).click();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
   await page.getByRole('button', { name: 'Options for ' + name }).click();
   await page.getByRole('menuitem', { name: 'Update source' }).click();

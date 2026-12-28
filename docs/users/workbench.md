@@ -57,13 +57,13 @@ Select **New sheet** beside the title and enter a unique name. Use the title lis
 On upgrade, Workbench trims titles to 200 characters and adds numbered suffixes to duplicates. The sheets keep their columns and version selections.
 
 - Select a series to append it, or drag it to the insertion marker. A sheet holds up to 100 data columns. The UTC timestamp stays on the left.
-- To work by keyboard, use Tab to reach a series menu, choose **Insert at position…** and select the column to insert before. Use the column menu for **Move left**, **Move right** or **Remove column**. In **Grid**, you can also drag column headers.
-- Choose **Table** for an accessible table with **Previous page** and **Next page**, or **Grid** for continuous scrolling. Both views use the same columns and versions. Each page or block contains up to 200 rows, one per distinct recorded timestamp.
+- To work by keyboard, use Tab to reach a series menu, choose **Insert at position…** and select the column to insert before. Use the column menu for **Move left**, **Move right** or **Remove column**.
+- Use **Previous page** and **Next page** to browse the table. Each page contains up to 200 rows, one per distinct recorded timestamp.
 - To jump to a date, select **All dates** and set a UTC range. The start is included and the end is excluded. Leave either field blank for an open range.
 
 Workbench saves each layout change automatically. Wait for **Saved** before closing the tab. If another tab changed the sheet first, review the reloaded layout and choose **Reapply change** or **Discard change**.
 
-**Follow Current** selects the latest published version when you open a window. Scrolling, paging and switching views keep that snapshot. **Refresh to latest** updates all following columns together and preserves pins. Changing the range, applying a roll-up or saving a layout also starts a fresh window. If a paging cursor expires after 30 minutes, choose **Restart window**.
+**Follow Current** selects the latest published version when you open a window. Paging keeps that snapshot. **Refresh to latest** updates all following columns together and preserves pins. Changing the range or saving a layout also starts a fresh window. If a paging cursor expires after 30 minutes, choose **Restart window**.
 
 ### Organize the library
 
@@ -95,11 +95,9 @@ Editing opens the latest desired definition. Changing the policy saves a new rev
 
 ## Summarize by period
 
-For a temporary daily view, choose **Roll-up**, **average**, **1d** and **Apply**. The first Load file averages to 2.1 because both the measured zero and 4.2 count. Open the roll-up again and choose **Raw values** to return. This view creates no series or version.
+Create a formula such as `average(net_load, 1d)`. Use `sum`, `average`, `min`, `max` or `count`. Count gives the number of present points. Empty buckets are omitted.
 
-For a reusable result, create a formula such as `average(net_load, 1d)`. Use `sum`, `average`, `min`, `max` or `count`. Count gives the number of present points. Empty buckets are omitted.
-
-Choose a strictly coarser period along one of these paths. You may skip steps. A display roll-up must work for every column.
+Choose a strictly coarser period along one of these paths. You may skip steps.
 
 - `5m → 15m → 30m → 1h → 12h → 1d → 1w`
 - Follow the same path to `1d`, then `1mo → 3mo → 6mo → 1y`.
