@@ -9,28 +9,28 @@
 
 html {
   @include mat.theme((
-    color: mat.$green-palette,
+    color: mat.$blue-palette,
     typography: Inter,
     density: 0
   ));
   color-scheme: light;
   &[data-theme='dark'] { color-scheme: dark; }
 
-  // DocFX palette from Chrono 0.4.0, docs/templates/chrono/public/main.css.
-  --page: light-dark(#f7faf9, #10282e);
-  --surface: light-dark(#fff, #17343a);
-  --alt: light-dark(#eaf3f0, #1d4045);
-  --ink: light-dark(#17343a, #e1efeb);
-  --soft: light-dark(#486369, #abc5c1);
-  --line: light-dark(#c9dcd7, #34575a);
-  --accent: light-dark(#056d60, #71e4c8);
-  --hover: light-dark(#004a43, #b4fae7);
-  --hero: light-dark(#e0f1eb, #193b40);
-  --hero-text: light-dark(#102e35, #e1efeb);
-  --button: light-dark(#07695b, #71e4c8);
-  --button-text: light-dark(#fff, #10282e);
-  --code: light-dark(#edf5f2, #122e34);
-  --code-text: light-dark(#175c50, #91e6d1);
+  // Excribe palette shared with docs/templates/chrono/public/main.css.
+  --page: light-dark(#e6efff, #030612);
+  --surface: light-dark(#ffffff, #0d1426);
+  --alt: light-dark(#f3f7ff, #151f37);
+  --ink: light-dark(#101d39, #f8faff);
+  --soft: light-dark(#394967, #bac6df);
+  --line: light-dark(#344f8a40, #b6caff38);
+  --accent: light-dark(#2754bb, #8ebeff);
+  --hover: light-dark(#1556aa, #b6caff);
+  --hero: light-dark(#f3f7ff, #0e172c);
+  --hero-text: var(--ink);
+  --button: #3869ed;
+  --button-text: #ffffff;
+  --code: var(--surface);
+  --code-text: light-dark(#1556aa, #91c6ff);
   --danger: light-dark(#952231, #ffb6bc);
   --mat-sys-primary: var(--accent);
   --mat-sys-on-primary: var(--button-text);
@@ -40,9 +40,9 @@ html {
   --mat-sys-on-secondary-container: var(--ink);
   --mat-sys-surface-container-low: var(--surface);
   --mat-sys-surface-container-highest: var(--alt);
-  --mat-sys-inverse-surface: light-dark(#17343a, #e1efeb);
-  --mat-sys-inverse-on-surface: light-dark(#e1efeb, #17343a);
-  --mat-sys-inverse-primary: light-dark(#71e4c8, #056d60);
+  --mat-sys-inverse-surface: light-dark(#101d39, #f8faff);
+  --mat-sys-inverse-on-surface: light-dark(#f8faff, #101d39);
+  --mat-sys-inverse-primary: light-dark(#8ebeff, #2754bb);
   accent-color: var(--accent);
   --mat-sys-outline: var(--line);
   --mat-sys-outline-variant: var(--line);
@@ -59,7 +59,7 @@ input, select, button, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: transparent; padding: 0; }
 button:disabled { cursor: default; opacity: .5; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-::selection { background: var(--accent); color: var(--button-text); }
+::selection { background: var(--accent); color: var(--surface); }
 code { color: var(--code-text); }
 input:not([type=checkbox], [type=file]):focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 1px solid var(--accent);
@@ -147,7 +147,7 @@ wb-library {
     max-width: 100%;
     margin: 3px 0;
     padding: 1px 5px;
-    background: var(--code);
+    background: var(--alt);
     border-radius: 4px;
     font-size: 12px;
   }
@@ -162,7 +162,7 @@ wb-library {
   border-radius: 12px;
   overflow: hidden;
   margin: 24px;
-  box-shadow: 0 2px 6px #17343a05;
+  box-shadow: 0 2px 6px #101d3905;
 }
 .toolbar {
   background: var(--hero);
@@ -274,12 +274,12 @@ input, select, textarea {
   font-size: 13px;
 }
 .freshness, .failure { display: block; font-size: 12px; font-weight: 520; }
-.freshness { color: light-dark(#915212, #f1ce89); }
+.freshness { color: light-dark(#a64009, #ffbf8f); }
 .freshness[data-state=Current] { color: var(--accent); }
 .freshness[data-state=Failed], .failure { color: var(--danger); }
 wb-formula-dialog, wb-origin-dialog {
   overflow-wrap: anywhere;
-  pre { background: var(--code); color: var(--ink); border-radius: 10px; padding: 12px; white-space: pre-wrap; }
+  pre { background: var(--code); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 12px; white-space: pre-wrap; }
 }
 wb-origin-dialog p { margin: 8px 0; }
 .origin-link {
@@ -377,7 +377,7 @@ wb-import-dialog, wb-version-dialog { overflow-wrap: anywhere; }
   padding: 8px 16px;
   max-width: 260px;
   overflow-wrap: anywhere;
-  box-shadow: 0 6px 12px #17343a20;
+  box-shadow: 0 6px 12px #101d3920;
 }
 .sheet {
   position: relative;
@@ -425,7 +425,7 @@ wb-import-dialog, wb-version-dialog { overflow-wrap: anywhere; }
     &[aria-pressed=true] {
       color: var(--button-text);
       background: var(--button);
-      box-shadow: 0 1px 3px #17343a20;
+      box-shadow: 0 1px 3px #101d3920;
     }
   }
 }

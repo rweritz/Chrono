@@ -48,6 +48,7 @@ export class SheetGrid {
   readonly columns = input.required<WindowColumn[]>();
   readonly modules = [InfiniteRowModelModule, ColumnApiModule, DragAndDropModule, CellStyleModule];
   readonly theme = themeQuartz.withParams({
+    browserColorScheme: 'inherit',
     fontFamily: 'Inter, sans-serif', fontSize: 13, foregroundColor: 'var(--ink)', backgroundColor: 'var(--surface)',
     headerBackgroundColor: 'var(--alt)', accentColor: 'var(--accent)', borderColor: 'var(--line)',
     rowHoverColor: 'var(--alt)', wrapperBorder: false, wrapperBorderRadius: 0
