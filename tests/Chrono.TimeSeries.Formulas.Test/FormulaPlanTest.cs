@@ -98,6 +98,28 @@ public sealed class FormulaPlanTest
         source.Closed.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task RegisteredInputsAndPagesAgreeAcrossGapsAndRollupBoundaries()
+    {
+        var load = TimeSeries<double>.Create(Period.Hour);
+        var solar = TimeSeries<double>.Create(Period.Hour);
+        load[_start] = 5;
+        solar[_start] = 3;
+        load[_start.AddHours(1)] = 2;
+        var engine = new FormulaEngine();
+        engine.Register("load", load.WithMetadata(42), _load);
+        engine.Register("solar", solar, _solar);
+        var plan = engine.Compile("sum(load * solar + load, 1d)", new(MissingValuePolicy.UnionWithZero));
+        var source = new Source(Batch([new(_start, 5)], [new(_start, 3)]),
+            Batch([new(_start.AddHours(1), 2)], []));
+        var points = new List<Point>();
+        await foreach (var point in FormulaEngine.EvaluateAsync(plan, source))
+            points.Add(point);
+        points.Should().Equal(engine.Evaluate(plan).GetPoints());
+        points.Single().Value.Should().Be(22);
+        Assert.Throws<FormulaException>(() => engine.Evaluate("load * solar", new FormulaOptions(MissingValuePolicy.Throw)));
+    }
+
     private static SeriesBatch<double> Batch(Point[] load, Point[] solar) =>
         new(new Dictionary<Guid, IEnumerable<Point>> { [_load] = load, [_solar] = solar });
 

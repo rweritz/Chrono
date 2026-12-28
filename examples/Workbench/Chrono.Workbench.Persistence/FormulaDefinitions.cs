@@ -1,4 +1,3 @@
-using Chrono.TimeSeries.Named;
 using Chrono.TimeSeries.Formulas;
 using Chrono.TimeSeries;
 using Microsoft.Extensions.Logging;
@@ -30,7 +29,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
     private const int MaxPreviewPoints = 500;
     private const int MaxPreviewInputPoints = 500_000;
 
-    private sealed record Series(SeriesDescriptor Input, Guid? CurrentVersionId, Guid? DesiredRevisionId,
+    private sealed record Series(FormulaBinding Input, Guid? CurrentVersionId, Guid? DesiredRevisionId,
         int RevisionNumber, byte[]? Hash, Guid[] Dependencies, bool Archived);
 
     // One snapshot of the workspace's identity metadata, desired graph and current
@@ -40,7 +39,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         NpgsqlConnection connection, CancellationToken token)
     {
         await using var query = new NpgsqlCommand("""
-            SELECT s.id, s.formula_name, s.display_name, s.unit, s.period, s.current_version_id,
+            SELECT s.id, s.formula_name, s.unit, s.period, s.current_version_id,
                    f.id, coalesce(f.revision_number, 0), f.canonical_hash,
                    ARRAY(SELECT input_series_id FROM formula_dependency WHERE formula_revision_id = f.id),
                    s.archived
@@ -51,22 +50,22 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         var series = new Dictionary<Guid, Series>();
         while (await reader.ReadAsync(token))
         {
-            var input = new SeriesDescriptor(reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
-                reader.GetString(3), Enum.Parse<Period>(reader.GetString(4)));
+            var input = new FormulaBinding(reader.GetGuid(0), reader.GetString(1),
+                Enum.Parse<Period>(reader.GetString(3)), reader.GetString(2));
             series.Add(input.Id, new Series(input,
-                reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.IsDBNull(6) ? null : reader.GetGuid(6),
-                reader.GetInt32(7), reader.IsDBNull(8) ? null : reader.GetFieldValue<byte[]>(8),
-                reader.GetFieldValue<Guid[]>(9), reader.GetBoolean(10)));
+                reader.IsDBNull(4) ? null : reader.GetGuid(4), reader.IsDBNull(5) ? null : reader.GetGuid(5),
+                reader.GetInt32(6), reader.IsDBNull(7) ? null : reader.GetFieldValue<byte[]>(7),
+                reader.GetFieldValue<Guid[]>(8), reader.GetBoolean(9)));
         }
         return series;
     }
 
     private static CompiledFormula Bind(FormulaDraft draft, Dictionary<Guid, Series> catalog, Series? target)
     {
-        SeriesDescriptor? identity = target?.Input;
-        var active = new SeriesCatalog(catalog.Values.Where(s => !s.Archived).Select(s => s.Input));
+        FormulaBinding? identity = target?.Input;
+        var active = catalog.Values.Where(s => !s.Archived).Select(s => s.Input);
         var options = new FormulaOptions(FormulaData.ParsePolicy(draft.MissingValuePolicy), draft.Unit ?? identity?.Unit);
-        var bound = new FormulaEngine(active).Compile(draft.Expression, options);
+        var bound = FormulaEngine.FromBindings(active, checkUnits: true).Compile(draft.Expression, options);
 
         if ((draft.Period is not null && draft.Period != bound.OutputPeriod.ToString())
             || (draft.Alignment is not null && draft.Alignment != bound.Alignment)

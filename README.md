@@ -66,6 +66,46 @@ Operators `+`, `-`, `*` and `/` accept another series with the same period and n
 
 See the [migration guide](docs/users/time-series-types.md#migrating-from-the-previous-api) for the removed constructors, stepwise ranges and interfaces.
 
+## Application metadata
+
+With just Chrono.TimeSeries, attach your own properties and index the views using application keys.
+
+```csharp
+using Chrono.TimeSeries;
+
+var at = DateTimeOffset.UnixEpoch;
+var a = TimeSeries<double>.Create(Period.Hour);
+var b = TimeSeries<double>.Create(Period.Hour);
+a[at] = 8;
+b[at] = 3;
+
+var load = a.WithMetadata(new Sensor("Plant A/42", ["indoor", "main"]));
+var solar = b.WithMetadata(new Sensor("Roof-7", ["outdoor"]));
+var byDevice = new Dictionary<string, TimeSeries<double, Sensor>>
+{
+    [load.Metadata.DeviceId] = load,
+    [solar.Metadata.DeviceId] = solar
+};
+var indoor = byDevice.Values.Where(s => s.Metadata.Tags.Contains("indoor"));
+var net = (load - solar).WithMetadata(new { Label = "Net" });
+Console.WriteLine(net[at]); // 5
+
+public record Sensor(string DeviceId, string[] Tags);
+```
+
+A view retains the source and observes later writes. Arithmetic returns plain data so you choose the result metadata. See [metadata lifetime](docs/users/time-series-types.md#application-metadata).
+
+With Chrono.TimeSeries.Formulas, add the following statements before the record declaration. The aliases are independent of device IDs.
+
+```csharp
+var engine = new Chrono.TimeSeries.Formulas.FormulaEngine();
+engine.Register("load", load);
+engine.Register("solar", solar);
+Console.WriteLine(engine.Evaluate("load - solar")[at]); // 5
+```
+
+Generated IDs last for one registration. Supply persistent IDs when reusing plans across restarts. Existing Named catalogs retain unit checks through the catalog constructor.
+
 ## Extension packages
 
 | Package | Use it for |

@@ -28,6 +28,19 @@ var events = TimeSeries<double>.CreateIrregular(capacity: 500);
 - `MinDate` and `MaxDate` describe the earliest and latest present observations. Both throw `InvalidOperationException` for an empty series.
 - `Remove` returns whether the observation existed. `RemoveSegment(start, end)` deletes all observations in a half-open interval, including on irregular series. `Clear()` removes everything.
 
+## Application metadata
+
+Call `data.WithMetadata(properties)` on any `IReadOnlyTimeSeries<T>` to obtain a `TimeSeries<T, TMetadata>`. The core package supports records, anonymous types, dictionaries and value types. Use an ordinary dictionary keyed by any application identifier to organize views.
+
+```csharp
+var data = TimeSeries<decimal>.Create(Period.Hour);
+var device = data.WithMetadata(new { Key = "Plant A/42" });
+var tagged = data.WithMetadata(new Dictionary<string, string> { ["room"] = "lab" });
+data[DateTimeOffset.UnixEpoch] = 5m; // Both views now read 5.
+```
+
+Each view keeps its source alive without enumerating it. `Data` and `Metadata` are get-only. Reference-type metadata is shared, so mutations to the dictionary remain visible. Value types are stored by value. For a Named series, use `named.Data.WithMetadata(properties)` and keep its descriptor separately if needed.
+
 ## Segments and runs
 
 ```csharp

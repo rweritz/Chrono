@@ -1,21 +1,30 @@
-using Chrono.TimeSeries.Named;
-
 namespace Chrono.TimeSeries.Formulas;
 
 public sealed partial class FormulaEngine
 {
-    /// <summary>Compiles and evaluates an expression using the data in a double series catalog.</summary>
+    /// <summary>Registers a live input on a parameterless engine. Supply a stable ID to reuse persisted plans.</summary>
+    public Guid Register(string alias, IReadOnlyTimeSeries<double> data, Guid? id = null)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (_registered is null)
+            throw new InvalidOperationException("Register inputs on a parameterless FormulaEngine.");
+        var binding = new FormulaBinding(id ?? Guid.NewGuid(), alias, data.Period);
+        ((FormulaRegistry)Resolver).Add(binding);
+        _registered.Add(binding.Id, data);
+        return binding.Id;
+    }
+
+    internal Func<Guid, IReadOnlyTimeSeries<double>> Lookup => _lookup ??
+        throw new InvalidOperationException("Provide a double series catalog, a data resolver or a streaming data source.");
+
+    /// <summary>Compiles and evaluates an expression using the current in-memory inputs.</summary>
     public IReadOnlyTimeSeries<double> Evaluate(string expression, FormulaOptions? options = null,
         CancellationToken cancellationToken = default) =>
         Evaluate(Compile(expression, options), cancellationToken);
 
     /// <summary>Evaluates a compiled formula against this engine's in-memory catalog.</summary>
-    public IReadOnlyTimeSeries<double> Evaluate(CompiledFormula formula, CancellationToken cancellationToken = default)
-    {
-        if (_catalog is not SeriesCatalog<double> memory)
-            throw new InvalidOperationException("Provide a double series catalog, a data resolver or a streaming data source.");
-        return Evaluate(formula, memory.GetData, cancellationToken);
-    }
+    public IReadOnlyTimeSeries<double> Evaluate(CompiledFormula formula, CancellationToken cancellationToken = default) =>
+        Evaluate(formula, Lookup, cancellationToken);
 
     /// <summary>Evaluates a formula over the ordered observations of each source series.</summary>
     public static IReadOnlyTimeSeries<double> Evaluate(CompiledFormula formula,

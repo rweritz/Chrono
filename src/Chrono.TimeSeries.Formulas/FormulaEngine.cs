@@ -7,7 +7,7 @@ using Point = Chrono.TimeSeries.TimeSeriesPoint<double>;
 
 namespace Chrono.TimeSeries.Formulas;
 
-/// <summary>Configures missing operands and the result unit, required for series products and quotients.</summary>
+/// <summary>Configures missing operands and the result unit, required for checked series products and quotients.</summary>
 public sealed record FormulaOptions(MissingValuePolicy MissingValuePolicy = MissingValuePolicy.Intersection,
     string? OutputUnit = null);
 
@@ -22,13 +22,56 @@ public sealed class FormulaException(FormulaDiagnostic diagnostic) : Exception(d
 }
 
 /// <summary>Compiles arithmetic and rollups against a catalog and evaluates plans over ordered points.</summary>
-public sealed partial class FormulaEngine(ISeriesCatalog catalog)
+public sealed partial class FormulaEngine
 {
-    private readonly ISeriesCatalog _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+    internal IFormulaResolver Resolver { get; }
+    private readonly bool _checkUnits;
+    private readonly Dictionary<Guid, IReadOnlyTimeSeries<double>>? _registered;
+    private readonly Func<Guid, IReadOnlyTimeSeries<double>>? _lookup;
+
+    /// <summary>Creates an in-memory engine with unit checks disabled.</summary>
+    public FormulaEngine() : this(new FormulaRegistry(), false)
+    {
+        _registered = [];
+        _lookup = id => _registered[id];
+    }
+
+    /// <summary>Uses the live Named catalog with unit checks enabled, even for empty labels.</summary>
+    public FormulaEngine(ISeriesCatalog catalog)
+        : this(new CatalogResolver(catalog ?? throw new ArgumentNullException(nameof(catalog))), true)
+    {
+        if (catalog is ISeriesDataLookup<double> data)
+            _lookup = data.GetData;
+    }
+
+    private FormulaEngine(IFormulaResolver resolver, bool checkUnits)
+    {
+        Resolver = resolver;
+        _checkUnits = checkUnits;
+    }
+
+    /// <summary>Indexes bindings for compilation without points. Checked bindings require a non-null unit.</summary>
+    public static FormulaEngine FromBindings(IEnumerable<FormulaBinding> bindings, bool checkUnits = false)
+    {
+        ArgumentNullException.ThrowIfNull(bindings);
+        var registry = new FormulaRegistry();
+        foreach (var binding in bindings)
+        {
+            ArgumentNullException.ThrowIfNull(binding);
+            if (checkUnits && binding.Unit is null)
+                throw new ArgumentException("Checked bindings require a unit label.", nameof(bindings));
+            registry.Add(binding);
+        }
+        return new FormulaEngine(registry, checkUnits);
+    }
+
     internal const int LanguageVersion = 1;
 
-    /// <summary>Resolves series by name, checks units and grids, and creates a reusable execution plan.</summary>
-    public CompiledFormula Compile(string expression, FormulaOptions? options = null)
+    /// <summary>Resolves series by name, checks grids and configured unit rules, and creates a reusable execution plan.</summary>
+    public CompiledFormula Compile(string expression, FormulaOptions? options = null) =>
+        Compile(expression, options, Resolver.Resolve);
+
+    internal CompiledFormula Compile(string expression, FormulaOptions? options, Func<string, FormulaBinding?> resolve)
     {
         expression ??= "";
         if (Encoding.UTF8.GetByteCount(expression) > 16 * 1024)
@@ -40,7 +83,7 @@ public sealed partial class FormulaEngine(ISeriesCatalog catalog)
         CheckPolicy(policy);
 
         string? unit = string.IsNullOrWhiteSpace(outputUnit) ? null : outputUnit.Trim();
-        var parser = new FormulaParser(expression, _catalog, unit);
+        var parser = new FormulaParser(expression, resolve, unit, _checkUnits);
         var (tree, output, dependencies) = parser.Parse();
 
         // Spans belong to the entered text. Whitespace, redundant parentheses

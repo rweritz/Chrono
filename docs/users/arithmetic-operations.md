@@ -18,6 +18,10 @@ var net = TimeSeriesMath.Subtract(load, solar, MissingValuePolicy.UnionWithZero)
 Console.WriteLine(net[start.AddHours(1)]); // 8
 ```
 
+## Arithmetic with metadata
+
+Two [views](time-series-types.md#application-metadata) with the same numeric and metadata types support `+`, `-`, `*` and `/`. They require matching periods and intersect present timestamps. Custom read-only sources must enumerate observations in timestamp order. Results are plain series. Assign properties explicitly with `(load - solar).WithMetadata(new { Label = "Net" })`.
+
 ## Missing values
 
 `TimeSeriesMath.Add`, `Subtract`, `Multiply` and `Divide` accept an optional policy for pairs. The four operators use the default policy.

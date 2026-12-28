@@ -1,5 +1,4 @@
 using System.Globalization;
-using Chrono.TimeSeries.Named;
 using Parlot;
 using Parlot.Fluent;
 
@@ -9,7 +8,7 @@ internal sealed record FormulaShape(string Unit, Period Period, string Alignment
 
 // An iterative precedence parser over Parlot's scanner. Explicit stacks keep
 // even thousands of unclosed parentheses or unary signs off the call stack.
-internal sealed class FormulaParser(string text, ISeriesCatalog catalog, string? outputUnit)
+internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> resolve, string? outputUnit, bool checkUnits)
 {
     private readonly HashSet<Guid> _dependencies = [];
     private readonly List<Expression> _nodes = [];
@@ -83,7 +82,9 @@ internal sealed class FormulaParser(string text, ISeriesCatalog catalog, string?
 
         var output = _terms.Pop().Shape
             ?? throw Error("The result must be a time series.", 0, text.Length);
-        if (outputUnit != null && outputUnit != output.Unit)
+        if (!checkUnits)
+            output = output with { Unit = outputUnit ?? "" };
+        else if (outputUnit != null && outputUnit != output.Unit)
             throw Error("The output unit must match the inferred series unit.", 0, text.Length);
 
         var tree = new FormulaTree(FormulaEngine.LanguageVersion, [.. _nodes], [.. _offsets]);
@@ -110,11 +111,11 @@ internal sealed class FormulaParser(string text, ISeriesCatalog catalog, string?
                 _operators.Push(new Operator('(', start, Function: name.ToString()));
                 return false;
             }
-            if (!catalog.TryGet(name.ToString(), out var series))
+            if (resolve(name.ToString()) is not { } series)
                 throw Error("Unknown formula name.", start, name.Length);
             if (_dependencies.Add(series.Id) && _dependencies.Count > FormulaTree.MaxDependencies)
                 throw Error("Limit the formula to 100 distinct series.", start, name.Length);
-            Push(new Reference(series.Id), start, new FormulaShape(series.Unit, series.Period, series.Alignment), 1);
+            Push(new Reference(series.Id), start, new FormulaShape(series.Unit ?? "", series.Period, series.Alignment), 1);
             return true;
         }
 
@@ -177,6 +178,8 @@ internal sealed class FormulaParser(string text, ISeriesCatalog catalog, string?
         }
         if (left.Period != right.Period || left.Alignment != right.Alignment)
             throw Error("Series must have the same period and alignment.", op.Offset);
+        if (!checkUnits)
+            return left;
         if (op.Symbol is '+' or '-')
         {
             if (left.Unit != right.Unit)

@@ -3,23 +3,36 @@ using Chrono.TimeSeries.Named;
 namespace Chrono.TimeSeries.Formulas;
 
 /// <summary>Defines derived series over a catalog and evaluates them in dependency order.</summary>
-public sealed class CalculationGraph(SeriesCatalog<double> catalog)
+public sealed class CalculationGraph
 {
-    private sealed record Definition(SeriesDescriptor Series, CompiledFormula Formula);
+    private sealed record Definition(FormulaBinding Series, CompiledFormula Formula);
 
-    private readonly SeriesCatalog<double> _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+    private readonly FormulaEngine _engine;
+    private readonly Dictionary<string, FormulaBinding> _derived = new(StringComparer.Ordinal);
+
+    /// <summary>Creates a graph using checked Named inputs.</summary>
+    public CalculationGraph(SeriesCatalog<double> catalog) : this(new FormulaEngine(catalog)) { }
+
+    /// <summary>Uses the engine's live aliases, data lookup and unit mode.</summary>
+    public CalculationGraph(FormulaEngine engine) =>
+        _engine = engine ?? throw new ArgumentNullException(nameof(engine));
+
+    // Keep the original public graph contract at the boundary.
+    private static SeriesDescriptor Describe(FormulaBinding series) =>
+        new(series.Id, series.Name, series.Name, series.Unit ?? "", series.Period);
+
     private readonly Dictionary<Guid, Definition> _definitions = [];
 
     /// <summary>Creates a derived series or replaces its expression, preserving its identity, unit and period.</summary>
     public SeriesDescriptor Define(string name, string expression, FormulaOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (_catalog.TryGet(name, out _))
+        if (_engine.Resolver.Resolve(name) is not null)
             throw new ArgumentException("A source series already has this name.", nameof(name));
 
-        var available = new SeriesCatalog(_catalog.GetAll().Concat(_definitions.Values.Select(d => d.Series)));
-        var formula = new FormulaEngine(available).Compile(expression, options);
-        if (available.TryGet(name, out var series))
+        FormulaBinding? Resolve(string alias) => _derived.GetValueOrDefault(alias) ?? _engine.Resolver.Resolve(alias);
+        var formula = _engine.Compile(expression, options, Resolve);
+        if (_derived.TryGetValue(name, out var series))
         {
             if (WouldCreateCycle(series.Id, formula.Dependencies,
                     id => _definitions.TryGetValue(id, out var input) ? input.Formula.Dependencies : []))
@@ -28,10 +41,13 @@ public sealed class CalculationGraph(SeriesCatalog<double> catalog)
                 throw new FormulaException(new("The result must match the series unit and period.", 0, expression.Length));
         }
         else
-            series = new SeriesDescriptor(Guid.NewGuid(), name, name, formula.OutputUnit, formula.OutputPeriod);
+        {
+            series = new FormulaBinding(Guid.NewGuid(), name, formula.OutputPeriod, formula.OutputUnit);
+            _derived.Add(name, series);
+        }
 
         _definitions[series.Id] = new Definition(series, formula);
-        return series;
+        return Describe(series);
     }
 
     /// <summary>Checks whether any proposed input depends directly or transitively on the target.</summary>
@@ -54,11 +70,11 @@ public sealed class CalculationGraph(SeriesCatalog<double> catalog)
     /// <summary>Lists all derived series once, after their derived inputs.</summary>
     public IReadOnlyList<SeriesDescriptor> Plan()
     {
-        foreach (var source in _catalog.GetAll())
-            if (_definitions.ContainsKey(source.Id))
-                throw new InvalidOperationException($"A source now shares the derived series ID {source.Id}.");
+        foreach (var id in _engine.Resolver.Ids)
+            if (_definitions.ContainsKey(id))
+                throw new InvalidOperationException($"A source now shares the derived series ID {id}.");
         foreach (var derived in _definitions.Values)
-            if (_catalog.TryGet(derived.Series.Name, out _))
+            if (_engine.Resolver.Resolve(derived.Series.Name) is not null)
                 throw new InvalidOperationException($"A source now shares the derived series name '{derived.Series.Name}'.");
 
         var consumers = _definitions.Values
@@ -71,7 +87,7 @@ public sealed class CalculationGraph(SeriesCatalog<double> catalog)
         var plan = new List<SeriesDescriptor>(_definitions.Count);
         while (ready.TryDequeue(out Guid id))
         {
-            plan.Add(_definitions[id].Series);
+            plan.Add(Describe(_definitions[id].Series));
             foreach (Guid output in consumers[id])
                 if (--remaining[output] == 0)
                     ready.Enqueue(output);
@@ -101,7 +117,7 @@ public sealed class CalculationGraph(SeriesCatalog<double> catalog)
         cancellationToken.ThrowIfCancellationRequested();
         var results = new Dictionary<string, IReadOnlyTimeSeries<double>>(StringComparer.Ordinal);
         IReadOnlyTimeSeries<double> Resolve(Guid id) =>
-            _definitions.TryGetValue(id, out var definition) ? results[definition.Series.Name] : _catalog.GetData(id);
+            _definitions.TryGetValue(id, out var definition) ? results[definition.Series.Name] : _engine.Lookup(id);
 
         foreach (var series in Plan())
             results.Add(series.Name, FormulaEngine.Evaluate(_definitions[series.Id].Formula, Resolve, cancellationToken));
