@@ -1,4 +1,3 @@
-using Chrono.TimeSeries.Named;
 using Chrono.TimeSeries.Formulas;
 using Chrono.Workbench.Persistence;
 using Npgsql;
@@ -16,11 +15,11 @@ internal static class FormulaEndpoints
         group.MapPut("/series/{id:guid}/definition", UpdateAsync);
     }
 
-    private sealed record DraftRequest(string? Expression, string? Unit, string? MissingValuePolicy,
-        string? Period, string? Alignment, string? DisplayName, string? FormulaName,
+    private sealed record DraftRequest(string? Expression, string? MissingValuePolicy,
+        string? Period, string? Alignment, string? DisplayName,
         Guid? SeriesId, string? From, string? To)
     {
-        public FormulaDraft Draft => new(Expression ?? "", Unit, MissingValuePolicy ?? "Intersection", Period, Alignment);
+        public FormulaDraft Draft => new(Expression ?? "", MissingValuePolicy ?? "Intersection", Period, Alignment);
     }
 
     private static async Task<IResult> PreviewAsync(DraftRequest request, NpgsqlDataSource database, CancellationToken token)
@@ -62,12 +61,7 @@ internal static class FormulaEndpoints
         if (displayName.Length is 0 or > 200 || displayName.Contains('\0'))
             return Problem(422, "invalid_display_name", "Supply a display name of 1 to 200 characters.");
 
-        string name = request.FormulaName ?? "";
-        if (name.Length > 200 || !SeriesDescriptor.IsValidName(name))
-            return Problem(422, "invalid_formula_name",
-                "Use 1 to 200 lowercase letters, digits or underscores, starting with a letter.");
-
-        var identity = new DerivedIdentity(displayName, name, key);
+        var identity = new DerivedIdentity(displayName, key);
         return await SaveAsync(definitions.CreateAsync(identity, request.Draft, token), context.Response);
     }
 
@@ -107,7 +101,7 @@ internal static class FormulaEndpoints
             case FormulaSaveOutcome.Stale:
                 return StaleDefinition();
             case FormulaSaveOutcome.NameConflict:
-                return Problem(409, "name_conflict", "This display name or formula name is already in use.");
+                return Problem(409, "name_conflict", "This display name is already in use.");
             case FormulaSaveOutcome.KeyConflict:
                 return Problem(409, "idempotency_conflict", "This key was used for a different derived series request.");
         }

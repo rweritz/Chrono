@@ -10,7 +10,7 @@ async function source(page: Page, name: string, rows: string) {
   const response = await page.request.post('/api/v1/series/imports', {
     headers: { 'Idempotency-Key': randomUUID() },
     multipart: {
-      displayName: name, unit: 'kW', period: 'Hour', alignment: 'UTC', timestampColumn: 'time', valueColumn: 'value',
+      displayName: name, period: 'Hour', alignment: 'UTC', timestampColumn: 'time', valueColumn: 'value',
       file: { name: 'hourly.csv', mimeType: 'text/csv', buffer: Buffer.from('time,value\n' + rows) }
     }
   });

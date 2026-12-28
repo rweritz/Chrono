@@ -25,6 +25,15 @@ import { StatusComponent } from './status';
   templateUrl: './workbench.html'
 })
 export class Workbench {
+  readonly dark = signal(document.documentElement.dataset['theme'] === 'dark');
+
+  toggleTheme() {
+    this.dark.update(value => !value);
+    const theme = this.dark() ? 'dark' : 'light';
+    document.documentElement.dataset['theme'] = theme;
+    localStorage.setItem('chrono.theme', theme);
+  }
+
   readonly originDialog = OriginDialog;
   private readonly viewContainerRef = inject(ViewContainerRef);
   readonly dialog = inject(MatDialog);
@@ -61,8 +70,8 @@ export class Workbench {
     });
   }
 
-  importCsv(seriesId?: string) {
-    this.dialog.open(ImportDialog, { data: seriesId ?? null, width: '580px', maxWidth: '96vw' })
+  openSource(seriesId?: string, manual = false) {
+    this.dialog.open(ImportDialog, { data: { seriesId, manual }, width: '580px', maxWidth: '96vw' })
       .afterClosed().subscribe((result?: ImportResult) => {
         if (!result) return;
         if (!seriesId) this.library().search(result.displayName);

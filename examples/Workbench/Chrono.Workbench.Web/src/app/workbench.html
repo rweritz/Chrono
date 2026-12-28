@@ -3,12 +3,17 @@
   <strong>Chrono</strong><span>Workbench</span>
   <button matButton="outlined" [disabled]="!sheet.layout() || sheet.editingBlocked()"
           (click)="formula()"><wb-icon name="formula"/>New formula</button>
-  <button matButton="filled" (click)="importCsv()"><wb-icon name="upload"/>Import CSV</button>
+  <button matButton="outlined" (click)="openSource()"><wb-icon name="upload"/>Import CSV</button>
+  <button matButton="filled" (click)="openSource(undefined, true)"><wb-icon name="add"/>New series</button>
+  <button class="icon" (click)="toggleTheme()" [attr.aria-label]="dark() ? 'Switch to light theme' : 'Switch to dark theme'"
+          [matTooltip]="dark() ? 'Light theme' : 'Dark theme'">
+    <wb-icon [name]="dark() ? 'sun' : 'moon'"/>
+  </button>
 </header>
 
 <main>
   <aside aria-label="Series library">
-    <wb-library (drag)="position($event)" (edit)="$event.kind === 'Source' ? importCsv($event.id) : formula($event.id, $event.displayName)"/>
+    <wb-library (drag)="position($event)" (edit)="$event.kind === 'Source' ? openSource($event.id) : formula($event.id, $event.displayName)"/>
   </aside>
   <section class="sheet" aria-label="Calculation sheet" #container
            cdkDropList id="sheet-drop" [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="drop($event)">
@@ -151,8 +156,11 @@
         <div class="empty">
           <img src="sheet.svg" alt="" width="216" height="145">
           <h2>Start your calculation sheet</h2>
-          <p>Import a CSV, then select a series from the library to see its values here.</p>
-          <button matButton="outlined" (click)="importCsv()"><wb-icon name="upload"/>Import CSV</button>
+          <p>Create a series or import a CSV, then select a series from the library to see its values here.</p>
+          <div class="empty-actions">
+            <button matButton="filled" (click)="openSource(undefined, true)"><wb-icon name="add"/>Create series</button>
+            <button matButton="outlined" (click)="openSource()"><wb-icon name="upload"/>Import CSV</button>
+          </div>
         </div>
       }
     } @else if (sheet.busy()) {
@@ -188,7 +196,7 @@
     <div>
       <span class="column-title" [title]="column.displayName">
         {{ column.displayName }} @if (column.archived) { (Archived) }
-      </span> <small>{{ column.unit }}</small>
+      </span>
       @if (column.resolvedVersionId; as version) {
         <span class="version" [matTooltip]="'Version ' + version">
           {{ column.selection === 'Pinned' ? 'Pinned' : 'Follow Current' }} · {{ version.slice(0, 8) }}
@@ -208,7 +216,7 @@
         @if (column.kind === 'Derived') {
           <button mat-menu-item (click)="formula(column.seriesId, column.displayName)">Edit formula</button>
         } @else {
-          <button mat-menu-item (click)="importCsv(column.seriesId)">Update source</button>
+          <button mat-menu-item (click)="openSource(column.seriesId)">Update source</button>
         }
       }
       <button mat-menu-item [disabled]="i === 0" (click)="sheet.move(column.id, i - 1)">Move left</button>

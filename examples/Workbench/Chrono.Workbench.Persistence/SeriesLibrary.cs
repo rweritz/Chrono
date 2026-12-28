@@ -4,7 +4,7 @@ using NpgsqlTypes;
 namespace Chrono.Workbench.Persistence;
 
 public sealed record SeriesSummary(
-    Guid Id, string DisplayName, string FormulaName, string Kind, string Unit,
+    Guid Id, string DisplayName, string FormulaName, string Kind,
     string Period, string Alignment, bool Archived, Guid? CurrentVersionId,
     Guid? DesiredFormulaRevisionId, string? Freshness);
 
@@ -15,7 +15,7 @@ public enum SeriesEditOutcome { Saved, Missing, Archived, NameConflict }
 public static class SeriesLibrary
 {
     private const string SelectSeries = """
-        SELECT s.id, s.display_name, s.formula_name, s.kind, s.unit, s.period, s.alignment, s.archived,
+        SELECT s.id, s.display_name, s.formula_name, s.kind, s.period, s.alignment, s.archived,
                s.current_version_id, s.desired_formula_revision_id, c.freshness
         FROM time_series s LEFT JOIN calculation_state c ON c.series_id = s.id
 
@@ -82,9 +82,9 @@ public static class SeriesLibrary
 
     private static SeriesSummary ReadSummary(NpgsqlDataReader reader) => new(
         reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
-        reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetBoolean(7),
-        reader.IsDBNull(8) ? null : reader.GetGuid(8),
-        reader.IsDBNull(9) ? null : reader.GetGuid(9), reader.IsDBNull(10) ? null : reader.GetString(10));
+        reader.GetString(4), reader.GetString(5), reader.GetBoolean(6),
+        reader.IsDBNull(7) ? null : reader.GetGuid(7),
+        reader.IsDBNull(8) ? null : reader.GetGuid(8), reader.IsDBNull(9) ? null : reader.GetString(9));
 
     public static async Task<List<SeriesSummary>> SearchAsync(
         NpgsqlDataSource database, string search, bool includeArchived,

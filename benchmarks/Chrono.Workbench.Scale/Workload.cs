@@ -23,9 +23,9 @@ internal sealed partial class Fixture
         var definitions = new FormulaDefinitions(database);
         for (int i = SourceCount; i < SeriesCount; i++)
         {
-            var input = i < SourceCount + 2 ? sources.Single(s => s.Id == _series[i % 2]).FormulaName : $"d{i - 2}";
-            var saved = await definitions.CreateAsync(new($"Derived {i}", $"d{i}", Guid.NewGuid()),
-                new($"{input} + 1", "kW", "Intersection"), default);
+            var input = i < SourceCount + 2 ? sources.Single(s => s.Id == _series[i % 2]).FormulaName : $"derived_{i - 2}";
+            var saved = await definitions.CreateAsync(new($"Derived {i}", Guid.NewGuid()),
+                new($"{input} + 1", "Intersection"), default);
             Require(saved.Outcome == FormulaSaveOutcome.Accepted, "Formula was not accepted.");
             _series[i] = saved.SeriesId;
         }

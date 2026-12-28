@@ -11,7 +11,6 @@ async function mapCsv(page: Page, name: string, rows: string) {
   await page.getByLabel('Timestamp column').selectOption('time, UTC');
   await page.getByLabel('Value column').selectOption('measurement');
   await page.getByLabel('Series name').fill(name);
-  await page.getByLabel('Unit').fill('kPa');
   await page.getByRole('button', { name: 'Import series' }).click();
 }
 

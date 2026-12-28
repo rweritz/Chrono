@@ -160,7 +160,7 @@ public class ImportTest(WorkbenchFixture fixture)
         JsonElement item = (await FindSeriesAsync()).Should().ContainSingle().Which;
         item.GetProperty("id").GetGuid().Should().Be(original.SeriesId!.Value);
         item.GetProperty("currentVersionId").GetGuid().Should().Be(original.VersionId!.Value);
-        item.GetProperty("unit").GetString().Should().Be("kW");
+        item.TryGetProperty("unit", out _).Should().BeFalse();
         item.GetProperty("period").GetString().Should().Be("Hour");
         item.GetProperty("alignment").GetString().Should().Be("UTC");
         await using var count = fixture.Database.CreateCommand("SELECT count(*) FROM time_series_version WHERE series_id = $1");
@@ -278,8 +278,8 @@ public class ImportTest(WorkbenchFixture fixture)
             WITH attempt AS (
                 INSERT INTO publication_attempt (id, idempotency_key, status) VALUES ($1, $2, 'Running') RETURNING id
             ), reservation AS (
-                INSERT INTO source_import (attempt_id, display_name, unit, period, alignment)
-                SELECT id, $3, 'kW', 'Hour', 'UTC' FROM attempt
+                INSERT INTO source_import (attempt_id, display_name, period, alignment)
+                SELECT id, $3, 'Hour', 'UTC' FROM attempt
             ), payload AS (
                 INSERT INTO point_payload (id, attempt_id) SELECT gen_random_uuid(), id FROM attempt RETURNING id
             )

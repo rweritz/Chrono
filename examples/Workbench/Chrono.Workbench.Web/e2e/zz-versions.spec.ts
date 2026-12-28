@@ -36,7 +36,6 @@ async function source(page: Page, month: string, rows: string) {
   await page.getByRole('button', { name: 'Import CSV' }).first().click();
   await csv(page, rows);
   await dialog(page).getByLabel('Series name').fill(name);
-  await dialog(page).getByLabel('Unit').fill('kPa');
   await dialog(page).getByRole('button', { name: 'Import series' }).click();
   await page.getByRole('button', { name: 'Add ' + name + ' to sheet' }).click();
   await expect(header(page, name)).toHaveAttribute('data-version', /.+/);
@@ -54,7 +53,6 @@ async function formula(page: Page, input: string) {
   const name = 'twice_' + randomUUID().slice(0, 8);
   await page.getByRole('button', { name: 'New formula' }).click();
   await dialog(page).getByLabel('Series name').fill(name);
-  await dialog(page).getByLabel('Formula name').fill(name);
   await dialog(page).getByLabel('Search series').fill(input);
   await dialog(page).getByRole('button', { name: 'Insert ' + input }).click();
   const expression = dialog(page).getByLabel('Expression');
@@ -162,7 +160,7 @@ test('paging holds a snapshot across propagation, refresh and reload preserve th
   const { name: intermediate, reference } = await formula(page, name);
   const input = header(page, intermediate);
   const originalInput = await input.getAttribute('data-version');
-  const { name: result } = await formula(page, intermediate);
+  const { name: result, reference: intermediateName } = await formula(page, intermediate);
   const columns = header(page, result);
   const calculated = await columns.getAttribute('data-version');
   await page.getByRole('button', { name: 'Add ' + result + ' to sheet' }).click();
@@ -207,10 +205,10 @@ test('paging holds a snapshot across propagation, refresh and reload preserve th
     [0, updatedInput, updated, 'Correction'], [1, originalInput, original, 'Initial']
   ] as const) {
     await menu(page, result, 'View origin', index);
-    await expect(dialog(page)).toContainText(intermediate + ' * 2');
+    await expect(dialog(page)).toContainText(intermediateName + ' * 2');
     await expect(dialog(page)).toContainText(/Formula revision [0-9a-f-]{36}/);
     await expect(dialog(page)).toContainText('Evaluator 1');
-    await dialog(page).getByRole('button', { name: 'View input ' + intermediate }).click();
+    await dialog(page).getByRole('button', { name: 'View input ' + intermediateName }).click();
     await expect(dialog(page)).toContainText(reference + ' * 2');
     await expect(dialog(page)).toContainText(inputVersion!);
     await dialog(page).getByRole('button', { name: 'View input ' + reference }).click();

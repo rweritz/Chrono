@@ -48,11 +48,10 @@ public sealed partial class FormulaApiTest : IAsyncLifetime
     public async Task PreviewAndSaveAgreeOnSourceSpansAndRejectInvalidContractsBeforePersistence()
     {
         var load = await ImportAsync("Load");
-        var price = await ImportAsync("Price", unit: "EUR");
         var daily = await ImportAsync("Daily", period: "Day");
         string left = load.FormulaName + " + ";
-        foreach (string expression in new[] { left + "unknown", left + ")", left + price.FormulaName,
-            left + daily.FormulaName, $"{load.FormulaName} * {load.FormulaName}", "42" })
+        foreach (string expression in new[] { left + "unknown", left + ")",
+            left + daily.FormulaName, "42" })
         {
             var preview = await PreviewAsync(expression);
             preview.Points.Should().BeEmpty();
@@ -91,7 +90,7 @@ public sealed partial class FormulaApiTest : IAsyncLifetime
         string expression = $"{a.FormulaName} - {b.FormulaName} * 2";
         var preview = await PreviewAsync(expression);
         preview.Diagnostics.Should().BeEmpty();
-        (preview.Unit, preview.Period, preview.Alignment).Should().Be(("kW", "Hour", "UTC"));
+        (preview.Period, preview.Alignment).Should().Be(("Hour", "UTC"));
         preview.Inputs.Should().BeEquivalentTo(new[] { Version(a), Version(b) });
         preview.Points.Should().Equal(new FormulaPoint(Start, 0), new FormulaPoint(Start.AddHours(3), -8));
 
@@ -288,8 +287,8 @@ public sealed partial class FormulaApiTest : IAsyncLifetime
         (await RunAsync()).Should().BeTrue();
         Guid version = (await FindAsync("net")).CurrentVersionId!.Value;
         string ratio = $"{source.FormulaName} / {source.FormulaName}";
-        (await PreviewAsync(ratio, 0, 1, "kW")).Points.Should().Equal(new FormulaPoint(Start, 1));
-        var diagnostic = (await PreviewAsync(ratio, 5000, 5001, "kW")).Diagnostics.Single();
+        (await PreviewAsync(ratio, 0, 1)).Points.Should().Equal(new FormulaPoint(Start, 1));
+        var diagnostic = (await PreviewAsync(ratio, 5000, 5001)).Diagnostics.Single();
         diagnostic.At.Should().Be(Start.AddHours(5000));
 
         var (_, tag) = await OpenAsync(initial.SeriesId);
@@ -363,19 +362,19 @@ public sealed partial class FormulaApiTest : IAsyncLifetime
     private static FormulaInputVersion Version(SeriesSummary series) =>
         new(series.Id, series.CurrentVersionId!.Value, series.FormulaName);
 
-    private async Task<SeriesSummary> ImportAsync(string name, string rows = OnePoint, string period = "Hour", string unit = "kW")
+    private async Task<SeriesSummary> ImportAsync(string name, string rows = OnePoint, string period = "Hour")
     {
-        await ImportCsv.PublishAsync(Client, name, rows, period, unit);
+        await ImportCsv.PublishAsync(Client, name, rows, period);
         return await FindAsync(name);
     }
 
     private async Task<SeriesSummary> FindAsync(string name) =>
         (await Client.GetFromJsonAsync<Library>($"/api/v1/series?search={name}"))!.Items.Single(i => i.DisplayName == name);
 
-    private async Task<FormulaPreview> PreviewAsync(string expression, int from = 0, int to = 4, string? unit = null)
+    private async Task<FormulaPreview> PreviewAsync(string expression, int from = 0, int to = 4)
     {
         using var response = await Client.PostAsJsonAsync("/api/v1/formula-previews",
-            new { expression, unit, from = Start.AddHours(from), to = Start.AddHours(to) });
+            new { expression, from = Start.AddHours(from), to = Start.AddHours(to) });
         response.StatusCode.Should().Be(HttpStatusCode.OK, "the server returned {0}", await response.Content.ReadAsStringAsync());
         return (await response.Content.ReadFromJsonAsync<FormulaPreview>())!;
     }
@@ -384,7 +383,7 @@ public sealed partial class FormulaApiTest : IAsyncLifetime
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/series/derived")
         {
-            Content = JsonContent.Create(new { displayName = name, formulaName = name, expression })
+            Content = JsonContent.Create(new { displayName = name, expression })
         };
         request.Headers.Add("Idempotency-Key", key.ToString());
         return await Client.SendAsync(request);
@@ -410,7 +409,7 @@ public sealed partial class FormulaApiTest : IAsyncLifetime
     {
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/series/{series}/definition")
         {
-            Content = JsonContent.Create(new { expression, unit = "kW" })
+            Content = JsonContent.Create(new { expression })
         };
         if (tag is not null)
             request.Headers.Add("If-Match", tag);

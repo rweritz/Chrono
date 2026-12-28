@@ -6,12 +6,12 @@ const api = '/api/v1';
 const from = '2040-04-01';
 const to = '2040-04-06';
 
-async function source(page: Page, displayName: string, values: (number | null)[], unit = 'kPa'): Promise<Series> {
+async function source(page: Page, displayName: string, values: (number | null)[]): Promise<Series> {
   const rows = values.flatMap((value, i) => value === null ? [] : ['2040-04-0' + (i + 1) + 'T00:00:00Z,' + value]);
   const response = await page.request.post(api + '/series/imports', {
     headers: { 'Idempotency-Key': randomUUID() },
     multipart: {
-      displayName, unit, period: 'Day', alignment: 'UTC', timestampColumn: 'time', valueColumn: 'value',
+      displayName, period: 'Day', alignment: 'UTC', timestampColumn: 'time', valueColumn: 'value',
       file: { name: 'data.csv', mimeType: 'text/csv', buffer: Buffer.from('time,value\n' + rows.join('\n')) }
     }
   });
@@ -27,7 +27,6 @@ async function start(page: Page, name: string) {
   await page.getByRole('button', { name: 'New formula' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Series name').fill(name);
-  await dialog.getByLabel('Formula name').fill(name);
   await dialog.getByLabel('From (UTC, inclusive)').fill(from);
   await dialog.getByLabel('To (UTC, exclusive)').fill(to);
   return dialog;
@@ -37,7 +36,6 @@ test('preview locates diagnostics, cancels obsolete drafts and preserves exact s
   const id = randomUUID().slice(0, 8);
   const a = await source(page, 'Left ' + id, [3, 0, null, 2]);
   const b = await source(page, 'Right ' + id, [5, 0, 7]);
-  const c = await source(page, 'Temperature ' + id, [18], 'K');
   const dialog = await start(page, 'draft_' + id);
   const expression = dialog.getByLabel('Expression');
   const preview = dialog.getByRole('button', { name: 'Preview', exact: true });
@@ -45,16 +43,6 @@ test('preview locates diagnostics, cancels obsolete drafts and preserves exact s
   await dialog.getByLabel('Search series').fill(a.displayName);
   await dialog.getByRole('button', { name: 'Insert ' + a.displayName }).click();
   await expect(expression).toHaveValue(a.formulaName);
-  await expression.fill(a.formulaName + ' + unknown');
-  await preview.click();
-  await expect(issue).toContainText(/unknown formula name/i);
-  await issue.getByRole('button').click();
-  expect(await expression.evaluate((field: HTMLTextAreaElement) =>
-    field.value.slice(field.selectionStart, field.selectionEnd))).toBe('unknown');
-
-  await expression.fill(a.formulaName + ' + ' + c.formulaName);
-  await preview.click();
-  await expect(issue).toContainText(/units/i);
   await expression.fill(a.formulaName + ' + (');
   await dialog.getByRole('button', { name: 'Save formula' }).click();
   await expect(issue).toContainText('Position');

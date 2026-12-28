@@ -6,10 +6,10 @@ using NpgsqlTypes;
 
 namespace Chrono.Workbench.Persistence;
 
-public sealed record FormulaDraft(string Expression, string? Unit, string MissingValuePolicy,
+public sealed record FormulaDraft(string Expression, string MissingValuePolicy,
     string? Period = null, string? Alignment = null);
 
-public sealed record DerivedIdentity(string DisplayName, string FormulaName, Guid CreationKey);
+public sealed record DerivedIdentity(string DisplayName, Guid CreationKey);
 
 public sealed record FormulaInputVersion(Guid SeriesId, Guid VersionId, string FormulaName);
 
@@ -17,7 +17,7 @@ public sealed record FormulaInputVersion(Guid SeriesId, Guid VersionId, string F
 public readonly record struct FormulaPoint(DateTime At, double Value);
 
 public sealed record FormulaPreview(FormulaDiagnostic[] Diagnostics, List<FormulaPoint> Points,
-    FormulaInputVersion[] Inputs, string? Unit, string? Period, string? Alignment);
+    FormulaInputVersion[] Inputs, string? Period, string? Alignment);
 
 public enum FormulaSaveOutcome { Accepted, NoChange, Missing, Stale, NameConflict, KeyConflict }
 
@@ -39,7 +39,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         NpgsqlConnection connection, CancellationToken token)
     {
         await using var query = new NpgsqlCommand("""
-            SELECT s.id, s.formula_name, s.unit, s.period, s.current_version_id,
+            SELECT s.id, s.formula_name, s.period, s.current_version_id,
                    f.id, coalesce(f.revision_number, 0), f.canonical_hash,
                    ARRAY(SELECT input_series_id FROM formula_dependency WHERE formula_revision_id = f.id),
                    s.archived
@@ -51,11 +51,11 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         while (await reader.ReadAsync(token))
         {
             var input = new FormulaBinding(reader.GetGuid(0), reader.GetString(1),
-                Enum.Parse<Period>(reader.GetString(3)), reader.GetString(2));
+                Enum.Parse<Period>(reader.GetString(2)));
             series.Add(input.Id, new Series(input,
-                reader.IsDBNull(4) ? null : reader.GetGuid(4), reader.IsDBNull(5) ? null : reader.GetGuid(5),
-                reader.GetInt32(6), reader.IsDBNull(7) ? null : reader.GetFieldValue<byte[]>(7),
-                reader.GetFieldValue<Guid[]>(8), reader.GetBoolean(9)));
+                reader.IsDBNull(3) ? null : reader.GetGuid(3), reader.IsDBNull(4) ? null : reader.GetGuid(4),
+                reader.GetInt32(5), reader.IsDBNull(6) ? null : reader.GetFieldValue<byte[]>(6),
+                reader.GetFieldValue<Guid[]>(7), reader.GetBoolean(8)));
         }
         return series;
     }
@@ -64,14 +64,14 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
     {
         FormulaBinding? identity = target?.Input;
         var active = catalog.Values.Where(s => !s.Archived).Select(s => s.Input);
-        var options = new FormulaOptions(FormulaData.ParsePolicy(draft.MissingValuePolicy), draft.Unit ?? identity?.Unit);
-        var bound = FormulaEngine.FromBindings(active, checkUnits: true).Compile(draft.Expression, options);
+        var options = new FormulaOptions(FormulaData.ParsePolicy(draft.MissingValuePolicy));
+        var bound = FormulaEngine.FromBindings(active).Compile(draft.Expression, options);
 
         if ((draft.Period is not null && draft.Period != bound.OutputPeriod.ToString())
             || (draft.Alignment is not null && draft.Alignment != bound.Alignment)
-            || (identity is not null && (identity.Unit != bound.OutputUnit || identity.Period != bound.OutputPeriod
+            || (identity is not null && (identity.Period != bound.OutputPeriod
                 || identity.Alignment != bound.Alignment)))
-            throw Invalid(draft, "The result must match the series unit, period and alignment.");
+            throw Invalid(draft, "The result must match the series period and alignment.");
 
         // Only desired revisions constrain edits. Historical definitions have no graph edges here.
         if (identity is not null && CalculationGraph.WouldCreateCycle(
@@ -99,7 +99,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         {
             bound = Bind(draft, catalog, target);
             if (from is null || to is null)
-                return new FormulaPreview([], [], [], bound.OutputUnit, bound.OutputPeriod.ToString(), bound.Alignment);
+                return new FormulaPreview([], [], [], bound.OutputPeriod.ToString(), bound.Alignment);
 
             inputs = bound.Dependencies.Select(inputId =>
             {
@@ -123,11 +123,11 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
                         break;
                 }
             }
-            return new FormulaPreview([], points, inputs, bound.OutputUnit, bound.OutputPeriod.ToString(), bound.Alignment);
+            return new FormulaPreview([], points, inputs, bound.OutputPeriod.ToString(), bound.Alignment);
         }
         catch (FormulaException error)
         {
-            return new FormulaPreview([error.Diagnostic], [], inputs, bound?.OutputUnit, bound?.OutputPeriod.ToString(), bound?.Alignment);
+            return new FormulaPreview([error.Diagnostic], [], inputs, bound?.OutputPeriod.ToString(), bound?.Alignment);
         }
     }
 
@@ -205,13 +205,12 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         Guid seriesId, DerivedIdentity creation, CompiledFormula bound, CancellationToken token)
     {
         await using var replay = new NpgsqlCommand("""
-            SELECT f.series_id, s.creation_display_name = $2 AND s.formula_name = $3 AND f.canonical_hash = $4
+            SELECT f.series_id, s.creation_display_name = $2 AND f.canonical_hash = $3
             FROM formula_revision f JOIN time_series s ON s.id = f.series_id
             WHERE f.creation_key = $1
             """, connection);
         replay.Parameters.AddWithValue(creation.CreationKey);
         replay.Parameters.AddWithValue(creation.DisplayName);
-        replay.Parameters.AddWithValue(creation.FormulaName);
         replay.Parameters.AddWithValue(bound.Hash);
         Guid? existing = null;
         await using (var reader = await replay.ExecuteReaderAsync(token))
@@ -227,15 +226,13 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
             return await ResultAsync(connection, original, FormulaSaveOutcome.Accepted, token);
 
         await using var create = new NpgsqlCommand("""
-            INSERT INTO time_series (id, display_name, creation_display_name, formula_name, kind, unit, period, alignment)
-            SELECT $1, $2, $2, $3, 'Derived', $4, $5, $6
+            INSERT INTO time_series (id, display_name, creation_display_name, formula_name, kind, period, alignment)
+            SELECT $1, $2, $2, next_formula_name($2), 'Derived', $3, $4
             WHERE NOT EXISTS (SELECT FROM source_import WHERE display_name = $2)
             ON CONFLICT DO NOTHING
             """, connection);
         create.Parameters.AddWithValue(seriesId);
         create.Parameters.AddWithValue(creation.DisplayName);
-        create.Parameters.AddWithValue(creation.FormulaName);
-        create.Parameters.AddWithValue(bound.OutputUnit);
         create.Parameters.AddWithValue(bound.OutputPeriod.ToString());
         create.Parameters.AddWithValue(bound.Alignment);
         if (await create.ExecuteNonQueryAsync(token) == 0)

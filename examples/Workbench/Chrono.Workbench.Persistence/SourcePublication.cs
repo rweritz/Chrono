@@ -74,12 +74,11 @@ public sealed class SourcePublication(NpgsqlDataSource database, ILogger<SourceP
         if (initial)
         {
             await using var create = new NpgsqlCommand("""
-                INSERT INTO time_series (id, formula_name, display_name, unit, period, alignment)
-                SELECT $2, $3, display_name, unit, period, alignment FROM source_import WHERE attempt_id = $1
+                INSERT INTO time_series (id, formula_name, display_name, period, alignment)
+                SELECT $2, next_formula_name(display_name), display_name, period, alignment FROM source_import WHERE attempt_id = $1
                 """, connection, transaction);
             create.Parameters.AddWithValue(attemptId);
             create.Parameters.AddWithValue(seriesId);
-            create.Parameters.AddWithValue($"s_{seriesId:N}");
             await create.ExecuteNonQueryAsync(token);
         }
 

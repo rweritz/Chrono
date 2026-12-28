@@ -48,9 +48,9 @@ export class SheetGrid {
   readonly columns = input.required<WindowColumn[]>();
   readonly modules = [InfiniteRowModelModule, ColumnApiModule, DragAndDropModule, CellStyleModule];
   readonly theme = themeQuartz.withParams({
-    fontFamily: 'Inter, sans-serif', fontSize: 13, foregroundColor: '#17213b',
-    headerBackgroundColor: '#f4f6fb', accentColor: '#404fd5', borderColor: '#e0e5ed',
-    rowHoverColor: '#eff2fe', wrapperBorder: false, wrapperBorderRadius: 0
+    fontFamily: 'Inter, sans-serif', fontSize: 13, foregroundColor: 'var(--ink)', backgroundColor: 'var(--surface)',
+    headerBackgroundColor: 'var(--alt)', accentColor: 'var(--accent)', borderColor: 'var(--line)',
+    rowHoverColor: 'var(--alt)', wrapperBorder: false, wrapperBorderRadius: 0
   });
   readonly size = blockSize;
   readonly defaults: ColDef<Row> = { sortable: false, lockPinned: true, minWidth: 240, cellDataType: false };

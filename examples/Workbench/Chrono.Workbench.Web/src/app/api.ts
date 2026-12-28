@@ -9,7 +9,6 @@ interface SeriesMetadata {
   freshness: 'Current' | 'Recalculating' | 'Failed' | 'Stale' | null;
   currentVersionId: string | null;
   displayName: string;
-  unit: string;
   period: string;
 }
 
@@ -53,7 +52,6 @@ export interface FormulaPreview {
   diagnostics: FormulaDiagnostic[];
   points: { at: string; value: number }[];
   inputs: FormulaInput[];
-  unit: string;
   period: string;
 }
 
@@ -63,7 +61,6 @@ export interface Definition {
   missingValuePolicy: MissingValuePolicy;
   desiredFormulaRevisionId: string;
   expression: string;
-  unit: string;
 }
 
 export interface FormulaSave extends SeriesStatus {

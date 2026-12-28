@@ -11,7 +11,7 @@ public sealed record WindowTarget(Guid Id, bool IsSeries = false, Guid? PinnedVe
 public sealed record ColumnVersion(Guid Id, Guid SeriesId, Guid? VersionId, bool Pinned);
 public sealed record WindowPosition(DateTime After, ColumnVersion[] Columns);
 public sealed record WindowColumn(
-    Guid Id, Guid SeriesId, string DisplayName, string Unit, string Period, string Alignment,
+    Guid Id, Guid SeriesId, string DisplayName, string Period, string Alignment,
     Guid? ResolvedVersionId, Guid? CurrentVersionId, string Kind, string? Freshness, Guid? PinnedVersionId, bool Archived = false)
 {
     public string Selection => PinnedVersionId.HasValue ? "Pinned" : "FollowCurrent";
@@ -47,7 +47,7 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
                 UNION ALL
                 SELECT * FROM unnest(@ids, @series, @versions, @pinned) WITH ORDINALITY
             )
-            SELECT c.id, s.id, s.display_name, s.unit, s.period, s.alignment,
+            SELECT c.id, s.id, s.display_name, s.period, s.alignment,
                    v.id, s.current_version_id, v.point_payload_id, s.kind, state.freshness, c.pinned, s.archived
             FROM resource
             LEFT JOIN selected c ON true
@@ -84,27 +84,27 @@ public sealed record SheetWindow(List<WindowColumn> Columns, List<WindowRow> Row
                     break; // An existing sheet with no columns.
                 }
 
-                bool pinned = reader.GetBoolean(11);
-                if (pinned && reader.IsDBNull(6))
+                bool pinned = reader.GetBoolean(10);
+                if (pinned && reader.IsDBNull(5))
                 {
                     return null; // A single-series pin must belong to this identity.
                 }
 
                 Guid id = reader.GetGuid(0);
-                string sourcePeriod = reader.GetString(4);
+                string sourcePeriod = reader.GetString(3);
                 if (rollup != null && !FormulaRollups.Supports(Enum.Parse<Period>(sourcePeriod), period))
                     throw new FormulaException(new(
                         $"Choose a strictly coarser period compatible with every column. Cannot roll up {sourcePeriod} to {period}.", 0, 0));
 
                 columns.Add(new WindowColumn(
-                    id, reader.GetGuid(1), reader.GetString(2), rollup?.Function == "count" ? "count" : reader.GetString(3),
+                    id, reader.GetGuid(1), reader.GetString(2),
                     rollup == null ? sourcePeriod : period.ToString(),
-                    reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetGuid(6),
-                    reader.IsDBNull(7) ? null : reader.GetGuid(7), reader.GetString(9),
-                    reader.IsDBNull(10) ? null : reader.GetString(10), pinned ? reader.GetGuid(6) : null, reader.GetBoolean(12)));
-                if (!reader.IsDBNull(8))
+                    reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetGuid(5),
+                    reader.IsDBNull(6) ? null : reader.GetGuid(6), reader.GetString(8),
+                    reader.IsDBNull(9) ? null : reader.GetString(9), pinned ? reader.GetGuid(5) : null, reader.GetBoolean(11)));
+                if (!reader.IsDBNull(7))
                 {
-                    payloads.Add(id, reader.GetGuid(8));
+                    payloads.Add(id, reader.GetGuid(7));
                 }
             }
             while (await reader.ReadAsync(token));

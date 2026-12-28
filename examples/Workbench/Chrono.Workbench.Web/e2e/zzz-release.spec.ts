@@ -8,7 +8,7 @@ async function input(page: Page, name: string, rows: string) {
   const response = await page.request.post(api + '/series/imports', {
     headers: { 'Idempotency-Key': randomUUID() },
     multipart: {
-      displayName: name, unit: 'kW', period: 'Hour', alignment: 'UTC', timestampColumn: 'time', valueColumn: 'value',
+      displayName: name, period: 'Hour', alignment: 'UTC', timestampColumn: 'time', valueColumn: 'value',
       file: { name: 'hourly.csv', mimeType: 'text/csv', buffer: Buffer.from('time,value\n' + rows) }
     }
   });
@@ -41,7 +41,6 @@ test('sparse daily totals survive a failed policy change, upstream retry, reload
   const create = async (name: string, expression: string, preview: string[]) => {
     await page.getByRole('button', { name: 'New formula' }).click();
     await dialog.getByLabel('Series name').fill(name);
-    await dialog.getByLabel('Formula name').fill(name);
     await dialog.getByLabel('Expression').fill(expression);
     await dialog.getByLabel('From (UTC, inclusive)').fill('2038-05-01');
     await dialog.getByLabel('To (UTC, exclusive)').fill('2038-05-04');
@@ -109,7 +108,7 @@ test('sparse daily totals survive a failed policy change, upstream retry, reload
   await dialog.getByLabel('Bucket period').selectOption('1mo');
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(cells).toHaveText(['3', '2', '2']);
-  await expect(header(total)).toContainText('count');
+  await expect(page.getByRole('button', { name: 'count · 1mo' })).toBeVisible();
   await expect(header(total)).toHaveAttribute('data-version', published!);
   await page.reload();
   await expect(cells).toHaveText(corrected);

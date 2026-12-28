@@ -9,6 +9,19 @@ namespace Chrono.Workbench.Test;
 public sealed partial class FormulaApiTest
 {
     [Fact]
+    public async Task FormulaNamesComeFromTheDisplayNameAndStayUniqueAcrossSeriesKinds()
+    {
+        var source = await ImportAsync("Hallo1 Test");
+        source.FormulaName.Should().Be("hallo1_test");
+        await CreateAsync("Hallo1 Test!", "hallo1_test + 1");
+        (await FindAsync("Hallo1 Test!")).FormulaName.Should().Be("hallo1_test_a");
+        (await ImportAsync("HALLO1 Test")).FormulaName.Should().Be("hallo1_test_b");
+        (await ImportAsync("123")).FormulaName.Should().Be("series_123");
+        (await ImportAsync("123 Test-A  B")).FormulaName.Should().Be("series_123_testa__b");
+        (await ImportAsync("!!!")).FormulaName.Should().Be("series");
+    }
+
+    [Fact]
     public async Task RenamingAndArchivingPreserveFormulaBindingsHistoryAndReservedNames()
     {
         var source = await ImportAsync("Load");
@@ -46,7 +59,8 @@ public sealed partial class FormulaApiTest
         window!.Columns.Single().Archived.Should().BeTrue();
         window.Rows.Single().Values[pending.SeriesId].Should().Be(1);
         using var reserved = await CreateRequestAsync("peak", source.FormulaName, Guid.NewGuid());
-        reserved.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        reserved.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await FindAsync("peak")).FormulaName.Should().Be("peak_a");
     }
 
     [Fact]
@@ -56,7 +70,7 @@ public sealed partial class FormulaApiTest
         string url = $"/api/v1/series/{series.Id}";
         var imports = new SourceImports(Database);
         var reservation = await imports.ReserveAsync(Guid.NewGuid(),
-            new SourceDescription("Reserved", "kW", TimeSeries.Period.Hour), CancellationToken.None);
+            new SourceDescription("Reserved", TimeSeries.Period.Hour), CancellationToken.None);
         using var rename = await Client.PutAsJsonAsync($"{url}/display-name", new { displayName = "Reserved" });
         rename.StatusCode.Should().Be(HttpStatusCode.Conflict);
         await imports.FailAsync(reservation!.AttemptId, "Cancelled");
