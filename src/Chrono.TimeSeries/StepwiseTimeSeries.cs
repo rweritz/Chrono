@@ -34,17 +34,20 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
         T initialValue, AlignMode alignMode = AlignMode.Strict)
         : this(period, logicalRangeStart.UtcTicks, logicalRangeEnd.UtcTicks, initialValue, alignMode) { }
 
+    /// <summary>Fills the inclusive range using elapsed UTC slots through the hour and strict local boundaries thereafter.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public StepwiseTimeSeries(Granularity period, DateTimeOffset logicalRangeStart, DateTimeOffset logicalRangeEnd,
+        T initialValue, AlignMode alignMode = AlignMode.Strict, TimeZoneInfo? timeZone = null)
+        : this(period, logicalRangeStart.UtcTicks, logicalRangeEnd.UtcTicks, initialValue, alignMode,
+            NativeCalendar.For(timeZone)) { }
+
     internal StepwiseTimeSeries(Granularity period, long logicalRangeStart, long logicalRangeEnd,
-        T initialValue, AlignMode alignMode)
+        T initialValue, AlignMode alignMode, SeriesCalendar? calendar = null)
     {
         if (period == Granularity.NonStandard)
             throw new NotSupportedException("Bounded coverage requires a regular grid.");
 
-        Storage = TimeSeries<T>.Create(period, new TimeSeriesOptions
-        {
-            Profile = TimeSeriesProfile.MemoryEfficient,
-            AlignMode = alignMode
-        });
+        Storage = new(period, TimeSeriesProfile.MemoryEfficient, alignMode, 0, calendar);
         var first = Storage.KeyFromTicks(logicalRangeStart);
         var last = Storage.KeyFromTicks(logicalRangeEnd);
         if (last < first)
@@ -63,7 +66,7 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
 
     // Take ownership only of a fresh result. Sharing a sparse mutable series would allow hole-producing removes.
     internal static StepwiseTimeSeries<T> FromResult(TimeSeries<T> result, AggregationPlan? plan = null) =>
-        IsContiguous(result, plan) ? new(result, result.GetPoints().First().Value)
+        IsContiguous(result, plan) ? new(result, result.GetValues().First())
             : throw new InvalidOperationException("The result cannot represent a nonempty contiguous range.");
 
     private static bool IsContiguous(TimeSeries<T> series, AggregationPlan? plan = null)
@@ -79,8 +82,8 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
             return series.Count == plan.Buckets.Length;
 
         // Calendar grids can skip dates. Compare real boundaries instead of assuming a fixed stride.
-        DateTimeOffset? next = series.MinDate;
-        foreach (var run in series.GetRuns())
+        DateTimeOffset? next = new DateTimeOffset(series.MinUtcTicks, TimeSpan.Zero);
+        foreach (var run in series.GetUtcRuns())
         {
             if (next != run.StartInclusive)
                 return false;
@@ -93,7 +96,7 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     public static bool TryCreate(TimeSeries<T> source, [NotNullWhen(true)] out StepwiseTimeSeries<T>? result)
     {
         ArgumentNullException.ThrowIfNull(source);
-        result = IsContiguous(source) ? new(source.Snapshot(), source[source.MinDate]) : null;
+        result = IsContiguous(source) ? new(source.Snapshot(), source.GetAtTicks(source.MinUtcTicks)) : null;
         return result is not null;
     }
 
@@ -103,7 +106,9 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     public AlignMode AlignMode => Storage.AlignMode;
     /// <summary>Storage strategy of the covered grid.</summary>
     public TimeSeriesProfile Profile => Storage.Profile;
-    /// <summary>Calendar inherited from a zoned aggregation.</summary>
+    /// <inheritdoc/>
+    public TimeZoneInfo? TimeZone => Storage.TimeZone;
+    /// <inheritdoc/>
     public string? CalendarId => Storage.CalendarId;
     /// <summary>Version of the calendar rules, if available.</summary>
     public string? CalendarVersion => Storage.CalendarVersion;
@@ -120,7 +125,7 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     /// <inheritdoc/>
     public int LogicalSlotCount => Count;
     /// <inheritdoc/>
-    public int ChangePointCount => GetChangePoints().Count();
+    public int ChangePointCount => GetUtcChangePoints().Count();
     /// <inheritdoc/>
     public T this[DateTimeOffset timestamp]
     {
@@ -170,6 +175,10 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
 
     /// <inheritdoc/>
     public IEnumerable<TimeSeriesPoint<T>> GetPoints() => Storage.GetPoints();
+    /// <inheritdoc/>
+    public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => Storage.GetUtcPoints();
+    /// <inheritdoc/>
+    public IEnumerable<T> GetValues() => Storage.GetValues();
 
     /// <summary>Enumerates maximal constant runs.</summary>
     public IEnumerable<TimeSeriesRun<T>> GetRuns() => Storage.GetRuns();
@@ -177,13 +186,19 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     /// <inheritdoc/>
     public IEnumerable<TimeSeriesPoint<T>> GetChangePoints()
     {
+        foreach (var point in GetUtcChangePoints())
+            yield return new(Storage.Project(point.Timestamp), point.Value);
+    }
+
+    internal IEnumerable<TimeSeriesPoint<T>> GetUtcChangePoints()
+    {
         TimeSeriesRun<T> last = default;
-        foreach (var run in GetRuns())
+        foreach (var run in Storage.GetUtcRuns())
         {
             yield return new(run.StartInclusive, run.Value);
             last = run;
         }
-        var end = MaxDate;
+        var end = new DateTimeOffset(Storage.MaxUtcTicks, TimeSpan.Zero);
         if (last.StartInclusive != end)
             yield return new(end, last.Value);
     }

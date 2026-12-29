@@ -8,8 +8,19 @@ internal abstract class SeriesCalendar
     internal abstract string Id { get; }
     internal abstract string? Version { get; }
     internal abstract bool SameRules(SeriesCalendar other);
-    internal abstract DateTime ToLocal(DateTimeOffset instant);
+    internal abstract TimeSpan GetOffset(DateTimeOffset instant);
+
     internal abstract DateTimeOffset Resolve(DateTime local);
+
+    private DateTimeOffset NominalStart(DateTimeOffset instant, Granularity period)
+    {
+        var local = new DateTimeOffset(instant.UtcTicks + GetOffset(instant).Ticks, TimeSpan.Zero);
+        return PeriodGeometry.FloorToBucket(local, period);
+    }
+
+    // ToOffset rejects sub-minute offsets, offsets outside ±14 hours and local
+    // dates outside the BCL range. ConvertTime would clamp overflowing dates.
+    internal DateTimeOffset Project(DateTimeOffset utc) => utc.ToOffset(GetOffset(utc));
 
     internal static bool Compatible(SeriesCalendar? a, SeriesCalendar? b) =>
         ReferenceEquals(a, b) || (a is not null && b is not null && a.SameRules(b));
@@ -18,8 +29,7 @@ internal abstract class SeriesCalendar
     // boundary, never the resolved instant (a missing midnight may resolve to 01:00).
     internal IEnumerable<DateTimeOffset> Boundaries(DateTimeOffset first, Granularity period)
     {
-        var local = new DateTimeOffset(ToLocal(first).Ticks, TimeSpan.Zero);
-        var nominal = PeriodGeometry.FloorToBucket(local, period);
+        var nominal = NominalStart(first, period);
         var last = PeriodGeometry.FloorToBucket(DateTimeOffset.MaxValue, period);
         DateTimeOffset? previous = null;
         while (true)
@@ -48,22 +58,23 @@ internal abstract class SeriesCalendar
 
     internal void Validate(DateTimeOffset timestamp, Granularity period)
     {
-        if (Boundaries(timestamp, period).First() != timestamp)
+        if (Resolve(NominalStart(timestamp, period).DateTime) != timestamp)
             throw new ArgumentException($"Expected a {period} boundary in {Id}.", nameof(timestamp));
     }
 }
 
 internal sealed class NativeCalendar(TimeZoneInfo zone) : SeriesCalendar
 {
-    private readonly TimeZoneInfo _zone = zone;
-    internal override bool IsUtc => _zone.HasSameRules(TimeZoneInfo.Utc);
-    internal override string Id => _zone.Id;
+    internal static NativeCalendar? For(TimeZoneInfo? zone) => zone is null ? null : new(zone);
+
+    internal TimeZoneInfo Zone { get; } = zone;
+    internal override bool IsUtc => Zone.HasSameRules(TimeZoneInfo.Utc);
+    internal override string Id => Zone.Id;
     internal override string? Version => null;
     internal override bool SameRules(SeriesCalendar other) =>
-        other is NativeCalendar native && _zone.HasSameRules(native._zone);
+        other is NativeCalendar native && Zone.HasSameRules(native.Zone);
 
-    internal override DateTime ToLocal(DateTimeOffset instant) =>
-        new(checked(instant.UtcTicks + _zone.GetUtcOffset(instant).Ticks), DateTimeKind.Unspecified);
+    internal override TimeSpan GetOffset(DateTimeOffset instant) => Zone.GetUtcOffset(instant);
 
     internal override DateTimeOffset Resolve(DateTime local)
     {
@@ -95,6 +106,6 @@ internal sealed class NativeCalendar(TimeZoneInfo zone) : SeriesCalendar
         return new(after, TimeSpan.Zero);
     }
 
-    private long Offset(long utc) => _zone.GetUtcOffset(new DateTimeOffset(utc, TimeSpan.Zero)).Ticks;
+    private long Offset(long utc) => Zone.GetUtcOffset(new DateTimeOffset(utc, TimeSpan.Zero)).Ticks;
     private static bool InRange(long ticks) => (ulong)ticks <= (ulong)DateTime.MaxValue.Ticks;
 }

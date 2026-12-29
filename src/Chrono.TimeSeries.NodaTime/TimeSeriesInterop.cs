@@ -103,7 +103,10 @@ public static class TimeSeriesInterop
         public Instant MaxDate => Source.MaxDate;
         public T this[Instant timestamp] => Source[timestamp];
         public bool TryGetValue(Instant timestamp, out T value) => Source.TryGetValue(timestamp, out value);
+        public DateTimeZone TimeZone => Source.TimeZone;
         public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => Source.GetPoints();
+        public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => Source.GetZonedPoints();
+        public IEnumerable<T> GetValues() => Source.GetValues();
     }
 
     private sealed class ReadOnlyNativeView<T>(TimeSeries<T> source) : IReadOnlyTimeSeries<T>
@@ -120,6 +123,9 @@ public static class TimeSeriesInterop
         public DateTimeOffset MaxDate => Source.MaxDate;
         public T this[DateTimeOffset timestamp] => Source[timestamp];
         public bool TryGetValue(DateTimeOffset timestamp, out T value) => Source.TryGetValue(timestamp, out value);
+        public TimeZoneInfo? TimeZone => Source.TimeZone;
         public IEnumerable<TimeSeriesPoint<T>> GetPoints() => Source.GetPoints();
+        public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => Source.GetUtcPoints();
+        public IEnumerable<T> GetValues() => Source.GetValues();
     }
 }

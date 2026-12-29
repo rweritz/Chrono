@@ -17,9 +17,9 @@ public sealed class AggregationPlan
     public Granularity SourcePeriod { get; }
     /// <summary>Required input alignment.</summary>
     public AlignMode AlignMode { get; }
-    /// <summary>First included observation, or null for an empty window.</summary>
+    /// <summary>First included observation in UTC, or null for an empty window.</summary>
     public DateTimeOffset? MinDate { get; }
-    /// <summary>Last included observation, or null for an empty window.</summary>
+    /// <summary>Last included observation in UTC, or null for an empty window.</summary>
     public DateTimeOffset? MaxDate { get; }
     /// <summary>Output granularity.</summary>
     public Granularity TargetPeriod { get; }
@@ -81,8 +81,9 @@ public sealed class AggregationPlan
         where T : struct, INumber<T>
     {
         RequireCompatibleRollup(source, calendar);
-        return new(source.Period, source.AlignMode, source.Calendar, source.Count == 0 ? null : source.MinDate,
-            source.Count == 0 ? null : source.MaxDate, targetPeriod, calendar);
+        return new(source.Period, source.AlignMode, source.Calendar,
+            source.Count == 0 ? null : new(source.MinUtcTicks, TimeSpan.Zero),
+            source.Count == 0 ? null : new(source.MaxUtcTicks, TimeSpan.Zero), targetPeriod, calendar);
     }
 
     private static void RequireCompatibleRollup<T>(TimeSeries<T> source, SeriesCalendar? calendar)
@@ -97,7 +98,8 @@ public sealed class AggregationPlan
         RequireCompatibleRollup(source, Calendar);
         if (SourcePeriod != source.Period || AlignMode != source.AlignMode ||
             !SeriesCalendar.Compatible(_sourceCalendar, source.Calendar) ||
-            (source.Count == 0 ? MinDate.HasValue : MinDate != source.MinDate || MaxDate != source.MaxDate))
+            (source.Count == 0 ? MinDate.HasValue
+                : MinDate?.UtcTicks != source.MinUtcTicks || MaxDate?.UtcTicks != source.MaxUtcTicks))
             throw new InvalidOperationException("Source grid, calendar or observation window does not match the plan.");
     }
 }

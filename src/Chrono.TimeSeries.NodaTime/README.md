@@ -11,11 +11,13 @@ var berlin = DateTimeZoneProviders.Tzdb["Europe/Berlin"];
 var start = berlin.AtStartOfDay(new LocalDate(2026, 3, 29)).ToInstant();
 var end = berlin.AtStartOfDay(new LocalDate(2026, 3, 30)).ToInstant();
 
-var readings = NodaTimeSeries<decimal>.Create(Granularity.Hour);
+var readings = NodaTimeSeries<decimal>.Create(Granularity.Hour, timeZone: berlin);
 readings.SetSegment(start, end, 1m);
-var plan = readings.CreateAggregationPlan(Granularity.Day, berlin);
+var plan = readings.CreateAggregationPlan(Granularity.Day);
 var daily = readings.Sum(plan);
-Console.WriteLine(daily[start]);           // 23
+var point = daily.GetZonedPoints().Single();
+Console.WriteLine(point.Timestamp); // 2026-03-29T00:00:00 Europe/Berlin (+01)
+Console.WriteLine(daily.GetValues().Single()); // 23
 Console.WriteLine(readings.Count(plan)[start]); // 23
 var monthly = daily.Sum(Granularity.Month); // Inherits Berlin rules
 
@@ -25,6 +27,10 @@ readings.Remove(start);
 Console.WriteLine(nativeView.Count); // 22
 Console.WriteLine(snapshot.Count);   // 23
 ```
+
+Pass `timeZone:` to either factory or the bounded constructor. `TimeZone` defaults to `DateTimeZone.Utc`. Bounds, runs, lookups, change-points and `GetPoints()` use `Instant`. Each `GetZonedPoints()` reading carries a `ZonedDateTime` and a value. Both this enumeration and `GetValues()` are lazy.
+
+Native views of NodaTime rules expose a null `TimeZone` because a matching name cannot guarantee equivalent rules. They retain the provider, ID and version. `GetPoints()` uses the retained offset where representable. Use `GetUtcPoints()` for UTC or for historical offsets with seconds. A NodaTime view of native rules uses an adapter built from the original `TimeZoneInfo`.
 
 All storage profiles use the same tick precision as .NET. Instants outside UTC years 1 through 9999 or containing fractions of a 100-nanosecond tick are rejected even with truncating alignment. `CreateIrregular()` accepts exact instants without a grid. Use `NodaStepwiseTimeSeries<T>` for a nonempty inclusive range where every grid position has a value.
 

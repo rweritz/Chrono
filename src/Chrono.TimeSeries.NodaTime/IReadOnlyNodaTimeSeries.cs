@@ -6,6 +6,9 @@ namespace Chrono.TimeSeries.NodaTime;
 /// <summary>A single observation at an absolute instant.</summary>
 public readonly record struct NodaTimeSeriesPoint<T>(Instant Timestamp, T Value);
 
+/// <summary>A local reading with its zone, offset and unambiguous instant.</summary>
+public readonly record struct ZonedTimeSeriesPoint<T>(ZonedDateTime Timestamp, T Value);
+
 /// <summary>Adjacent equal observations. A null end exceeds the representable range.</summary>
 public readonly record struct NodaTimeSeriesRun<T>(Instant StartInclusive, Instant? EndExclusive, T Value);
 
@@ -18,6 +21,8 @@ public interface IReadOnlyNodaTimeSeries<T> where T : struct, INumber<T>
     TimeSeriesProfile Profile => TimeSeriesProfile.Performance;
     /// <summary>How input timestamps are aligned.</summary>
     AlignMode AlignMode => AlignMode.Strict;
+    /// <summary>The series zone, UTC by default, or null if the provider cannot supply a NodaTime zone.</summary>
+    DateTimeZone? TimeZone => CalendarId is null ? DateTimeZone.Utc : null;
     /// <summary>Calendar identifier for zoned results, if present.</summary>
     string? CalendarId => null;
     /// <summary>Calendar rule version, when available.</summary>
@@ -34,4 +39,13 @@ public interface IReadOnlyNodaTimeSeries<T> where T : struct, INumber<T>
     T this[Instant timestamp] { get; }
     /// <summary>Enumerates observations in ascending order, skipping gaps.</summary>
     IEnumerable<NodaTimeSeriesPoint<T>> GetPoints();
+    /// <summary>Projects each instant into the retained zone, in observation order.</summary>
+    IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints()
+    {
+        var zone = TimeZone ?? throw new NotSupportedException("No time zone rules are available.");
+        foreach (var point in GetPoints())
+            yield return new(point.Timestamp.InZone(zone), point.Value);
+    }
+    /// <summary>Enumerates present values in instant order, including zeros.</summary>
+    IEnumerable<T> GetValues() => GetPoints().Select(p => p.Value);
 }

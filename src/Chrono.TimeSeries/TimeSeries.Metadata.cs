@@ -33,6 +33,8 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     /// <inheritdoc/>
     public TimeSeriesProfile Profile => Data.Profile;
     /// <inheritdoc/>
+    public TimeZoneInfo? TimeZone => Data.TimeZone;
+    /// <inheritdoc/>
     public string? CalendarId => Data.CalendarId;
     /// <inheritdoc/>
     public string? CalendarVersion => Data.CalendarVersion;
@@ -48,6 +50,10 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     public bool TryGetValue(DateTimeOffset timestamp, out T value) => Data.TryGetValue(timestamp, out value);
     /// <inheritdoc/>
     public IEnumerable<TimeSeriesPoint<T>> GetPoints() => Data.GetPoints();
+    /// <inheritdoc/>
+    public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => Data.GetUtcPoints();
+    /// <inheritdoc/>
+    public IEnumerable<T> GetValues() => Data.GetValues();
 
     /// <summary>Adds matching observations.</summary>
     public static TimeSeries<T> operator +(TimeSeries<T, TMetadata> left, TimeSeries<T, TMetadata> right) =>

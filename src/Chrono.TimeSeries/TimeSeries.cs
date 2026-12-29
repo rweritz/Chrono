@@ -14,7 +14,8 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     private readonly SortedArrayStorage<T>? _sorted;
     private readonly PeriodGeometry.SlotGrid _grid;
 
-    private TimeSeries(Granularity period, TimeSeriesProfile profile, AlignMode alignment, int capacity)
+    internal TimeSeries(Granularity period, TimeSeriesProfile profile, AlignMode alignment, int capacity,
+        SeriesCalendar? calendar = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(capacity);
         if (!Enum.IsDefined(profile))
@@ -23,6 +24,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
             throw new ArgumentOutOfRangeException(nameof(alignment));
 
         Profile = profile;
+        Calendar = calendar;
         if (period == Granularity.NonStandard)
         {
             if (alignment != AlignMode.Strict)
@@ -32,7 +34,13 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         }
 
         _grid = new(period, alignment);
-        if (profile == TimeSeriesProfile.Performance)
+        if (UsesCalendarGrid)
+        {
+            if (alignment != AlignMode.Strict)
+                throw new ArgumentException("Local calendar grids require strict alignment.", nameof(alignment));
+            _sorted = new(capacity);
+        }
+        else if (profile == TimeSeriesProfile.Performance)
             _window = new(capacity);
         else
             _adaptive = new(capacity, profile == TimeSeriesProfile.MemoryEfficient);
@@ -57,15 +65,34 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     public static TimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0) => new(period, profile, AlignMode.Strict, capacity);
 
+    /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.
+    /// The zone also determines the offset of each native timestamp.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public static TimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
+        int capacity = 0, TimeZoneInfo? timeZone = null) =>
+        new(period, profile, AlignMode.Strict, capacity, NativeCalendar.For(timeZone));
+
     /// <summary>Creates an empty series using the supplied alignment, profile and capacity hint.</summary>
-    public static TimeSeries<T> Create(Granularity period, TimeSeriesOptions options)
+    public static TimeSeries<T> Create(Granularity period, TimeSeriesOptions options) =>
+        Create(period, options, timeZone: null);
+
+    /// <summary>Creates a series with the supplied zone and options. Local calendar grids require strict alignment.</summary>
+    public static TimeSeries<T> Create(Granularity period, TimeSeriesOptions options, TimeZoneInfo? timeZone) =>
+        CreateWithCalendar(period, options, NativeCalendar.For(timeZone));
+
+    internal static TimeSeries<T> CreateWithCalendar(Granularity period, TimeSeriesOptions options, SeriesCalendar? calendar)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return new(period, options.Profile, options.AlignMode, options.Capacity);
+        return new(period, options.Profile, options.AlignMode, options.Capacity, calendar);
     }
 
     /// <summary>Stores exact UTC instants in sorted order, including off-grid timestamps.</summary>
     public static TimeSeries<T> CreateIrregular(int capacity = 0) => Create(Granularity.NonStandard, capacity: capacity);
+
+    /// <summary>Stores exact instants and uses the selected zone for timestamps and aggregation.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public static TimeSeries<T> CreateIrregular(int capacity = 0, TimeZoneInfo? timeZone = null) =>
+        Create(Granularity.NonStandard, capacity: capacity, timeZone: timeZone);
 
     /// <inheritdoc/>
     public Granularity Period => _grid.Period;
@@ -76,9 +103,9 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     /// <inheritdoc/>
     public int Count => _window?.Count ?? _adaptive?.Count ?? _sorted!.Count;
     /// <inheritdoc/>
-    public DateTimeOffset MinDate => new(MinUtcTicks, TimeSpan.Zero);
+    public DateTimeOffset MinDate => Project(new(MinUtcTicks, TimeSpan.Zero));
     /// <inheritdoc/>
-    public DateTimeOffset MaxDate => new(MaxUtcTicks, TimeSpan.Zero);
+    public DateTimeOffset MaxDate => Project(new(MaxUtcTicks, TimeSpan.Zero));
 
     // Grid stores use slot numbers. Irregular and zoned calendar stores use
     // UTC ticks. Bounded series compare these keys before extending coverage.
@@ -139,13 +166,13 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     {
         if (_sorted!.TryGetValue(timestamp, out value))
             return true;
-        Calendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
+        GridCalendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
         return false;
     }
 
     private void SetSortedValue(long timestamp, T value)
     {
-        Calendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
+        GridCalendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
         _sorted!.Set(timestamp, value);
     }
 
@@ -179,7 +206,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     {
         if (_sorted is not null)
         {
-            Calendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
+            GridCalendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
             return _sorted.Remove(timestamp);
         }
         var slot = _grid.ToSlot(timestamp);
@@ -195,8 +222,8 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         var (start, end) = SegmentBounds(startInclusive, endExclusive);
         if (_sorted is not null)
         {
-            Calendar?.Validate(new DateTimeOffset(start, TimeSpan.Zero), Period);
-            Calendar?.Validate(new DateTimeOffset(end, TimeSpan.Zero), Period);
+            GridCalendar?.Validate(new DateTimeOffset(start, TimeSpan.Zero), Period);
+            GridCalendar?.Validate(new DateTimeOffset(end, TimeSpan.Zero), Period);
             _sorted.RemoveSegment(start, end);
         }
         else if (_window is not null)
@@ -235,7 +262,30 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         _window?.GetStatistics() ?? _adaptive?.GetStatistics() ?? _sorted!.GetStatistics();
 
     /// <inheritdoc/>
-    public IEnumerable<TimeSeriesPoint<T>> GetPoints() => _sorted?.GetPoints() ?? GridPoints();
+    public IEnumerable<TimeSeriesPoint<T>> GetPoints() =>
+        Calendar is null ? GetUtcPoints() : LocalPoints(Calendar);
+
+    private IEnumerable<TimeSeriesPoint<T>> LocalPoints(SeriesCalendar calendar)
+    {
+        foreach (var (ticks, value) in GetTickPoints())
+            yield return new(calendar.Project(new(ticks, TimeSpan.Zero)), value);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => _sorted?.GetPoints() ?? GridPoints();
+
+    /// <inheritdoc/>
+    public IEnumerable<T> GetValues()
+    {
+        if (_sorted is not null)
+        {
+            for (int i = 0; i < _sorted.Count; i++)
+                yield return _sorted.Values[i];
+            yield break;
+        }
+        foreach (var (_, value) in _window?.GetPoints() ?? _adaptive!.GetPoints())
+            yield return value;
+    }
 
     internal IEnumerable<(long UtcTicks, T Value)> GetTickPoints()
     {
@@ -261,9 +311,18 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     /// <summary>Enumerates maximal constant runs on a regular grid. A gap always ends a run.</summary>
-    public IEnumerable<TimeSeriesRun<T>> GetRuns() => _sorted is null
+    public IEnumerable<TimeSeriesRun<T>> GetRuns() =>
+        Calendar is null ? GetUtcRuns() : LocalRuns(GetUtcRuns());
+
+    private IEnumerable<TimeSeriesRun<T>> LocalRuns(IEnumerable<TimeSeriesRun<T>> runs)
+    {
+        foreach (var run in runs)
+            yield return new(Project(run.StartInclusive), run.EndExclusive is { } end ? Project(end) : null, run.Value);
+    }
+
+    internal IEnumerable<TimeSeriesRun<T>> GetUtcRuns() => _sorted is null
         ? GridRuns()
-        : Calendar is not null ? CalendarRuns()
+        : UsesCalendarGrid ? CalendarRuns()
         : throw new NotSupportedException("Run boundaries require a regular grid.");
 
     private IEnumerable<TimeSeriesRun<T>> GridRuns()
@@ -366,7 +425,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         var grid = new PeriodGeometry.SlotGrid(target, AlignMode.Truncate);
         long bucket = 0;
         int count = 0;
-        foreach (var point in GetPoints())
+        foreach (var point in GetUtcPoints())
         {
             long next = grid.ToSlot(point.Timestamp);
             if (count == 0 || bucket != next)

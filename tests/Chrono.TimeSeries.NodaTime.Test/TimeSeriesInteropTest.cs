@@ -8,6 +8,100 @@ public class TimeSeriesInteropTest
     private static readonly Instant _epoch = NodaConstants.UnixEpoch;
     private static readonly DateTimeOffset _nativeEpoch = DateTimeOffset.UnixEpoch;
 
+    [Fact]
+    public void SubMinuteOffsetsOnlyPreventNativeLocalProjection()
+    {
+        var zone = DateTimeZone.ForOffset(Offset.FromSeconds(871));
+        var start = _epoch - Duration.FromSeconds(871);
+        var source = new NodaStepwiseTimeSeries<int>(Granularity.Day, start, start + Duration.FromDays(1), 2,
+            timeZone: zone);
+        IReadOnlyNodaStepwiseTimeSeries<int> readOnly = source;
+        var native = readOnly.AsDateTimeOffsetSeries();
+        var copy = native.ToNodaTimeSeries();
+        var points = native.GetPoints();
+        native.TimeZone.Should().BeNull();
+        native.CalendarId.Should().Be(zone.Id);
+        native.ChangePointCount.Should().Be(2);
+        native.GetUtcPoints().First().Timestamp.EqualsExact(start.ToDateTimeOffset()).Should().BeTrue();
+        native.GetValues().Should().Equal(2, 2);
+        FluentActions.Invoking(() => points.First()).Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => native.MinDate).Should().Throw<ArgumentException>();
+        source[start] = 4;
+        native.GetValues().Should().Equal(4, 2);
+        copy.GetValues().Should().Equal(2, 2);
+        copy.TimeZone.Should().BeSameAs(zone);
+        copy.GetRuns().Single().StartInclusive.Should().Be(start);
+        readOnly.GetChangePoints().First().Timestamp.Should().Be(start);
+        readOnly.GetZonedPoints().First().Timestamp.Offset.Seconds.Should().Be(871);
+        var month = source.CreateAggregationPlan(Granularity.Month);
+        source.Sum(month).Single().Value.Should().Be(6);
+    }
+
+    [Fact]
+    public void NativeProviderSurvivesViewsAndCopiesEvenWithATzdbName()
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone("Europe/Berlin", TimeSpan.FromMinutes(345), "Test", "Test");
+        var source = TimeSeries<int>.CreateIrregular(timeZone: zone);
+        var instant = _nativeEpoch.AddTicks(-1);
+        source[instant] = 2;
+        IReadOnlyTimeSeries<int> native = source.WithMetadata("test");
+        var view = native.AsNodaTimeSeries();
+        var copy = view.ToDateTimeOffsetSeries();
+        var zoned = view.GetZonedPoints();
+        source[instant] = 5;
+        view.TimeZone!.Id.Should().Be(zone.Id);
+        view.CalendarVersion.Should().BeNull();
+        zoned.Single().Timestamp.Offset.Should().Be(Offset.FromHoursAndMinutes(5, 45));
+        zoned.Single().Timestamp.ToInstant().Should().Be(_epoch.PlusTicks(-1));
+        view.GetValues().Should().Equal(5);
+        copy.TimeZone.Should().BeSameAs(zone);
+        copy.GetValues().Should().Equal(2);
+        copy.GetPoints().Single().Timestamp.Offset.Should().Be(zone.BaseUtcOffset);
+        view.AsDateTimeOffsetSeries().GetUtcPoints().Single().Timestamp.Offset.Should().Be(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public void RepeatedAndSkippedHoursUseTheRetainedTzdbZone()
+    {
+        var berlin = DateTimeZoneProviders.Tzdb["Europe/Berlin"];
+        var source = NodaTimeSeries<int>.Create(Granularity.Hour, timeZone: berlin);
+        var spring = Instant.FromUtc(2026, 3, 29, 0, 0);
+        var autumn = Instant.FromUtc(2026, 10, 25, 0, 0);
+        var next = autumn + Duration.FromHours(1);
+        source.SetSegment(spring, spring + Duration.FromHours(2), 1);
+        source[autumn] = 2;
+        source[next] = 3;
+        var local = source.GetZonedPoints().ToArray();
+        local.Select(p => p.Timestamp.Hour).Should().Equal(1, 3, 2, 2);
+        local.Select(p => p.Timestamp.Offset.Seconds).Should().Equal(3600, 7200, 7200, 3600);
+        var native = source.AsDateTimeOffsetSeries();
+        var snapshot = source.ToDateTimeOffsetSeries();
+        native.TimeZone.Should().BeNull();
+        native.CalendarVersion.Should().Be(DateTimeZoneProviders.Tzdb.VersionId);
+        native.GetPoints().Select(p => p.Timestamp.Hour).Should().Equal(1, 3, 2, 2);
+        native[local[2].Timestamp.ToDateTimeOffset()] = 9;
+        source[autumn].Should().Be(9);
+        source[next].Should().Be(3);
+        snapshot.GetValues().Should().Equal(1, 1, 2, 3);
+        snapshot.AsNodaTimeSeries().TimeZone.Should().BeSameAs(berlin);
+    }
+
+    [Fact]
+    public void OverflowDoesNotClampOrBlockAbsoluteReads()
+    {
+        var zone = DateTimeZone.ForOffset(Offset.FromHours(1));
+        var source = NodaTimeSeries<int>.CreateIrregular(timeZone: zone);
+        var last = Instant.MaxValue.PlusNanoseconds(-99);
+        source[last] = 7;
+        var native = source.AsDateTimeOffsetSeries();
+        FluentActions.Invoking(() => native.MaxDate).Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => native.Single()).Should().Throw<ArgumentException>();
+        native.WithMetadata("end").GetUtcPoints().Single().Timestamp.Should().Be(DateTimeOffset.MaxValue);
+        native.GetValues().Single().Should().Be(7);
+        source.GetPoints().Single().Timestamp.Should().Be(last);
+        source.Sum(source.CreateAggregationPlan(Granularity.Hour)).GetValues().Single().Should().Be(7);
+    }
+
     [Theory]
     [InlineData("Europe/Berlin")]
     [InlineData("Europe/London")]
