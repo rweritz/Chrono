@@ -18,9 +18,13 @@ internal abstract class SeriesCalendar
     private long NominalStart(DateTimeOffset instant, Granularity period)
     {
         long wall = instant.UtcTicks + GetOffset(instant).Ticks;
-        ArgumentOutOfRangeException.ThrowIfNegative(wall);
         if (PeriodGeometry.TryGetFixedTicks(period, out long ticks))
-            return PeriodGeometry.FloorFixedTicks(wall, ticks);
+        {
+            // A western offset can place local noon before year 1. Floor
+            // towards negative infinity so the UTC start stays exact.
+            long remainder = wall % ticks;
+            return wall - (remainder < 0 ? remainder + ticks : remainder);
+        }
         return wall >= _year10000 ? _year10000 : PeriodGeometry.FloorToBucket(new(wall, TimeSpan.Zero), period).Ticks;
     }
 

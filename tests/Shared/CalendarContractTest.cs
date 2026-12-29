@@ -81,6 +81,19 @@ public class CalendarContractTest
         bounded.Sum(Day, Berlin)[At(start)].Should().Be(hours * 4 - 1);
     }
 
+    [Fact]
+    public void FirstLocalNoonCanStartAtTheUtcEpochOfYearOne()
+    {
+        var source = Series.CreateIrregular(timeZone: Find("Etc/GMT+12"));
+        var first = DateTimeOffset.MinValue;
+        source[At(first.AddMinutes(30))] = 1;
+        source[At(first.AddHours(12))] = 2;
+        var halves = source.Sum(HalfDay);
+        halves[At(first)].Should().Be(1);
+        halves[At(first.AddHours(12))].Should().Be(2);
+        halves.GetValues().Should().Equal(1, 2);
+    }
+
     [Theory]
     [InlineData(HalfDay)]
     [InlineData(Day)]

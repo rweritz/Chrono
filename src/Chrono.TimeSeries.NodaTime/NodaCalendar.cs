@@ -36,7 +36,7 @@ internal sealed class NodaCalendar : SeriesCalendar
 
     protected override DateTimeOffset Resolve(long wall)
     {
-        if (wall > DateTime.MaxValue.Ticks)
+        if (wall < 0 || wall > DateTime.MaxValue.Ticks)
             return base.Resolve(wall);
 
         var mapping = Zone.MapLocal(LocalDateTime.FromDateTime(new DateTime(wall, DateTimeKind.Unspecified)));
