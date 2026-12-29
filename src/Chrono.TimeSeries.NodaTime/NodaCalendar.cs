@@ -34,6 +34,17 @@ internal sealed class NodaCalendar : SeriesCalendar
     internal override TimeSpan GetOffset(DateTimeOffset instant) =>
         Zone.GetUtcOffset(InstantConversion.FromUtcTicks(instant.UtcTicks)).ToTimeSpan();
 
+    internal override TimeSpan? OffsetRange(long ticks, out long end)
+    {
+        var interval = Zone.GetZoneInterval(InstantConversion.FromUtcTicks(ticks));
+        // Round down conservatively. A sub-tick boundary can cause one
+        // additional lookup, but never extends the offset past the transition.
+        end = interval.HasEnd
+            ? interval.End.ToUnixTimeTicks() + DateTime.UnixEpoch.Ticks
+            : long.MaxValue;
+        return interval.WallOffset.ToTimeSpan();
+    }
+
     protected override DateTimeOffset Resolve(long wall)
     {
         if (wall < 0 || wall > DateTime.MaxValue.Ticks)

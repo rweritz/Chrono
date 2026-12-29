@@ -264,20 +264,32 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
     /// <inheritdoc/>
     public IEnumerable<TimeSeriesPoint<T>> GetPoints() =>
-        Calendar is null ? GetUtcPoints() : LocalPoints(Calendar);
+        Calendar is null ? GetUtcPoints() : ProjectPoints<TimeSeriesPoint<T>, LocalProjection>(new(Calendar));
 
-    private IEnumerable<TimeSeriesPoint<T>> LocalPoints(SeriesCalendar calendar)
+    private struct LocalProjection(SeriesCalendar calendar) : IPointProjection<TimeSeriesPoint<T>>
     {
-        foreach (var (ticks, value) in GetTickPoints())
-            yield return new(calendar.Project(new(ticks, TimeSpan.Zero)), value);
+        private SeriesCalendar.OffsetReader _offsets = new(calendar);
+
+        public TimeSeriesPoint<T> Project(long ticks, T value)
+        {
+            var offset = _offsets.Read(ticks);
+            return new(new DateTimeOffset(ticks + offset.Ticks, offset), value);
+        }
     }
 
     /// <inheritdoc/>
-    public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => _sorted?.GetPoints() ?? GridPoints();
+    public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() =>
+        _sorted?.GetPoints() ?? ProjectPoints<TimeSeriesPoint<T>, UtcProjection>(default);
 
     /// <inheritdoc/>
     public IEnumerable<T> GetValues()
     {
+        if (_window is { IsDense: true })
+        {
+            for (int i = 0; i < _window.Count; i++)
+                yield return _window.Values[i];
+            yield break;
+        }
         if (_sorted is not null)
         {
             for (int i = 0; i < _sorted.Count; i++)
@@ -288,22 +300,48 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
             yield return value;
     }
 
-    internal IEnumerable<(long UtcTicks, T Value)> GetTickPoints()
+    internal interface IPointProjection<TResult>
+    {
+        TResult Project(long ticks, T value);
+    }
+
+    // Specialize the iterator for each timestamp type. A struct projection
+    // gives every enumerator its own provider state without boxing.
+    internal IEnumerable<TResult> ProjectPoints<TResult, TProjection>(TProjection projection)
+        where TProjection : struct, IPointProjection<TResult>
     {
         if (_sorted is not null)
         {
             for (int i = 0; i < _sorted.Count; i++)
-                yield return (_sorted.TickKeys[i], _sorted.Values[i]);
-            yield break;
+                yield return projection.Project(_sorted.TickKeys[i], _sorted.Values[i]);
         }
-        foreach (var (slot, value) in _window?.GetPoints() ?? _adaptive!.GetPoints())
-            yield return (_grid.UtcTicksFromSlot(slot), value);
+        else if (_window is { IsDense: true })
+        {
+            for (int i = 0; i < _window.Count; i++)
+                yield return projection.Project(_grid.UtcTicksFromSlot(_window.StartSlot + i), _window.Values[i]);
+        }
+        else if (_window is not null)
+        {
+            foreach (var (slot, value) in _window.GetPoints())
+                yield return projection.Project(_grid.UtcTicksFromSlot(slot), value);
+        }
+        else
+        {
+            foreach (var (number, block) in _adaptive!.GetBlocks())
+            {
+                for (var mask = block.Present; mask != 0; mask &= mask - 1)
+                {
+                    int index = BitOperations.TrailingZeroCount(mask);
+                    long ticks = _grid.UtcTicksFromSlot((number << 6) + index);
+                    yield return projection.Project(ticks, block.Read(index));
+                }
+            }
+        }
     }
 
-    private IEnumerable<TimeSeriesPoint<T>> GridPoints()
+    private readonly struct UtcProjection : IPointProjection<TimeSeriesPoint<T>>
     {
-        foreach (var (slot, value) in _window?.GetPoints() ?? _adaptive!.GetPoints())
-            yield return new(PeriodGeometry.FromSlot(slot, Period), value);
+        public TimeSeriesPoint<T> Project(long ticks, T value) => new(new DateTimeOffset(ticks, TimeSpan.Zero), value);
     }
 
     /// <summary>Enumerates observations in instant order with the series offset at each instant.</summary>

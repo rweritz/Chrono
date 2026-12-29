@@ -9,6 +9,26 @@ public class TimeSeriesInteropTest
     private static readonly DateTimeOffset _nativeEpoch = DateTimeOffset.UnixEpoch;
 
     [Fact]
+    public void BoundedNativeViewAndSnapshotKeepOffsetsAcrossSkippedDate()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Pacific/Apia");
+        var first = new DateTimeOffset(2011, 12, 30, 9, 0, 0, TimeSpan.Zero);
+        var source = new StepwiseTimeSeries<int>(Granularity.Hour, first, first.AddHours(1), 1, timeZone: zone);
+        var view = source.AsNodaTimeSeries();
+        var copy = source.ToNodaTimeSeries();
+        var live = view.GetZonedPoints();
+        source[first] = 9;
+        live.Select(p => p.Value).Should().Equal(9, 1);
+        copy.GetValues().Should().Equal(1, 1);
+        foreach (var points in new[] { live, copy.GetZonedPoints() })
+        {
+            points.Select(p => p.Timestamp.Offset).Should().Equal(Offset.FromHours(-10), Offset.FromHours(14));
+            points.Select(p => p.Timestamp.LocalDateTime).Should().Equal(
+                new LocalDateTime(2011, 12, 29, 23, 0), new LocalDateTime(2011, 12, 31, 0, 0));
+        }
+    }
+
+    [Fact]
     public void SubMinuteOffsetsOnlyPreventNativeLocalProjection()
     {
         var zone = DateTimeZone.ForOffset(Offset.FromSeconds(871));
