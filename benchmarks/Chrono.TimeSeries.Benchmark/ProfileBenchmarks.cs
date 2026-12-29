@@ -16,7 +16,7 @@ public class ProfileBenchmarks : RegularScenario
     [Benchmark] public double GetRuns() => Data.GetRuns();
     [Benchmark] public TimeSeries<double> BinaryAdd() => TimeSeriesMath.Add(Data.Source, Data.Right);
     [Benchmark] public TimeSeries<double> ScalarMultiply() => TimeSeriesMath.Multiply(Data.Source, 1.5d);
-    [Benchmark] public TimeSeries<double> Sum() => TimeSeriesAggregation.Sum(Data.Source, Period.Hour);
+    [Benchmark] public TimeSeries<double> Sum() => TimeSeriesAggregation.Sum(Data.Source, Granularity.Hour);
     [Benchmark] public TimeSeries<double> SegmentFill() => Data.SegmentFill();
 }
 

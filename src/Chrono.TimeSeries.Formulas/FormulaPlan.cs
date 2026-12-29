@@ -48,7 +48,7 @@ public sealed class CompiledFormula : FormulaPlan
     public string OutputUnit { get; }
 
     /// <summary>Period of the resulting series.</summary>
-    public Period OutputPeriod { get; }
+    public Granularity OutputPeriod { get; }
 
     /// <summary>UTC for standard periods, otherwise Unrestricted.</summary>
     public string Alignment { get; }

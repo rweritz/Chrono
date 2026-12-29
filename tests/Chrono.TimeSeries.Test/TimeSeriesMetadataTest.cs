@@ -9,7 +9,7 @@ public class TimeSeriesMetadataTest
     [Fact]
     public void IndependentViewsShareLiveDataAndRetainTheSuppliedProperties()
     {
-        var data = TimeSeries<double>.Create(Period.Hour);
+        var data = TimeSeries<double>.Create(Granularity.Hour);
         var tags = new Dictionary<string, string> { ["Plant A/42"] = "main" };
         var first = data.WithMetadata(tags);
         var second = data.WithMetadata(new { Label = "Load" });
@@ -37,7 +37,7 @@ public class TimeSeriesMetadataTest
     {
         TimeSeries<decimal> Create() => irregular
             ? TimeSeries<decimal>.CreateIrregular()
-            : TimeSeries<decimal>.Create(Period.Hour);
+            : TimeSeries<decimal>.Create(Granularity.Hour);
         var a = Create();
         var b = Create();
         var source = new OrderedSource(a);
@@ -62,7 +62,7 @@ public class TimeSeriesMetadataTest
         (left / right).GetPoints().Should().Equal((a / b).GetPoints());
         a[at.AddHours(1)].Should().Be(9);
         b[at.AddHours(1)].Should().Be(3);
-        var daily = TimeSeries<decimal>.Create(Period.Day).WithMetadata(3);
+        var daily = TimeSeries<decimal>.Create(Granularity.Day).WithMetadata(3);
         Assert.Throws<InvalidOperationException>(() => left + daily);
         b[at.AddHours(1)] = 0;
         Assert.Throws<DivideByZeroException>(() => left / right);
@@ -71,7 +71,7 @@ public class TimeSeriesMetadataTest
     private sealed class OrderedSource(TimeSeries<decimal> data) : IReadOnlyTimeSeries<decimal>
     {
         public int Reads { get; private set; }
-        public Period Period => data.Period;
+        public Granularity Period => data.Period;
         public int Count => throw new NotSupportedException();
         public DateTimeOffset MinDate => throw new NotSupportedException();
         public DateTimeOffset MaxDate => throw new NotSupportedException();

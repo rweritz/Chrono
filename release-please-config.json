@@ -15,6 +15,11 @@
         },
         {
           "type": "xml",
+          "path": "src/Chrono.TimeSeries.NodaTime/Chrono.TimeSeries.NodaTime.csproj",
+          "xpath": "//Project/PropertyGroup/Version"
+        },
+        {
+          "type": "xml",
           "path": "src/Chrono.TimeSeries.Named/Chrono.TimeSeries.Named.csproj",
           "xpath": "//Project/PropertyGroup/Version"
         },

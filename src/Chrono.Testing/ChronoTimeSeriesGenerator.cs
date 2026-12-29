@@ -24,7 +24,7 @@ public sealed class ChronoTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
-    private Period _period = Period.Hour;
+    private Granularity _period = Granularity.Hour;
     private int _count;
     private DateTimeOffset _start;
     private int _seed;
@@ -46,7 +46,7 @@ public sealed class ChronoTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Sets the period used for generated timestamps.
     /// </summary>
-    public ChronoTimeSeriesGeneratorBuilder<T> WithPeriod(Period period)
+    public ChronoTimeSeriesGeneratorBuilder<T> WithPeriod(Granularity period)
     {
         _period = period;
         return this;

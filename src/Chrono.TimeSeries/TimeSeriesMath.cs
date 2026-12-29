@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Chrono.TimeSeries;
 
 /// <summary>Pointwise arithmetic on matching periods. Inputs are never modified.</summary>
-public static class TimeSeriesMath
+public static partial class TimeSeriesMath
 {
     /// <summary>Adds corresponding values using the specified missing value policy.</summary>
     public static TimeSeries<T> Add<T>(TimeSeries<T> left, TimeSeries<T> right,

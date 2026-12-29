@@ -1,8 +1,10 @@
 # Periods & Alignment
 
-The `Period` enum defines the time granularity of a series. It controls how timestamps are validated, how slot indices are computed, and how aggregation buckets are formed.
+The `Granularity` enum defines the time granularity of a series. It controls how timestamps are validated, how slot indices are computed, and how aggregation buckets are formed.
 
-See the [Period reference](xref:Chrono.TimeSeries.Period) for the complete list.
+See the [Granularity reference](xref:Chrono.TimeSeries.Granularity) for the complete list.
+
+The rules below apply to the factory and UTC operations. [Zoned roll-ups](aggregation.md#local-calendars-and-reusable-plans) use local boundaries for half-days and larger periods.
 
 ## Fixed vs Calendar Periods
 
@@ -66,7 +68,7 @@ Where `anchor` is the Unix epoch, except for `Week`, whose anchor is Monday, Jan
 This means timestamps must be exactly aligned to the period grid:
 
 ```csharp
-var series = TimeSeries<double>.Create(Period.Hour);
+var series = TimeSeries<double>.Create(Granularity.Hour);
 
 // ✅ Aligned to the hour
 series[new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero)] = 1.0;
@@ -77,7 +79,7 @@ series[new DateTimeOffset(2024, 1, 1, 12, 30, 0, TimeSpan.Zero)] = 2.0;
 
 Pass `new TimeSeriesOptions { AlignMode = AlignMode.Truncate }` to `Create` to floor point inputs and both segment boundaries. The default `AlignMode.Strict` rejects off-grid inputs. A segment must still have a positive width after truncation.
 
-`TimeSeries<double>.CreateIrregular()` is equivalent to `TimeSeries<double>.Create(Period.NonStandard)`. It preserves exact UTC ticks. Truncation requires a grid and is rejected for irregular data.
+`TimeSeries<double>.CreateIrregular()` is equivalent to `TimeSeries<double>.Create(Granularity.NonStandard)`. It preserves exact UTC ticks. Truncation requires a grid and is rejected for irregular data.
 
 Use `PeriodGrid.IsAligned`, `PeriodGrid.FloorToBucket` and `PeriodGrid.AddPeriods` to check boundaries and advance timestamps.
 

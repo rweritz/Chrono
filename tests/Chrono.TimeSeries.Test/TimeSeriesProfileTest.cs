@@ -5,13 +5,13 @@ namespace Chrono.TimeSeries.Test;
 public class TimeSeriesProfileTest
 {
     [Fact]
-    public void Factory_ShouldExposeOnlyTheMutableSeriesAndMetadataViewAndKeepStorageInternal()
+    public void Factory_ShouldExposeOnlyObservationBoundedAndMetadataTypesAndKeepStorageInternal()
     {
         var type = typeof(TimeSeries<>);
         var seriesTypes = type.Assembly.GetExportedTypes()
             .Where(t => t.IsClass && t.GetInterfaces().Any(i =>
                 i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IReadOnlyTimeSeries<>)));
-        seriesTypes.Should().BeEquivalentTo(new[] { type, typeof(TimeSeries<,>) });
+        seriesTypes.Should().BeEquivalentTo(new[] { type, typeof(TimeSeries<,>), typeof(StepwiseTimeSeries<>) });
         typeof(TimeSeries<,>).GetProperty("Item")!.CanWrite.Should().BeFalse();
         type.GetConstructors().Should().BeEmpty();
         typeof(SlotWindow<>).IsVisible.Should().BeFalse();
@@ -23,7 +23,7 @@ public class TimeSeriesProfileTest
     public void FullPageReplacement_ShouldCountExistingPointsOnceAndKeepResultsIndependent()
     {
         static DateTimeOffset At(int slot) => DateTimeOffset.UnixEpoch.AddHours(slot);
-        var source = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var source = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         source[At(-800)] = 2;
         source[At(-300)] = 5;
         source[At(2050)] = 7;
@@ -52,8 +52,8 @@ public class TimeSeriesProfileTest
     {
         var start = DateTimeOffset.UnixEpoch;
         var end = start.AddHours(4096);
-        var balanced = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.Balanced);
-        var compact = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var balanced = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.Balanced);
+        var compact = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         foreach (var series in new[] { balanced, compact })
         {
             series.SetSegment(start, end, 2);
@@ -90,8 +90,8 @@ public class TimeSeriesProfileTest
     {
         var start = DateTimeOffset.UnixEpoch;
         var end = start.AddHours(65);
-        var left = TimeSeries<int>.Create(Period.Hour, leftProfile, capacity: 256);
-        var right = TimeSeries<int>.Create(Period.Hour, rightProfile, capacity: 256);
+        var left = TimeSeries<int>.Create(Granularity.Hour, leftProfile, capacity: 256);
+        var right = TimeSeries<int>.Create(Granularity.Hour, rightProfile, capacity: 256);
         foreach (var series in new[] { left, right })
         {
             series[start.AddHours(1)] = 2;
@@ -112,8 +112,8 @@ public class TimeSeriesProfileTest
     public void MixedEditsAndArithmetic_ShouldMatchPointwiseReferenceAcrossProfiles(
         TimeSeriesProfile leftProfile, TimeSeriesProfile rightProfile)
     {
-        var left = TimeSeries<int>.Create(Period.Hour, leftProfile);
-        var right = TimeSeries<int>.Create(Period.Hour, rightProfile);
+        var left = TimeSeries<int>.Create(Granularity.Hour, leftProfile);
+        var right = TimeSeries<int>.Create(Granularity.Hour, rightProfile);
         var a = new SortedDictionary<int, int>();
         var b = new SortedDictionary<int, int>();
         var random = new Random(12701);
@@ -159,8 +159,8 @@ public class TimeSeriesProfileTest
             var expected = a.Keys.Union(b.Keys).Order().Select(i =>
                 new TimeSeriesPoint<int>(At(i), a.GetValueOrDefault(i) + b.GetValueOrDefault(i))).ToArray();
             union.GetPoints().Should().Equal(expected);
-            union.Sum(Period.Week).GetPoints().Should().Equal(expected
-                .GroupBy(p => PeriodGrid.FloorToBucket(p.Timestamp, Period.Week))
+            union.Sum(Granularity.Week).GetPoints().Should().Equal(expected
+                .GroupBy(p => PeriodGrid.FloorToBucket(p.Timestamp, Granularity.Week))
                 .Select(g => new TimeSeriesPoint<int>(g.Key, g.Sum(p => p.Value))));
         }
     }
@@ -170,8 +170,8 @@ public class TimeSeriesProfileTest
     public void BinaryResults_ShouldUseTheMoreMemoryEfficientProfileRegardlessOfOperandOrder(
         TimeSeriesProfile leftProfile, TimeSeriesProfile rightProfile)
     {
-        var left = TimeSeries<int>.Create(Period.Hour, leftProfile);
-        var right = TimeSeries<int>.Create(Period.Hour, rightProfile);
+        var left = TimeSeries<int>.Create(Granularity.Hour, leftProfile);
+        var right = TimeSeries<int>.Create(Granularity.Hour, rightProfile);
         var start = DateTimeOffset.UnixEpoch;
         var expectedProfile = (TimeSeriesProfile)Math.Max((int)leftProfile, (int)rightProfile);
 
@@ -199,7 +199,7 @@ public class TimeSeriesProfileTest
     [InlineData(TimeSeriesProfile.MemoryEfficient)]
     public void ScalarAndBucketOperations_ShouldRetainProfileAndUseStrictAlignment(TimeSeriesProfile profile)
     {
-        var source = TimeSeries<int>.Create(Period.Hour, new TimeSeriesOptions
+        var source = TimeSeries<int>.Create(Granularity.Hour, new TimeSeriesOptions
         {
             Profile = profile,
             AlignMode = AlignMode.Truncate,
@@ -213,8 +213,8 @@ public class TimeSeriesProfileTest
         foreach (var result in new[]
         {
             source + 1, source - 1, source * 2, source / 2,
-            source.Sum(Period.Day), source.Average(Period.Day), source.Min(Period.Day),
-            source.Max(Period.Day), source.Count(Period.Day), source.Resample(Period.Day)
+            source.Sum(Granularity.Day), source.Average(Granularity.Day), source.Min(Granularity.Day),
+            source.Max(Granularity.Day), source.Count(Granularity.Day), source.Resample(Granularity.Day)
         })
         {
             result.Profile.Should().Be(profile);
@@ -227,17 +227,17 @@ public class TimeSeriesProfileTest
         }
 
         source.Clear();
-        source.Sum(Period.Month).Profile.Should().Be(profile);
-        source.Sum(Period.Month).Count.Should().Be(0);
+        source.Sum(Granularity.Month).Profile.Should().Be(profile);
+        source.Sum(Granularity.Month).Count.Should().Be(0);
     }
 
     [Fact]
     public void Factory_ShouldRejectInvalidProfileAndCapacity()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => TimeSeries<int>.Create(Period.Day, (TimeSeriesProfile)42));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TimeSeries<int>.Create(Period.Day, capacity: -1));
-        Assert.Throws<ArgumentException>(() => TimeSeries<int>.Create(Period.NonStandard,
+        Assert.Throws<ArgumentOutOfRangeException>(() => TimeSeries<int>.Create(Granularity.Day, (TimeSeriesProfile)42));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TimeSeries<int>.Create(Granularity.Day, capacity: -1));
+        Assert.Throws<ArgumentException>(() => TimeSeries<int>.Create(Granularity.NonStandard,
             new TimeSeriesOptions { AlignMode = AlignMode.Truncate }));
-        Assert.Throws<ArgumentNullException>(() => TimeSeries<int>.Create(Period.Day, null!));
+        Assert.Throws<ArgumentNullException>(() => TimeSeries<int>.Create(Granularity.Day, null!));
     }
 }

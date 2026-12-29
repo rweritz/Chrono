@@ -100,7 +100,7 @@ internal sealed partial class AdaptiveWindow<T>
         return output;
     }
 
-    public AdaptiveWindow<TOut> Aggregate<TOut, TAggregator>(Period source, Period target, TAggregator aggregator)
+    public AdaptiveWindow<TOut> Aggregate<TOut, TAggregator>(Granularity source, Granularity target, TAggregator aggregator)
         where TOut : struct, INumber<TOut>
         where TAggregator : struct, IAggregator<T, TOut>
     {

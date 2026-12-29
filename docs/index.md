@@ -35,11 +35,11 @@ Record two five-minute readings and sum them into an hourly bucket. The result i
 using Chrono.TimeSeries;
 
 var at = DateTimeOffset.UnixEpoch;
-var load = TimeSeries<double>.Create(Period.FiveMinutes);
+var load = TimeSeries<double>.Create(Granularity.FiveMinutes);
 load[at] = 8;
 load[at.AddMinutes(5)] = 4;
 
-var hourly = TimeSeriesAggregation.Sum(load, Period.Hour);
+var hourly = TimeSeriesAggregation.Sum(load, Granularity.Hour);
 Console.WriteLine(hourly[at]); // 12
 ```
 
@@ -49,6 +49,7 @@ Console.WriteLine(hourly[at]); // 12
 ## Choose your tools
 
 - [Core](xref:Chrono.TimeSeries) stores regular and irregular observations. [Choose a storage profile](users/choosing-a-time-series.md), fill intervals and control [missing values in arithmetic](users/arithmetic-operations.md).
+- [NodaTime](users/nodatime.md) provides instant-based series and local calendar totals.
 - [Named](xref:Chrono.TimeSeries.Named) associates readings with IDs, labels and units. [Build a catalog](users/named.md).
 - [Formulas](xref:Chrono.TimeSeries.Formulas) evaluates expressions over named inputs. [Calculate net consumption](users/formulas.md).
 

@@ -14,7 +14,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var series = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Day)
+            .WithPeriod(Granularity.Day)
             .WithStart(start)
             .WithCount(3)
             .Constant(12.5)
@@ -22,7 +22,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .Build();
 
         series.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        series.Period.Should().Be(Period.Day);
+        series.Period.Should().Be(Granularity.Day);
         series.Count.Should().Be(3);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 12.5),
@@ -37,7 +37,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var first = ChronoTimeSeriesGenerator
             .For<decimal>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(42)
@@ -45,7 +45,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        var walk = TimeSeriesGenerator.RandomWalk<decimal>(Period.Hour)
+        var walk = TimeSeriesGenerator.RandomWalk<decimal>(Granularity.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(42)
@@ -54,7 +54,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient);
 
         first.Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
-        first.Period.Should().Be(Period.Hour);
+        first.Period.Should().Be(Granularity.Hour);
         first.Count.Should().Be(5);
         first.GetPoints().Select(point => point.Timestamp).Should().Equal(
             start,
@@ -73,7 +73,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var series = ChronoTimeSeriesGenerator
             .For<int>()
-            .WithPeriod(Period.Month)
+            .WithPeriod(Granularity.Month)
             .WithStart(start)
             .WithCount(4)
             .LinearTrend(10, 3)
@@ -95,7 +95,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var series = ChronoTimeSeriesGenerator
             .For<int>()
-            .WithPeriod(Period.Day)
+            .WithPeriod(Granularity.Day)
             .WithStart(start)
             .WithCount(5)
             .StepFunction(2, 1, 5, 2)
@@ -117,7 +117,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var first = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(12)
             .WithSeed(99)
@@ -128,7 +128,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var second = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(12)
             .WithSeed(99)
@@ -139,7 +139,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var differentSeed = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(12)
             .WithSeed(100)
@@ -167,7 +167,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var first = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(17)
@@ -176,7 +176,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var second = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(17)
@@ -204,7 +204,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
         var start = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
 
         var first = TimeSeriesGenerator
-            .Seasonal<double>(Period.Hour)
+            .Seasonal<double>(Granularity.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(17)
@@ -215,7 +215,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .Build();
 
         var second = TimeSeriesGenerator
-            .Seasonal<double>(Period.Hour)
+            .Seasonal<double>(Granularity.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(17)
@@ -241,14 +241,14 @@ public sealed class ChronoTimeSeriesGeneratorTest
         var start = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);
 
         var series = TimeSeriesGenerator
-            .Sawtooth<int>(Period.Day)
+            .Sawtooth<int>(Granularity.Day)
             .WithStart(start)
             .WithCount(5)
             .WithAmplitude(6)
             .WithCycleLength(3)
             .Build();
 
-        series.Period.Should().Be(Period.Day);
+        series.Period.Should().Be(Granularity.Day);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 0),
             new TimeSeriesPoint<int>(start.AddDays(1), 2),
@@ -264,7 +264,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var series = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.HalfHour)
+            .WithPeriod(Granularity.HalfHour)
             .WithStart(start)
             .WithCount(5)
             .Impulse(baseline: 1.5, (2, 9.0), (4, -2.0))
@@ -284,7 +284,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
         var start = new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero);
 
         var series = TimeSeriesGenerator
-            .Impulse<double>(Period.HalfHour)
+            .Impulse<double>(Granularity.HalfHour)
             .WithStart(start)
             .WithCount(5)
             .WithBaseline(1.5)
@@ -293,7 +293,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .Build();
 
         series.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        series.Period.Should().Be(Period.HalfHour);
+        series.Period.Should().Be(Granularity.HalfHour);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 1.5),
             new TimeSeriesPoint<double>(start.AddMinutes(30), 1.5),
@@ -308,14 +308,14 @@ public sealed class ChronoTimeSeriesGeneratorTest
         var start = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero);
         var baseline = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithProfile(TimeSeriesProfile.Balanced)
             .WithStart(start)
             .WithCount(4)
             .Constant(10.0);
         var spikes = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithStart(start)
             .WithCount(4)
             .Impulse(0.0, (1, 5.0), (3, -2.0));
@@ -325,7 +325,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .Build();
 
         series.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        series.Period.Should().Be(Period.Hour);
+        series.Period.Should().Be(Granularity.Hour);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 10.0),
             new TimeSeriesPoint<double>(start.AddHours(1), 15.0),
@@ -340,7 +340,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var first = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithCount(4)
             .StartingAt(start)
             .WithSeed(1234)
@@ -349,7 +349,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var second = ChronoTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithCount(4)
             .StartingAt(start)
             .WithSeed(1234)
@@ -357,7 +357,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
             .Build();
 
         first.Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
-        first.Period.Should().Be(Period.Hour);
+        first.Period.Should().Be(Granularity.Hour);
         first.Count.Should().Be(4);
         first.MinDate.Should().Be(start);
         first.MaxDate.Should().Be(start.AddHours(3));
@@ -382,13 +382,13 @@ public sealed class ChronoTimeSeriesGeneratorTest
     public void NonStandardGeneratorsPreserveArbitraryTimestamps()
     {
         var start = DateTimeOffset.UnixEpoch.AddTicks(3);
-        var series = TimeSeriesGenerator.Constant<int>(Period.NonStandard)
+        var series = TimeSeriesGenerator.Constant<int>(Granularity.NonStandard)
             .WithStart(start)
             .WithCount(2)
             .WithValue(42)
             .Build();
 
-        series.Period.Should().Be(Period.NonStandard);
+        series.Period.Should().Be(Granularity.NonStandard);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 42),
             new TimeSeriesPoint<int>(start.AddDays(1), 42));
@@ -401,7 +401,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var series = ChronoTimeSeriesGenerator
             .For<T>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithCount(3)
             .StartingAt(start)
             .WithSeed(5678)
@@ -416,7 +416,7 @@ public sealed class ChronoTimeSeriesGeneratorTest
 
         var repeated = ChronoTimeSeriesGenerator
             .For<T>()
-            .WithPeriod(Period.Hour)
+            .WithPeriod(Granularity.Hour)
             .WithCount(3)
             .StartingAt(start)
             .WithSeed(5678)

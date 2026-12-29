@@ -8,8 +8,8 @@ public class SeriesCatalogTest
     [Fact]
     public void MetadataCatalogResolvesStableIdsAndNamesIndependentlyOfLabels()
     {
-        var meter = new SeriesDescriptor(Guid.NewGuid(), "meter_1", "Load", "kW", Period.Hour);
-        var other = new SeriesDescriptor(Guid.NewGuid(), "meter_2", "Load", "kW", Period.NonStandard);
+        var meter = new SeriesDescriptor(Guid.NewGuid(), "meter_1", "Load", "kW", Granularity.Hour);
+        var other = new SeriesDescriptor(Guid.NewGuid(), "meter_2", "Load", "kW", Granularity.NonStandard);
         ISeriesCatalog catalog = new SeriesCatalog([meter, other]);
 
         catalog.Get(meter.Id).Should().Be(meter);
@@ -37,14 +37,14 @@ public class SeriesCatalogTest
     [Fact]
     public void InMemoryCatalogInfersPeriodAndKeepsLiveData()
     {
-        var data = TimeSeries<decimal>.Create(Period.Day);
+        var data = TimeSeries<decimal>.Create(Granularity.Day);
         var catalog = new SeriesCatalog<decimal>();
 
         var descriptor = catalog.Add("price", "Daily price", "EUR", data);
         data[DateTimeOffset.UnixEpoch] = 2.5m;
 
         descriptor.Id.Should().NotBeEmpty();
-        descriptor.Period.Should().Be(Period.Day);
+        descriptor.Period.Should().Be(Granularity.Day);
         catalog.Get("price").Should().Be(descriptor);
         catalog.GetData(descriptor.Id)[DateTimeOffset.UnixEpoch].Should().Be(2.5m);
     }
@@ -54,14 +54,14 @@ public class SeriesCatalogTest
     [InlineData(false)]
     public void DuplicateIdOrNameLeavesBothIndexesAndDataIntact(bool repeatId)
     {
-        var original = new SeriesDescriptor(Guid.NewGuid(), "a", "One", "", Period.Day);
+        var original = new SeriesDescriptor(Guid.NewGuid(), "a", "One", "", Granularity.Day);
         var duplicate = new SeriesDescriptor(repeatId ? original.Id : Guid.NewGuid(),
-            repeatId ? "b" : original.Name, "Two", "", Period.Day);
-        var data = TimeSeries<int>.Create(Period.Day);
+            repeatId ? "b" : original.Name, "Two", "", Granularity.Day);
+        var data = TimeSeries<int>.Create(Granularity.Day);
         var catalog = new SeriesCatalog<int>();
         catalog.Add(new NamedTimeSeries<int>(original, data));
 
-        var conflict = new NamedTimeSeries<int>(duplicate, TimeSeries<int>.Create(Period.Day));
+        var conflict = new NamedTimeSeries<int>(duplicate, TimeSeries<int>.Create(Granularity.Day));
         catalog.Invoking(c => c.Add(conflict)).Should().Throw<ArgumentException>();
 
         catalog.GetAll().Should().ContainSingle().Which.Should().Be(original);
@@ -75,8 +75,8 @@ public class SeriesCatalogTest
     [Fact]
     public void RequiresMatchingPeriods()
     {
-        var descriptor = new SeriesDescriptor(Guid.NewGuid(), "a", "One", "", Period.Day);
-        var data = TimeSeries<int>.Create(Period.Hour);
+        var descriptor = new SeriesDescriptor(Guid.NewGuid(), "a", "One", "", Granularity.Day);
+        var data = TimeSeries<int>.Create(Granularity.Hour);
 
         Action create = () => new NamedTimeSeries<int>(descriptor, data);
         create.Should().Throw<ArgumentException>();
@@ -92,7 +92,7 @@ public class SeriesCatalogTest
     [InlineData("rate\n")]
     public void RejectsInvalidNames(string name)
     {
-        Action create = () => new SeriesDescriptor(Guid.NewGuid(), name, "Rate", "", Period.Day);
+        Action create = () => new SeriesDescriptor(Guid.NewGuid(), name, "Rate", "", Granularity.Day);
         create.Should().Throw<ArgumentException>();
     }
 }

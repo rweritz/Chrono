@@ -99,6 +99,7 @@ These releases predate the Lean reference checks. Results depend on hardware and
     # Keep the shared runnable example compatible with these tagged constructors.
     hero = read(DOCS / "index.md").split("## Choose your tools")[0]
     hero = hero.replace("TimeSeries<double>.Create", "new FixedSlotTimeSeries<double>")
+    hero = hero.replace("Granularity.", "Period.")
     write(docs / "index.md", hero + f"""## Explore Chrono.TimeSeries {version}
 
 [Choose a storage type](users/time-series-types.md) for fixed steps, irregular readings or calendar periods. Learn how [alignment](users/periods-and-alignment.md) affects writes and how [arithmetic](users/arithmetic-operations.md) handles missing observations.
@@ -171,8 +172,10 @@ def tutorials(root, projects):
             code, marker, declaration = example.partition("public struct ")
             if marker:
                 declarations.append(marker + declaration)
-            program.append("{\n" + re.sub(r"^using Chrono[^;]*;", "", code, flags=re.M) + "\n}")
+            program.append("{\n" + re.sub(r"^using (?:Chrono[^;]*|NodaTime);", "", code, flags=re.M) + "\n}")
     imports = "".join(f"using {p.stem};\n" for p in projects)
+    if any(p.stem == "Chrono.TimeSeries.NodaTime" for p in projects):
+        imports += "using NodaTime;\n"
     if has_extensions:
         imports += "using Chrono.Testing;\n"
     write(sample / "Program.cs", imports + "\n".join(program + declarations))

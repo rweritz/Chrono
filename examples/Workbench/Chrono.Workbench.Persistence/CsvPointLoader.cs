@@ -14,7 +14,7 @@ public static class CsvPointLoader
     private readonly record struct Point(DateTime At, double? Value, int Row);
 
     public static async Task<long> LoadAsync(NpgsqlDataSource database, Guid payloadId, Stream file,
-        Period period, string timestampColumn, string valueColumn, CancellationToken token,
+        Granularity period, string timestampColumn, string valueColumn, CancellationToken token,
         bool correction = false, DateTime? appendAfter = null)
     {
         using var text = new StreamReader(file, new UTF8Encoding(true, true),

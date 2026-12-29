@@ -33,6 +33,15 @@ internal struct AdaptiveBlock<T> where T : struct, INumber<T>
     internal T Constant { get; private set; }
     internal T[]? Values { get; private set; }
 
+    internal readonly AdaptiveBlock<T> Copy()
+    {
+        var copy = this;
+        // Selectors are immutable. Each block owns its mutable value buffer.
+        if (Values is not null)
+            copy.Values = (T[])Values.Clone();
+        return copy;
+    }
+
     // Numeric equality can discard signed zeros, NaN payloads and decimal scales.
     // Unknown numeric structs may have padding, references or custom operators.
     internal static bool CanCoalesce => typeof(T).IsPrimitive || typeof(T) == typeof(Half) ||

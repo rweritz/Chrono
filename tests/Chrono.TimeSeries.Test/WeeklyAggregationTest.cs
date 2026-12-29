@@ -12,15 +12,15 @@ public class WeeklyAggregationTest
     public void DailySum_ShouldGroupMondayThroughSundayInUtc(int year, int month, int day)
     {
         var monday = new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero);
-        var series = TimeSeries<int>.Create(Period.Day);
+        var series = TimeSeries<int>.Create(Granularity.Day);
         for (var i = -1; i <= 7; i++)
             series[monday.AddDays(i).ToOffset(TimeSpan.FromHours(-5))] = i + 2;
 
-        TimeSeriesAggregation.Sum(series, Period.Week).GetPoints().Should().Equal(
+        TimeSeriesAggregation.Sum(series, Granularity.Week).GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(monday.AddDays(-7), 1),
             new TimeSeriesPoint<int>(monday, 35),
             new TimeSeriesPoint<int>(monday.AddDays(7), 9));
-        TimeSeriesAggregation.Count(series, Period.Week).GetPoints().Select(p => p.Value)
+        TimeSeriesAggregation.Count(series, Granularity.Week).GetPoints().Select(p => p.Value)
             .Should().Equal(1, 7, 1);
     }
 
@@ -28,24 +28,24 @@ public class WeeklyAggregationTest
     public void WeeklyResample_ShouldAssignThursdayAndNextMondayToSeparateBuckets()
     {
         var monday = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = TimeSeries<int>.Create(Period.Day);
+        var series = TimeSeries<int>.Create(Granularity.Day);
         series[monday.AddDays(3)] = 4;
         series[monday.AddDays(7)] = 8;
 
-        TimeSeriesAggregation.Resample(series, Period.Week).GetPoints().Should().Equal(
+        TimeSeriesAggregation.Resample(series, Granularity.Week).GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(monday, 4),
             new TimeSeriesPoint<int>(monday.AddDays(7), 8));
     }
 
     [Theory]
-    [InlineData(Period.FiveMinutes)]
-    [InlineData(Period.QuaterHour)]
-    [InlineData(Period.HalfHour)]
-    [InlineData(Period.Hour)]
-    [InlineData(Period.HalfDay)]
-    [InlineData(Period.Day)]
-    [InlineData(Period.Week)]
-    public void SparseWeeklySum_ShouldMatchTheUtcGridAndSkipEmptyWeeks(Period period)
+    [InlineData(Granularity.FiveMinutes)]
+    [InlineData(Granularity.QuaterHour)]
+    [InlineData(Granularity.HalfHour)]
+    [InlineData(Granularity.Hour)]
+    [InlineData(Granularity.HalfDay)]
+    [InlineData(Granularity.Day)]
+    [InlineData(Granularity.Week)]
+    public void SparseWeeklySum_ShouldMatchTheUtcGridAndSkipEmptyWeeks(Granularity period)
     {
         var monday = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var first = PeriodGrid.FloorToBucket(monday.AddDays(3), period);
@@ -56,7 +56,7 @@ public class WeeklyAggregationTest
             series[last] = 6;
         series[monday.AddDays(14)] = 2;
 
-        TimeSeriesAggregation.Sum(series, Period.Week).GetPoints().Should().Equal(
+        TimeSeriesAggregation.Sum(series, Granularity.Week).GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(monday, last == first ? 4 : 10),
             new TimeSeriesPoint<int>(monday.AddDays(14), 2));
     }

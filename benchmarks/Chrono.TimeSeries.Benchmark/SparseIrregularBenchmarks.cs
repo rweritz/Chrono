@@ -25,7 +25,7 @@ public class SparseIrregularBenchmarks
     [Benchmark] public TimeSeries<double> BinaryAddIntersection() => TimeSeriesMath.Add(_data.Source, _data.OtherMask);
     [Benchmark] public TimeSeries<double> BinaryAddUnionWithZero() =>
         TimeSeriesMath.Add(_data.Source, _data.OtherMask, MissingValuePolicy.UnionWithZero);
-    [Benchmark] public TimeSeries<double> AggregateSum() => TimeSeriesAggregation.Sum(_data.Source, Period.Hour);
-    [Benchmark] public TimeSeries<int> AggregateCount() => TimeSeriesAggregation.Count(_data.Source, Period.Hour);
-    [Benchmark] public TimeSeries<double> Resample() => TimeSeriesAggregation.Resample(_data.Source, Period.FiveMinutes);
+    [Benchmark] public TimeSeries<double> AggregateSum() => TimeSeriesAggregation.Sum(_data.Source, Granularity.Hour);
+    [Benchmark] public TimeSeries<int> AggregateCount() => TimeSeriesAggregation.Count(_data.Source, Granularity.Hour);
+    [Benchmark] public TimeSeries<double> Resample() => TimeSeriesAggregation.Resample(_data.Source, Granularity.FiveMinutes);
 }

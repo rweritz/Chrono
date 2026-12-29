@@ -40,7 +40,7 @@ public class LeanReferenceTest
     {
         foreach (var (index, row) in Cases<SegmentCase>("stepwise").Index())
         {
-            var series = TimeSeries<int>.Create(Period.FiveMinutes, profile);
+            var series = TimeSeries<int>.Create(Granularity.FiveMinutes, profile);
             series.SetSegment(At(0), At(row.Size), row.Initial);
             row.Steps.Should().NotBeEmpty();
             foreach (var (number, step) in row.Steps.Index())
@@ -80,8 +80,8 @@ public class LeanReferenceTest
         foreach (var row in Cases<GeometryCase>("geometry"))
         {
             using var scope = new AssertionScope($"{row.Period} offset {row.Offset}");
-            var period = Enum.Parse<Period>(row.Period);
-            var anchor = period == Period.Week ? DateTimeOffset.UnixEpoch.AddDays(4) : DateTimeOffset.UnixEpoch;
+            var period = Enum.Parse<Granularity>(row.Period);
+            var anchor = period == Granularity.Week ? DateTimeOffset.UnixEpoch.AddDays(4) : DateTimeOffset.UnixEpoch;
             DateTimeOffset Shift(long offset) =>
                 row.Months ? anchor.AddMonths(checked((int)offset)) : anchor.AddTicks(offset);
 
@@ -104,7 +104,7 @@ public class LeanReferenceTest
                 using var scope = new AssertionScope($"sparse case {index}, {left.Profile}");
                 Replay(left, row.Left);
                 CheckSparse(left, row.LeftReads, 1);
-                CheckSparse(TimeSeriesAggregation.Sum(left, Period.QuaterHour), row.Sums, 3);
+                CheckSparse(TimeSeriesAggregation.Sum(left, Granularity.QuaterHour), row.Sums, 3);
 
                 foreach (var right in CreateSeries())
                 {
@@ -119,7 +119,7 @@ public class LeanReferenceTest
     }
 
     private static IEnumerable<TimeSeries<int>> CreateSeries() =>
-        Enum.GetValues<TimeSeriesProfile>().Select(profile => TimeSeries<int>.Create(Period.FiveMinutes, profile));
+        Enum.GetValues<TimeSeriesProfile>().Select(profile => TimeSeries<int>.Create(Granularity.FiveMinutes, profile));
 
     private static void Replay(TimeSeries<int> series, Change[] changes)
     {

@@ -7,25 +7,25 @@ public class TimeSeriesTest
     [Fact]
     public void Create_ShouldUsePerformanceAndStrictAlignmentByDefault()
     {
-        var series = TimeSeries<int>.Create(Period.Hour, capacity: 1000);
+        var series = TimeSeries<int>.Create(Granularity.Hour, capacity: 1000);
         series.Profile.Should().Be(TimeSeriesProfile.Performance);
         series.AlignMode.Should().Be(AlignMode.Strict);
         series.Count.Should().Be(0);
     }
 
     [Theory]
-    [InlineData(Period.FiveMinutes)]
-    [InlineData(Period.QuaterHour)]
-    [InlineData(Period.HalfHour)]
-    [InlineData(Period.Hour)]
-    [InlineData(Period.HalfDay)]
-    [InlineData(Period.Day)]
-    [InlineData(Period.Week)]
-    [InlineData(Period.Month)]
-    [InlineData(Period.QuaterYear)]
-    [InlineData(Period.HalfYear)]
-    [InlineData(Period.Year)]
-    public void StrictMode_AlignedTimestamps_ShouldRoundTrip(Period period)
+    [InlineData(Granularity.FiveMinutes)]
+    [InlineData(Granularity.QuaterHour)]
+    [InlineData(Granularity.HalfHour)]
+    [InlineData(Granularity.Hour)]
+    [InlineData(Granularity.HalfDay)]
+    [InlineData(Granularity.Day)]
+    [InlineData(Granularity.Week)]
+    [InlineData(Granularity.Month)]
+    [InlineData(Granularity.QuaterYear)]
+    [InlineData(Granularity.HalfYear)]
+    [InlineData(Granularity.Year)]
+    public void StrictMode_AlignedTimestamps_ShouldRoundTrip(Granularity period)
     {
         var t1 = Aligned(period);
         var t2 = Next(period, t1);
@@ -42,18 +42,18 @@ public class TimeSeriesTest
     }
 
     [Theory]
-    [InlineData(Period.FiveMinutes)]
-    [InlineData(Period.QuaterHour)]
-    [InlineData(Period.HalfHour)]
-    [InlineData(Period.Hour)]
-    [InlineData(Period.HalfDay)]
-    [InlineData(Period.Day)]
-    [InlineData(Period.Week)]
-    [InlineData(Period.Month)]
-    [InlineData(Period.QuaterYear)]
-    [InlineData(Period.HalfYear)]
-    [InlineData(Period.Year)]
-    public void StrictMode_MisalignedTimestamps_ShouldThrow(Period period)
+    [InlineData(Granularity.FiveMinutes)]
+    [InlineData(Granularity.QuaterHour)]
+    [InlineData(Granularity.HalfHour)]
+    [InlineData(Granularity.Hour)]
+    [InlineData(Granularity.HalfDay)]
+    [InlineData(Granularity.Day)]
+    [InlineData(Granularity.Week)]
+    [InlineData(Granularity.Month)]
+    [InlineData(Granularity.QuaterYear)]
+    [InlineData(Granularity.HalfYear)]
+    [InlineData(Granularity.Year)]
+    public void StrictMode_MisalignedTimestamps_ShouldThrow(Granularity period)
     {
         var series = TimeSeries<int>.Create(period);
         var misaligned = Misaligned(period);
@@ -64,14 +64,14 @@ public class TimeSeriesTest
     }
 
     [Theory]
-    [InlineData(Period.FiveMinutes)]
-    [InlineData(Period.Hour)]
-    [InlineData(Period.Week)]
-    [InlineData(Period.Month)]
-    [InlineData(Period.QuaterYear)]
-    [InlineData(Period.HalfYear)]
-    [InlineData(Period.Year)]
-    public void TruncateMode_ShouldFloorOnSetGetAndRemove(Period period)
+    [InlineData(Granularity.FiveMinutes)]
+    [InlineData(Granularity.Hour)]
+    [InlineData(Granularity.Week)]
+    [InlineData(Granularity.Month)]
+    [InlineData(Granularity.QuaterYear)]
+    [InlineData(Granularity.HalfYear)]
+    [InlineData(Granularity.Year)]
+    public void TruncateMode_ShouldFloorOnSetGetAndRemove(Granularity period)
     {
         var aligned = Aligned(period);
         var misaligned = Misaligned(period);
@@ -88,7 +88,7 @@ public class TimeSeriesTest
     [Theory]
     [MemberData(nameof(TruncatedSegments))]
     public void TruncateMode_SetSegment_ShouldFloorBoundariesBeforeWriting(
-        Period period,
+        Granularity period,
         DateTimeOffset startInclusive,
         DateTimeOffset endExclusive,
         DateTimeOffset[] expectedTimestamps)
@@ -103,7 +103,7 @@ public class TimeSeriesTest
     [Fact]
     public void BasicLifecycle_ShouldSupportClearAndEnumeration()
     {
-        var period = Period.Month;
+        var period = Granularity.Month;
         var t1 = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var t2 = new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero);
         var series = TimeSeries<decimal>.Create(period);
@@ -121,61 +121,61 @@ public class TimeSeriesTest
         read.Should().Throw<InvalidOperationException>();
     }
 
-    private static DateTimeOffset Aligned(Period period) =>
+    private static DateTimeOffset Aligned(Granularity period) =>
         period switch
         {
-            Period.FiveMinutes => new DateTimeOffset(2024, 1, 1, 10, 5, 0, TimeSpan.Zero),
-            Period.QuaterHour => new DateTimeOffset(2024, 1, 1, 10, 15, 0, TimeSpan.Zero),
-            Period.HalfHour => new DateTimeOffset(2024, 1, 1, 10, 30, 0, TimeSpan.Zero),
-            Period.Hour => new DateTimeOffset(2024, 1, 1, 10, 0, 0, TimeSpan.Zero),
-            Period.HalfDay => new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero),
-            Period.Day => new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
-            Period.Week => new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
-            Period.Month => new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero),
-            Period.QuaterYear => new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero),
-            Period.HalfYear => new DateTimeOffset(2024, 7, 1, 0, 0, 0, TimeSpan.Zero),
-            Period.Year => new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            Granularity.FiveMinutes => new DateTimeOffset(2024, 1, 1, 10, 5, 0, TimeSpan.Zero),
+            Granularity.QuaterHour => new DateTimeOffset(2024, 1, 1, 10, 15, 0, TimeSpan.Zero),
+            Granularity.HalfHour => new DateTimeOffset(2024, 1, 1, 10, 30, 0, TimeSpan.Zero),
+            Granularity.Hour => new DateTimeOffset(2024, 1, 1, 10, 0, 0, TimeSpan.Zero),
+            Granularity.HalfDay => new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero),
+            Granularity.Day => new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
+            Granularity.Week => new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            Granularity.Month => new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero),
+            Granularity.QuaterYear => new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero),
+            Granularity.HalfYear => new DateTimeOffset(2024, 7, 1, 0, 0, 0, TimeSpan.Zero),
+            Granularity.Year => new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
             _ => throw new ArgumentOutOfRangeException(nameof(period), period, null)
         };
 
-    private static DateTimeOffset Misaligned(Period period) =>
+    private static DateTimeOffset Misaligned(Granularity period) =>
         period switch
         {
-            Period.FiveMinutes => new DateTimeOffset(2024, 1, 1, 10, 7, 1, TimeSpan.Zero),
-            Period.QuaterHour => new DateTimeOffset(2024, 1, 1, 10, 16, 1, TimeSpan.Zero),
-            Period.HalfHour => new DateTimeOffset(2024, 1, 1, 10, 31, 1, TimeSpan.Zero),
-            Period.Hour => new DateTimeOffset(2024, 1, 1, 10, 1, 1, TimeSpan.Zero),
-            Period.HalfDay => new DateTimeOffset(2024, 1, 1, 1, 1, 1, TimeSpan.Zero),
-            Period.Day => new DateTimeOffset(2024, 1, 2, 1, 1, 1, TimeSpan.Zero),
-            Period.Week => new DateTimeOffset(2024, 1, 2, 1, 1, 1, TimeSpan.Zero),
-            Period.Month => new DateTimeOffset(2024, 2, 2, 1, 1, 1, TimeSpan.Zero),
-            Period.QuaterYear => new DateTimeOffset(2024, 5, 2, 1, 1, 1, TimeSpan.Zero),
-            Period.HalfYear => new DateTimeOffset(2024, 8, 2, 1, 1, 1, TimeSpan.Zero),
-            Period.Year => new DateTimeOffset(2024, 2, 2, 1, 1, 1, TimeSpan.Zero),
+            Granularity.FiveMinutes => new DateTimeOffset(2024, 1, 1, 10, 7, 1, TimeSpan.Zero),
+            Granularity.QuaterHour => new DateTimeOffset(2024, 1, 1, 10, 16, 1, TimeSpan.Zero),
+            Granularity.HalfHour => new DateTimeOffset(2024, 1, 1, 10, 31, 1, TimeSpan.Zero),
+            Granularity.Hour => new DateTimeOffset(2024, 1, 1, 10, 1, 1, TimeSpan.Zero),
+            Granularity.HalfDay => new DateTimeOffset(2024, 1, 1, 1, 1, 1, TimeSpan.Zero),
+            Granularity.Day => new DateTimeOffset(2024, 1, 2, 1, 1, 1, TimeSpan.Zero),
+            Granularity.Week => new DateTimeOffset(2024, 1, 2, 1, 1, 1, TimeSpan.Zero),
+            Granularity.Month => new DateTimeOffset(2024, 2, 2, 1, 1, 1, TimeSpan.Zero),
+            Granularity.QuaterYear => new DateTimeOffset(2024, 5, 2, 1, 1, 1, TimeSpan.Zero),
+            Granularity.HalfYear => new DateTimeOffset(2024, 8, 2, 1, 1, 1, TimeSpan.Zero),
+            Granularity.Year => new DateTimeOffset(2024, 2, 2, 1, 1, 1, TimeSpan.Zero),
             _ => throw new ArgumentOutOfRangeException(nameof(period), period, null)
         };
 
-    private static DateTimeOffset Next(Period period, DateTimeOffset timestamp) =>
+    private static DateTimeOffset Next(Granularity period, DateTimeOffset timestamp) =>
         period switch
         {
-            Period.FiveMinutes => timestamp.AddMinutes(5),
-            Period.QuaterHour => timestamp.AddMinutes(15),
-            Period.HalfHour => timestamp.AddMinutes(30),
-            Period.Hour => timestamp.AddHours(1),
-            Period.HalfDay => timestamp.AddHours(12),
-            Period.Day => timestamp.AddDays(1),
-            Period.Week => timestamp.AddDays(7),
-            Period.Month => timestamp.AddMonths(1),
-            Period.QuaterYear => timestamp.AddMonths(3),
-            Period.HalfYear => timestamp.AddMonths(6),
-            Period.Year => timestamp.AddYears(1),
+            Granularity.FiveMinutes => timestamp.AddMinutes(5),
+            Granularity.QuaterHour => timestamp.AddMinutes(15),
+            Granularity.HalfHour => timestamp.AddMinutes(30),
+            Granularity.Hour => timestamp.AddHours(1),
+            Granularity.HalfDay => timestamp.AddHours(12),
+            Granularity.Day => timestamp.AddDays(1),
+            Granularity.Week => timestamp.AddDays(7),
+            Granularity.Month => timestamp.AddMonths(1),
+            Granularity.QuaterYear => timestamp.AddMonths(3),
+            Granularity.HalfYear => timestamp.AddMonths(6),
+            Granularity.Year => timestamp.AddYears(1),
             _ => throw new ArgumentOutOfRangeException(nameof(period), period, null)
         };
 
-    public static TheoryData<Period, DateTimeOffset, DateTimeOffset, DateTimeOffset[]> TruncatedSegments => new()
+    public static TheoryData<Granularity, DateTimeOffset, DateTimeOffset, DateTimeOffset[]> TruncatedSegments => new()
     {
         {
-            Period.FiveMinutes,
+            Granularity.FiveMinutes,
             new DateTimeOffset(2024, 1, 1, 10, 7, 0, TimeSpan.Zero),
             new DateTimeOffset(2024, 1, 1, 10, 22, 0, TimeSpan.Zero),
             [
@@ -185,7 +185,7 @@ public class TimeSeriesTest
             ]
         },
         {
-            Period.Month,
+            Granularity.Month,
             new DateTimeOffset(2024, 2, 12, 10, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2024, 5, 20, 10, 0, 0, TimeSpan.Zero),
             [

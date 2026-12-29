@@ -7,7 +7,7 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 ## Features
 
 - **Generic numeric types** — works with `int`, `double`, `decimal`, and any `INumber<T>` type
-- **One series class** — create `TimeSeries<T>` for a regular UTC grid or exact irregular timestamps
+- **Explicit observations** — create `TimeSeries<T>` for a regular UTC grid or exact irregular timestamps
 - **Three regular profiles** — use contiguous slots for speed or adaptive blocks for gaps and repeated values
 - **Segments and runs** — fill ranges, remove observations and enumerate adjacent equal values
 - **Period alignment** — one canonical UTC grid from 5 minutes to yearly, with Monday weeks and optional truncation (`AlignMode`)
@@ -18,7 +18,7 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 
 ## Quick Start
 
-[Stable documentation](https://rweritz.github.io/Chrono/) � [Unreleased preview](https://rweritz.github.io/Chrono/preview/)
+[Stable documentation](https://rweritz.github.io/Chrono/) · [Unreleased preview](https://rweritz.github.io/Chrono/preview/)
 
 These examples target main. From a clone, create a console project and replace its Program.cs with the first example.
 
@@ -31,18 +31,32 @@ dotnet add Quickstart reference src/Chrono.TimeSeries/Chrono.TimeSeries.csproj
 using Chrono.TimeSeries;
 
 // Create a 5-minute interval time series
-var series = TimeSeries<double>.Create(Period.FiveMinutes, TimeSeriesProfile.Balanced);
+var series = TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
 
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 for (int i = 0; i < 12; i++)
     series[start.AddMinutes(5 * i)] = i * 1.5;
 
 // Aggregate to hourly sums
-var hourly = TimeSeriesAggregation.Sum(series, Period.Hour);
+var hourly = TimeSeriesAggregation.Sum(series, Granularity.Hour);
 
 // Scalar multiplication
 var scaled = TimeSeriesMath.Multiply(series, 2.0);
 ```
+
+## Local calendar totals
+
+Pass a named zone for calendar roll-ups. Without a zone, new series use UTC.
+
+```csharp
+var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+var plan = series.CreateAggregationPlan(Granularity.Day, berlin);
+var daily = series.Sum(plan);
+var counts = series.Count(plan);
+var monthly = daily.Sum(Granularity.Month); // Retains Berlin boundaries
+```
+
+[Calendar aggregation](docs/users/aggregation.md#local-calendars-and-reusable-plans) handles repeated hours, missing midnights and skipped dates. [Bounded stepwise series](docs/users/time-series-types.md#bounded-stepwise-series) provide continuous coverage.
 
 ## Storage and arithmetic
 
@@ -50,11 +64,11 @@ Choose a profile at creation time. `Performance` is the default for compact, fre
 
 ```csharp
 var hour = DateTimeOffset.UnixEpoch;
-var load = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+var load = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
 load.SetSegment(hour, hour.AddDays(1), 12);
 load.Remove(hour.AddHours(1)); // A gap splits the run. Count is now 23.
 
-var solar = TimeSeries<double>.Create(Period.Hour);
+var solar = TimeSeries<double>.Create(Granularity.Hour);
 solar[hour] = 3;
 var result = (load - solar) * 2d; // One point with value 18
 
@@ -64,7 +78,7 @@ events[hour.AddSeconds(17)] = 4;
 
 Operators `+`, `-`, `*` and `/` accept another series with the same period and numeric type or a scalar on the right. They return a new series. Pairs use the intersection of timestamps. Use `TimeSeriesMath.Subtract(load, solar, MissingValuePolicy.UnionWithZero)` to include timestamps present on only one side.
 
-See the [migration guide](docs/users/time-series-types.md#migrating-from-the-previous-api) for the removed constructors, stepwise ranges and interfaces.
+See the [migration guide](docs/users/time-series-types.md#migrating-from-the-previous-api) for the breaking rename from `Period` to `Granularity` and earlier API changes.
 
 ## Application metadata
 
@@ -74,8 +88,8 @@ With just Chrono.TimeSeries, attach your own properties and index the views usin
 using Chrono.TimeSeries;
 
 var at = DateTimeOffset.UnixEpoch;
-var a = TimeSeries<double>.Create(Period.Hour);
-var b = TimeSeries<double>.Create(Period.Hour);
+var a = TimeSeries<double>.Create(Granularity.Hour);
+var b = TimeSeries<double>.Create(Granularity.Hour);
 a[at] = 8;
 b[at] = 3;
 
@@ -110,6 +124,7 @@ Generated IDs last for one registration. Supply persistent IDs when reusing plan
 
 | Package | Use it for |
 | --- | --- |
+| [Chrono.TimeSeries.NodaTime](src/Chrono.TimeSeries.NodaTime/README.md) | Create and aggregate series with `Instant` and `DateTimeZone`. Share live views or copy snapshots. |
 | [Chrono.TimeSeries.Named](src/Chrono.TimeSeries.Named/README.md) | Give numeric series stable IDs, names, display labels and units. Resolve metadata without reading points. |
 | [Chrono.TimeSeries.Formulas](src/Chrono.TimeSeries.Formulas/README.md) | Compile and evaluate double-valued formulas, stream rollups and plan dependent calculations. |
 
@@ -129,6 +144,8 @@ For detailed guides and API explanations, see the [**full documentation**](docs/
 - [Benchmarks](docs/users/benchmarks.md) — performance characteristics and results
 
 ## Benchmarks
+
+[Native and NodaTime comparison](docs/engineering/timestamp-benchmarks.md) includes plan creation, execution and interoperability.
 
 See the [profile comparison](benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.md) for timings and memory across dense, gapped, repeated, calendar and irregular data. The [benchmark guide](docs/users/benchmarks.md) explains how to rerun the matrix and filter BenchmarkDotNet scenarios.
 

@@ -17,8 +17,8 @@ public class StorageArithmeticTest
     [InlineData(300)]
     public void ShiftedWindows_ShouldMatchExplicitPointsAcrossWordBoundaries(int shift)
     {
-        var left = TimeSeries<int>.Create(Period.Hour, capacity: 512);
-        var right = TimeSeries<int>.Create(Period.Hour, capacity: 512);
+        var left = TimeSeries<int>.Create(Granularity.Hour, capacity: 512);
+        var right = TimeSeries<int>.Create(Granularity.Hour, capacity: 512);
         // Grow left first, then extend through several words within reserved capacity.
         left[Hour(1)] = 0;
         for (var i = 0; i <= 192; i++)
@@ -50,8 +50,8 @@ public class StorageArithmeticTest
     [Fact]
     public void Division_ShouldPreserveGapsAndReturnIndependentStorage()
     {
-        var a = TimeSeries<int>.Create(Period.Hour, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
-        var b = TimeSeries<int>.Create(Period.Hour);
+        var a = TimeSeries<int>.Create(Granularity.Hour, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
+        var b = TimeSeries<int>.Create(Granularity.Hour);
         a[Hour(-2)] = 12;
         a[Hour(70)] = 27;
         b[Hour(-2)] = 2;
@@ -71,9 +71,9 @@ public class StorageArithmeticTest
     [Fact]
     public void SparseThrow_ShouldRejectUnmatchedTrailingPoints()
     {
-        var compact = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
-        var shorter = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
-        var slots = TimeSeries<int>.Create(Period.Hour);
+        var compact = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
+        var shorter = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
+        var slots = TimeSeries<int>.Create(Granularity.Hour);
         compact[Hour(0)] = shorter[Hour(0)] = slots[Hour(0)] = 1;
         compact[Hour(1)] = 2;
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(compact, shorter, MissingValuePolicy.Throw));
@@ -81,15 +81,15 @@ public class StorageArithmeticTest
     }
 
     [Theory]
-    [InlineData(Period.Week)]
-    [InlineData(Period.Month)]
-    public void MixedProfileArithmetic_ShouldWriteSortedKeysOnTheCorrectGrid(Period period)
+    [InlineData(Granularity.Week)]
+    [InlineData(Granularity.Month)]
+    public void MixedProfileArithmetic_ShouldWriteSortedKeysOnTheCorrectGrid(Granularity period)
     {
         var a = TimeSeries<int>.Create(period, TimeSeriesProfile.Balanced, capacity: 256);
         var b = TimeSeries<int>.Create(period);
         var start = new DateTimeOffset(1968, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var times = Enumerable.Range(0, 67).Select(i =>
-            period == Period.Week ? start.AddDays(i * 7) : start.AddMonths(i)).ToArray();
+            period == Granularity.Week ? start.AddDays(i * 7) : start.AddMonths(i)).ToArray();
         for (var i = 0; i < times.Length; i++)
         {
             a[times[i]] = i + 2;
@@ -104,8 +104,8 @@ public class StorageArithmeticTest
     [Fact]
     public void EmptyAndClearedWindows_ShouldContributeOnlyZeroInUnion()
     {
-        var a = TimeSeries<int>.Create(Period.Hour);
-        var b = TimeSeries<int>.Create(Period.Hour);
+        var a = TimeSeries<int>.Create(Granularity.Hour);
+        var b = TimeSeries<int>.Create(Granularity.Hour);
         b[Hour(-50)] = 2;
         b[Hour(73)] = 5;
         var expected = new[] { new TimeSeriesPoint<int>(Hour(-50), -2), new TimeSeriesPoint<int>(Hour(73), -5) };
@@ -120,8 +120,8 @@ public class StorageArithmeticTest
     [Fact]
     public void DenseOperations_ShouldHandleOffsetsAndVectorTails()
     {
-        var left = TimeSeries<double>.Create(Period.Hour);
-        var right = TimeSeries<double>.Create(Period.Hour);
+        var left = TimeSeries<double>.Create(Granularity.Hour);
+        var right = TimeSeries<double>.Create(Granularity.Hour);
         left[Hour(-1)] = 2;
         for (var i = 0; i < 67; i++)
         {

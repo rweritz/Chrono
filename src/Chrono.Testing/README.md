@@ -21,7 +21,7 @@ using Chrono.Testing;
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
 var series = TimeSeriesGenerator
-    .RandomWalk<double>(Period.Hour)
+    .RandomWalk<double>(Granularity.Hour)
     .WithStart(start)
     .WithCount(4)
     .WithSeed(123)
@@ -31,7 +31,7 @@ var series = TimeSeriesGenerator
     .Build();
 ```
 
-Builders return `TimeSeries<T>`. Standard periods default to `TimeSeriesProfile.Performance`. Use `.WithProfile(...)` to select `Balanced` or `MemoryEfficient`. A `Period.NonStandard` fixture uses irregular storage and keeps the supplied start timestamp.
+Builders return `TimeSeries<T>`. Standard periods default to `TimeSeriesProfile.Performance`. Use `.WithProfile(...)` to select `Balanced` or `MemoryEfficient`. A `Granularity.NonStandard` fixture uses irregular storage and keeps the supplied start timestamp.
 
 For one-off fixtures, `ChronoTimeSeriesGenerator.For<T>()` lets you configure the period, start, count, seed, profile and value pattern in one chain.
 
@@ -42,7 +42,7 @@ Sparse generation removes observations, so their timestamps have no value. The s
 ```csharp
 var gapped = TimeSeriesGenerator
     .Sparse(TimeSeriesGenerator
-        .LinearTrend<double>(Period.Hour)
+        .LinearTrend<double>(Granularity.Hour)
         .WithStart(start)
         .WithCount(8)
         .WithInitialValue(10.0)
@@ -58,14 +58,14 @@ Reusable `TimeSeriesGenerator` builders can be composed. This example combines a
 
 ```csharp
 var baseline = TimeSeriesGenerator
-    .LinearTrend<double>(Period.Hour)
+    .LinearTrend<double>(Granularity.Hour)
     .WithStart(start)
     .WithCount(5)
     .WithInitialValue(10.0)
     .WithStep(0.5);
 
 var waveform = TimeSeriesGenerator
-    .Sawtooth<double>(Period.Hour)
+    .Sawtooth<double>(Granularity.Hour)
     .WithStart(start)
     .WithCount(5)
     .WithBaseline(0.0)
@@ -86,7 +86,7 @@ var composite = TimeSeriesGenerator
 ```csharp
 var expected = ChronoTimeSeriesGenerator
     .For<double>()
-    .WithPeriod(Period.Hour)
+    .WithPeriod(Granularity.Hour)
     .StartingAt(start)
     .WithCount(3)
     .LinearTrend(initialValue: 5.0, step: 1.5)
@@ -94,7 +94,7 @@ var expected = ChronoTimeSeriesGenerator
 
 var actual = ChronoTimeSeriesGenerator
     .For<double>()
-    .WithPeriod(Period.Hour)
+    .WithPeriod(Granularity.Hour)
     .StartingAt(start)
     .WithCount(3)
     .LinearTrend(initialValue: 5.01, step: 1.5)
@@ -102,7 +102,7 @@ var actual = ChronoTimeSeriesGenerator
 
 TimeSeriesAssert.Equal(expected, actual, tolerance: 0.05);
 TimeSeriesAssert.ValueAtCloseTo(actual, start.AddHours(1), expectedValue: 6.5, tolerance: 0.05);
-TimeSeriesAssert.HasPeriod(actual, Period.Hour);
+TimeSeriesAssert.HasPeriod(actual, Granularity.Hour);
 TimeSeriesAssert.HasCount(actual, 3);
 TimeSeriesAssert.HasNoGaps(actual);
 ```
@@ -115,7 +115,7 @@ Import `Chrono.Testing` to make Chrono's time-series-specific `Should()` extensi
 
 ```csharp
 actual.Should()
-    .HavePeriod(Period.Hour)
+    .HavePeriod(Granularity.Hour)
     .And.HaveCount(3)
     .And.ContainValueAt(start.AddHours(2), expectedValue: 8.0, tolerance: 0.05)
     .And.BeEquivalentTo(expected, tolerance: 0.05)

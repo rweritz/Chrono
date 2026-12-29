@@ -18,8 +18,8 @@ public class FormulaBenchmarks
     public void Setup()
     {
         var catalog = new SeriesCatalog<double>();
-        var demand = TimeSeries<double>.Create(Period.Hour);
-        var generation = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.Balanced);
+        var demand = TimeSeries<double>.Create(Granularity.Hour);
+        var generation = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.Balanced);
         for (int i = 0; i < Hours; i++)
         {
             var at = DateTimeOffset.UnixEpoch.AddHours(i);

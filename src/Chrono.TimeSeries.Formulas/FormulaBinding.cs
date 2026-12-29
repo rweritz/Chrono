@@ -6,7 +6,7 @@ namespace Chrono.TimeSeries.Formulas;
 public sealed record FormulaBinding
 {
     /// <summary>Creates a binding with a stable ID and an optional unit label for checked engines.</summary>
-    public FormulaBinding(Guid id, string name, Period period, string? unit = null)
+    public FormulaBinding(Guid id, string name, Granularity period, string? unit = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(id, Guid.Empty);
         if (!SeriesDescriptor.IsValidName(name))
@@ -24,11 +24,11 @@ public sealed record FormulaBinding
     /// <summary>Case-sensitive formula alias.</summary>
     public string Name { get; }
     /// <summary>Grid of the source observations.</summary>
-    public Period Period { get; }
+    public Granularity Period { get; }
     /// <summary>Optional unit label. An empty label is valid in checked mode.</summary>
     public string? Unit { get; }
     /// <summary>UTC for regular grids and Unrestricted for irregular instants.</summary>
-    public string Alignment => Period == Period.NonStandard ? "Unrestricted" : "UTC";
+    public string Alignment => Period == Granularity.NonStandard ? "Unrestricted" : "UTC";
 
     internal static FormulaBinding FromDescriptor(SeriesDescriptor series) =>
         new(series.Id, series.Name, series.Period, series.Unit);

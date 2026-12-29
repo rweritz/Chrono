@@ -46,7 +46,7 @@ public sealed class TimeSeriesGeneratorArchitectureTest
         var start = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
 
         var series = TimeSeriesGenerator
-            .LinearTrend<int>(Period.Hour)
+            .LinearTrend<int>(Granularity.Hour)
             .WithStart(start)
             .WithCount(4)
             .WithInitialValue(10)

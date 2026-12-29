@@ -12,8 +12,8 @@ public class TimeSeriesOperatorTest
     [InlineData(TimeSeriesProfile.MemoryEfficient)]
     public void Operators_ShouldChainOverTheIntersectionWithoutChangingInputs(TimeSeriesProfile profile)
     {
-        var load = TimeSeries<double>.Create(Period.Hour, profile);
-        var solar = TimeSeries<double>.Create(Period.Hour, profile);
+        var load = TimeSeries<double>.Create(Granularity.Hour, profile);
+        var solar = TimeSeries<double>.Create(Granularity.Hour, profile);
         load[Hour(0)] = 12;
         load[Hour(1)] = 5;
         load[Hour(3)] = 8;
@@ -52,8 +52,8 @@ public class TimeSeriesOperatorTest
     [Fact]
     public void MixedProfiles_ShouldRespectOperandOrderAndCompressTheIntersectionIntoRuns()
     {
-        var left = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.Balanced);
-        var right = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var left = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.Balanced);
+        var right = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         left.SetSegment(Hour(0), Hour(7), 12);
         right.SetSegment(Hour(1), Hour(6), 4);
         left.SetSegment(Hour(2), Hour(4), 9);
@@ -70,7 +70,7 @@ public class TimeSeriesOperatorTest
     [Fact]
     public void ScalarSubtraction_ShouldSkipGaps()
     {
-        var series = TimeSeries<int>.Create(Period.Hour);
+        var series = TimeSeries<int>.Create(Granularity.Hour);
         series[Hour(0)] = 1;
         series[Hour(2)] = 7;
         var result = TimeSeriesMath.Subtract(series, 3);
@@ -81,8 +81,8 @@ public class TimeSeriesOperatorTest
     [Fact]
     public void IntegerDivisionByZero_ShouldThrowForSeriesAndScalar()
     {
-        var numerator = TimeSeries<int>.Create(Period.Hour);
-        var zero = TimeSeries<int>.Create(Period.Hour, TimeSeriesProfile.Balanced);
+        var numerator = TimeSeries<int>.Create(Granularity.Hour);
+        var zero = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.Balanced);
         numerator[Hour(0)] = 3;
         zero[Hour(0)] = 0;
 
@@ -95,8 +95,8 @@ public class TimeSeriesOperatorTest
     [Fact]
     public void FloatingPointDivisionByZero_ShouldPreserveInfinityAndNaN()
     {
-        var numerator = TimeSeries<double>.Create(Period.Hour);
-        var zero = TimeSeries<double>.Create(Period.Hour, TimeSeriesProfile.MemoryEfficient);
+        var numerator = TimeSeries<double>.Create(Granularity.Hour);
+        var zero = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         numerator[Hour(0)] = 3;
         numerator[Hour(1)] = 0;
         zero.SetSegment(Hour(0), Hour(2), 0);
@@ -113,8 +113,8 @@ public class TimeSeriesOperatorTest
     {
         var start = DateTimeOffset.UnixEpoch;
         var middle = start.AddMinutes(5);
-        var left = TimeSeries<double>.Create(Period.FiveMinutes);
-        var right = TimeSeries<double>.Create(Period.FiveMinutes);
+        var left = TimeSeries<double>.Create(Granularity.FiveMinutes);
+        var right = TimeSeries<double>.Create(Granularity.FiveMinutes);
         left[start] = 1;
         left[middle] = 12;
         right[middle] = 3;
@@ -131,15 +131,15 @@ public class TimeSeriesOperatorTest
     [Fact]
     public void DifferentPeriods_ShouldRequireAnExplicitConversion()
     {
-        var hours = TimeSeries<int>.Create(Period.Hour);
-        var days = TimeSeries<int>.Create(Period.Day);
+        var hours = TimeSeries<int>.Create(Granularity.Hour);
+        var days = TimeSeries<int>.Create(Granularity.Day);
         var start = DateTimeOffset.UnixEpoch;
         hours[start] = 12;
         days[start] = 7;
 
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Multiply(hours, days));
         Assert.Throws<InvalidOperationException>(() => hours + days);
-        (hours.Sum(Period.Day) + days)[start].Should().Be(19);
+        (hours.Sum(Granularity.Day) + days)[start].Should().Be(19);
     }
 
     [Fact]
@@ -148,8 +148,8 @@ public class TimeSeriesOperatorTest
         var jan = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var feb = jan.AddMonths(1);
         var mar = jan.AddMonths(2);
-        var a = TimeSeries<int>.Create(Period.Month);
-        var b = TimeSeries<int>.Create(Period.Month);
+        var a = TimeSeries<int>.Create(Granularity.Month);
+        var b = TimeSeries<int>.Create(Granularity.Month);
         a[jan] = 2;
         a[feb] = 4;
         b[feb] = 10;

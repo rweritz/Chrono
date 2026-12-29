@@ -20,7 +20,7 @@ public class DenseFixedStepBenchmarks : RegularScenario
     [Benchmark] public TimeSeries<double> ScalarMultiply() => TimeSeriesMath.Multiply(Data.Source, 1.5d);
     [Benchmark] public TimeSeries<double> BinaryAdd() => TimeSeriesMath.Add(Data.Source, Data.Right);
     [Benchmark] public TimeSeries<double> BinaryMultiply() => TimeSeriesMath.Multiply(Data.Source, Data.Right);
-    [Benchmark] public TimeSeries<double> AggregateSum() => TimeSeriesAggregation.Sum(Data.Source, Period.Hour);
-    [Benchmark] public TimeSeries<double> AggregateAverage() => TimeSeriesAggregation.Average(Data.Source, Period.Hour);
-    [Benchmark] public TimeSeries<double> Resample() => TimeSeriesAggregation.Resample(Data.Source, Period.FiveMinutes);
+    [Benchmark] public TimeSeries<double> AggregateSum() => TimeSeriesAggregation.Sum(Data.Source, Granularity.Hour);
+    [Benchmark] public TimeSeries<double> AggregateAverage() => TimeSeriesAggregation.Average(Data.Source, Granularity.Hour);
+    [Benchmark] public TimeSeries<double> Resample() => TimeSeriesAggregation.Resample(Data.Source, Granularity.FiveMinutes);
 }

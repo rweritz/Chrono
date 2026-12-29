@@ -25,6 +25,17 @@ internal sealed class SlotWindow<T>
 
     public bool IsDense => _count == _length;
 
+    public SlotWindow<T> Copy()
+    {
+        if (_count == 0)
+            return new();
+        var copy = CreateInitialized(_startSlot, _length);
+        Array.Copy(_values, copy._values, _length);
+        Array.Copy(_presentBits, copy._presentBits, copy._presentBits.Length);
+        copy._count = _count;
+        return copy;
+    }
+
     public TimeSeriesStatistics GetStatistics() =>
         new(_presentBits.Length, 0, 0, 0, 0, _presentBits.Length,
             _values.LongLength * Unsafe.SizeOf<T>() + _presentBits.LongLength * sizeof(ulong));

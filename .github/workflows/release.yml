@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  NUGET_PROJECTS: Chrono.TimeSeries Chrono.TimeSeries.Named Chrono.TimeSeries.Formulas
+  NUGET_PROJECTS: Chrono.TimeSeries Chrono.TimeSeries.NodaTime Chrono.TimeSeries.Named Chrono.TimeSeries.Formulas
 
 jobs:
   release-please:

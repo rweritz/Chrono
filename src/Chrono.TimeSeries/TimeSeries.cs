@@ -3,9 +3,9 @@ using System.Numerics;
 
 namespace Chrono.TimeSeries;
 
-/// <summary>Numeric observations on a regular UTC grid or at arbitrary instants.
+/// <summary>Numeric observations on a UTC grid, calendar boundaries or arbitrary instants.
 /// An individual write sets exactly one observation. Missing values stay missing.</summary>
-public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeriesPoint<T>>
+public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeriesPoint<T>>
     where T : struct, INumber<T>
 {
     // Exactly one store is active. Bulk operations dispatch once per series.
@@ -14,7 +14,7 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
     private readonly SortedArrayStorage<T>? _sorted;
     private readonly PeriodGeometry.SlotGrid _grid;
 
-    private TimeSeries(Period period, TimeSeriesProfile profile, AlignMode alignment, int capacity)
+    private TimeSeries(Granularity period, TimeSeriesProfile profile, AlignMode alignment, int capacity)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(capacity);
         if (!Enum.IsDefined(profile))
@@ -23,7 +23,7 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
             throw new ArgumentOutOfRangeException(nameof(alignment));
 
         Profile = profile;
-        if (period == Period.NonStandard)
+        if (period == Granularity.NonStandard)
         {
             if (alignment != AlignMode.Strict)
                 throw new ArgumentException("Irregular timestamps have no grid to truncate to.", nameof(alignment));
@@ -38,13 +38,13 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
             _adaptive = new(capacity, profile == TimeSeriesProfile.MemoryEfficient);
     }
 
-    private TimeSeries(Period period, SlotWindow<T> window)
+    private TimeSeries(Granularity period, SlotWindow<T> window)
     {
         _grid = new(period, AlignMode.Strict);
         _window = window;
     }
 
-    private TimeSeries(Period period, TimeSeriesProfile profile, AdaptiveWindow<T> adaptive)
+    private TimeSeries(Granularity period, TimeSeriesProfile profile, AdaptiveWindow<T> adaptive)
     {
         _grid = new(period, AlignMode.Strict);
         Profile = profile;
@@ -53,28 +53,22 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
             adaptive.EnableEagerCompaction();
     }
 
-    private TimeSeries(SortedArrayStorage<T> sorted, TimeSeriesProfile profile)
-    {
-        Profile = profile;
-        _sorted = sorted;
-    }
-
     /// <summary>Creates a series with strict alignment. NonStandard selects irregular storage.</summary>
-    public static TimeSeries<T> Create(Period period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
+    public static TimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0) => new(period, profile, AlignMode.Strict, capacity);
 
     /// <summary>Creates an empty series using the supplied alignment, profile and capacity hint.</summary>
-    public static TimeSeries<T> Create(Period period, TimeSeriesOptions options)
+    public static TimeSeries<T> Create(Granularity period, TimeSeriesOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         return new(period, options.Profile, options.AlignMode, options.Capacity);
     }
 
     /// <summary>Stores exact UTC instants in sorted order, including off-grid timestamps.</summary>
-    public static TimeSeries<T> CreateIrregular(int capacity = 0) => Create(Period.NonStandard, capacity: capacity);
+    public static TimeSeries<T> CreateIrregular(int capacity = 0) => Create(Granularity.NonStandard, capacity: capacity);
 
     /// <inheritdoc/>
-    public Period Period => _sorted is null ? _grid.Period : Period.NonStandard;
+    public Granularity Period => _grid.Period;
     /// <summary>How point and segment boundaries are aligned to the UTC grid.</summary>
     public AlignMode AlignMode => _grid.AlignMode;
     /// <summary>The requested profile. Irregular timestamps always use sorted arrays.</summary>
@@ -82,82 +76,139 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
     /// <inheritdoc/>
     public int Count => _window?.Count ?? _adaptive?.Count ?? _sorted!.Count;
     /// <inheritdoc/>
-    public DateTimeOffset MinDate => _sorted?.MinDate ??
-        PeriodGeometry.FromSlot(_window?.FirstPresentSlot() ?? _adaptive!.Boundary(first: true), Period);
+    public DateTimeOffset MinDate => new(MinUtcTicks, TimeSpan.Zero);
     /// <inheritdoc/>
-    public DateTimeOffset MaxDate => _sorted?.MaxDate ??
-        PeriodGeometry.FromSlot(_window?.LastPresentSlot() ?? _adaptive!.Boundary(first: false), Period);
+    public DateTimeOffset MaxDate => new(MaxUtcTicks, TimeSpan.Zero);
+
+    // Grid stores use slot numbers. Irregular and zoned calendar stores use
+    // UTC ticks. Bounded series compare these keys before extending coverage.
+    internal long FirstKey => _sorted?.MinUtcTicks ?? _window?.FirstPresentSlot() ?? _adaptive!.Boundary(first: true);
+    internal long LastKey => _sorted?.MaxUtcTicks ?? _window?.LastPresentSlot() ?? _adaptive!.Boundary(first: false);
+    internal long MinUtcTicks => TicksFromKey(FirstKey);
+    internal long MaxUtcTicks => TicksFromKey(LastKey);
+    private long TicksFromKey(long key) => _sorted is null ? _grid.UtcTicksFromSlot(key) : key;
+    internal long KeyFromTicks(long utcTicks) => _sorted is null ? _grid.ToSlot(utcTicks) : utcTicks;
 
     /// <inheritdoc/>
     public T this[DateTimeOffset timestamp]
     {
-        get => TryGetValue(timestamp, out var value) ? value : throw new KeyNotFoundException($"No entry for {timestamp:O}");
+        get => TryGetAtTicks(timestamp.UtcTicks, out var value) ? value : throw MissingValue(timestamp);
         set => Set(timestamp, value);
     }
 
     /// <inheritdoc/>
-    public bool TryGetValue(DateTimeOffset timestamp, out T value)
+    public bool TryGetValue(DateTimeOffset timestamp, out T value) =>
+        TryGetAtTicks(timestamp.UtcTicks, out value);
+
+    internal T GetAtTicks(long timestamp) =>
+        TryGetAtTicks(timestamp, out var value) ? value : throw MissingValue(timestamp);
+
+    private static KeyNotFoundException MissingValue(long timestamp) =>
+        MissingValue(new DateTimeOffset(timestamp, TimeSpan.Zero));
+
+    private static KeyNotFoundException MissingValue(DateTimeOffset timestamp) =>
+        new($"No entry for {timestamp:O}");
+
+    internal bool TryGetAtTicks(long timestamp, out T value)
     {
         if (_sorted is not null)
-            return _sorted.TryGetValue(timestamp, out value);
+            return TryGetSortedValue(timestamp, out value);
         var slot = _grid.ToSlot(timestamp);
         return _window is not null ? _window.TryGetValue(slot, out value) : _adaptive!.TryGetValue(slot, out value);
     }
 
     /// <summary>Inserts or replaces exactly one observation.</summary>
-    public void Set(DateTimeOffset timestamp, T value)
+    public void Set(DateTimeOffset timestamp, T value) =>
+        SetAtTicks(timestamp.UtcTicks, value);
+
+    internal void SetAtTicks(long timestamp, T value) => SetKey(KeyFromTicks(timestamp), value);
+
+    internal void SetKey(long key, T value)
     {
         if (_sorted is not null)
-            _sorted.Set(timestamp, value);
+            SetSortedValue(key, value);
         else if (_window is not null)
-            _window.Set(_grid.ToSlot(timestamp), value);
+            _window.Set(key, value);
         else
-            _adaptive!.Set(_grid.ToSlot(timestamp), value);
+            _adaptive!.Set(key, value);
+    }
+
+    // Keep calendar validation out of the regular grid dispatch so the JIT
+    // can inline point reads and writes into loops over fixed slots.
+    private bool TryGetSortedValue(long timestamp, out T value)
+    {
+        if (_sorted!.TryGetValue(timestamp, out value))
+            return true;
+        Calendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
+        return false;
+    }
+
+    private void SetSortedValue(long timestamp, T value)
+    {
+        Calendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
+        _sorted!.Set(timestamp, value);
     }
 
     /// <summary>Assigns every grid slot in the half-open interval.</summary>
-    public void SetSegment(DateTimeOffset startInclusive, DateTimeOffset endExclusive, T value)
+    public void SetSegment(DateTimeOffset startInclusive, DateTimeOffset endExclusive, T value) =>
+        SetSegmentAtTicks(startInclusive.UtcTicks, endExclusive.UtcTicks, value);
+
+    internal void SetSegmentAtTicks(long startInclusive, long endExclusive, T value)
     {
-        if (_sorted is not null)
+        if (Period == Granularity.NonStandard)
             throw new NotSupportedException("Segment assignment requires a regular grid.");
         var (start, end) = SegmentBounds(startInclusive, endExclusive);
-        if (_window is not null)
+        SetKeyRange(start, end, value);
+    }
+
+    internal void SetKeyRange(long start, long end, T value)
+    {
+        if (_sorted is not null)
+            SetCalendarSegment(new(start, TimeSpan.Zero), new(end, TimeSpan.Zero), value);
+        else if (_window is not null)
             _window.SetSegment(start, end, value);
         else
             _adaptive!.SetSegment(start, end, value);
     }
 
     /// <summary>Deletes a single observation and returns whether it existed.</summary>
-    public bool Remove(DateTimeOffset timestamp)
+    public bool Remove(DateTimeOffset timestamp) =>
+        RemoveAtTicks(timestamp.UtcTicks);
+
+    internal bool RemoveAtTicks(long timestamp)
     {
         if (_sorted is not null)
+        {
+            Calendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
             return _sorted.Remove(timestamp);
+        }
         var slot = _grid.ToSlot(timestamp);
         return _window?.Remove(slot) ?? _adaptive!.Remove(slot);
     }
 
     /// <summary>Deletes observations in the half-open interval without creating new slots.</summary>
-    public void RemoveSegment(DateTimeOffset startInclusive, DateTimeOffset endExclusive)
+    public void RemoveSegment(DateTimeOffset startInclusive, DateTimeOffset endExclusive) =>
+        RemoveSegmentAtTicks(startInclusive.UtcTicks, endExclusive.UtcTicks);
+
+    internal void RemoveSegmentAtTicks(long startInclusive, long endExclusive)
     {
+        var (start, end) = SegmentBounds(startInclusive, endExclusive);
         if (_sorted is not null)
         {
-            if (endExclusive <= startInclusive)
-                throw new ArgumentOutOfRangeException(nameof(endExclusive));
-            _sorted.RemoveSegment(startInclusive, endExclusive);
-            return;
+            Calendar?.Validate(new DateTimeOffset(start, TimeSpan.Zero), Period);
+            Calendar?.Validate(new DateTimeOffset(end, TimeSpan.Zero), Period);
+            _sorted.RemoveSegment(start, end);
         }
-
-        var (start, end) = SegmentBounds(startInclusive, endExclusive);
-        if (_window is not null)
+        else if (_window is not null)
             _window.RemoveSegment(start, end);
         else
             _adaptive!.RemoveSegment(start, end);
     }
 
-    private (long Start, long End) SegmentBounds(DateTimeOffset startInclusive, DateTimeOffset endExclusive)
+    internal (long Start, long End) SegmentBounds(long startInclusive, long endExclusive)
     {
-        var start = _grid.ToSlot(startInclusive);
-        var end = _grid.ToSlot(endExclusive);
+        var start = KeyFromTicks(startInclusive);
+        var end = KeyFromTicks(endExclusive);
         if (end <= start)
             throw new ArgumentOutOfRangeException(nameof(endExclusive), "Segment end must follow the start.");
         return (start, end);
@@ -169,6 +220,7 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
         _window?.Clear();
         _adaptive?.Clear();
         _sorted?.Clear();
+        IsUtcRollup = false;
     }
 
     /// <summary>Repacks adaptive blocks or trims unused capacity in irregular storage.</summary>
@@ -185,6 +237,18 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
     /// <inheritdoc/>
     public IEnumerable<TimeSeriesPoint<T>> GetPoints() => _sorted?.GetPoints() ?? GridPoints();
 
+    internal IEnumerable<(long UtcTicks, T Value)> GetTickPoints()
+    {
+        if (_sorted is not null)
+        {
+            for (int i = 0; i < _sorted.Count; i++)
+                yield return (_sorted.TickKeys[i], _sorted.Values[i]);
+            yield break;
+        }
+        foreach (var (slot, value) in _window?.GetPoints() ?? _adaptive!.GetPoints())
+            yield return (_grid.UtcTicksFromSlot(slot), value);
+    }
+
     private IEnumerable<TimeSeriesPoint<T>> GridPoints()
     {
         foreach (var (slot, value) in _window?.GetPoints() ?? _adaptive!.GetPoints())
@@ -199,6 +263,7 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
     /// <summary>Enumerates maximal constant runs on a regular grid. A gap always ends a run.</summary>
     public IEnumerable<TimeSeriesRun<T>> GetRuns() => _sorted is null
         ? GridRuns()
+        : Calendar is not null ? CalendarRuns()
         : throw new NotSupportedException("Run boundaries require a regular grid.");
 
     private IEnumerable<TimeSeriesRun<T>> GridRuns()
@@ -242,31 +307,54 @@ public sealed class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeri
     {
         if (Period != other.Period)
             throw new InvalidOperationException("Periods must match.");
+        if (!SeriesCalendar.Compatible(Calendar, other.Calendar))
+            throw new InvalidOperationException("Calendar rules must match.");
         if (!Enum.IsDefined(policy))
             throw new ArgumentOutOfRangeException(nameof(policy));
 
         var profile = Profile > other.Profile ? Profile : other.Profile;
         if (_sorted is not null)
-            return new(SortedArrayMath.Combine(_sorted, other._sorted!, policy, op), profile);
-        if (_window is not null && other._window is not null)
-            return new(Period, _window.Combine(other._window, policy, op));
-        return new(Period, profile, AdaptiveWindow<T>.Combine(Blocks(), other.Blocks(), policy, op));
+            return new(Period, profile, SortedArrayMath.Combine(_sorted, other._sorted!, policy, op), Calendar);
+        TimeSeries<T> result = _window is not null && other._window is not null
+            ? new(Period, _window.Combine(other._window, policy, op))
+            : new(Period, profile, AdaptiveWindow<T>.Combine(Blocks(), other.Blocks(), policy, op));
+        result.Calendar = Calendar;
+        result.IsUtcRollup = IsUtcRollup || other.IsUtcRollup;
+        return result;
     }
 
     internal TimeSeries<T> Transform<TOp>(T scalar, TOp op) where TOp : struct, INumericOperator<T>
     {
         if (_sorted is not null)
-            return new(SortedArrayMath.Transform(_sorted, scalar, op), Profile);
-        if (_window is not null)
-            return new(Period, _window.Transform(scalar, op));
-        return new(Period, Profile, _adaptive!.Transform(scalar, op));
+            return new(Period, Profile, SortedArrayMath.Transform(_sorted, scalar, op), Calendar);
+        TimeSeries<T> result = _window is not null
+            ? new(Period, _window.Transform(scalar, op))
+            : new(Period, Profile, _adaptive!.Transform(scalar, op));
+        result.Calendar = Calendar;
+        result.IsUtcRollup = IsUtcRollup;
+        return result;
     }
 
-    internal TimeSeries<TOut> Aggregate<TOut, TAggregator>(Period target, TAggregator aggregator)
+    internal TimeSeries<TOut> Aggregate<TOut, TAggregator>(Granularity target, TAggregator aggregator)
+        where TOut : struct, INumber<TOut>
+        where TAggregator : struct, IAggregator<T, TOut> =>
+        Calendar is null ? AggregateUtc<TOut, TAggregator>(target, aggregator)
+            : Execute<TOut, TAggregator>(AggregationPlan.Create(this, target, Calendar), aggregator);
+
+    private TimeSeries<TOut> AggregateUtc<TOut, TAggregator>(Granularity target, TAggregator aggregator)
         where TOut : struct, INumber<TOut>
         where TAggregator : struct, IAggregator<T, TOut>
     {
-        if (target == Period.NonStandard)
+        var result = AggregateUtcPoints<TOut, TAggregator>(target, aggregator);
+        result.IsUtcRollup = target >= Granularity.HalfDay;
+        return result;
+    }
+
+    private TimeSeries<TOut> AggregateUtcPoints<TOut, TAggregator>(Granularity target, TAggregator aggregator)
+        where TOut : struct, INumber<TOut>
+        where TAggregator : struct, IAggregator<T, TOut>
+    {
+        if (target == Granularity.NonStandard)
             throw new NotSupportedException("Aggregation requires a regular target period.");
         if (_adaptive is not null)
             return new(target, Profile, _adaptive.Aggregate<TOut, TAggregator>(Period, target, aggregator));

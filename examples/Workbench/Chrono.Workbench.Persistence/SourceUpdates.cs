@@ -35,7 +35,7 @@ public sealed partial class SourceImports
         if (reader.GetString(0) != "Source")
             throw new SourceConflictException(SourceConflict.Derived);
         bool archived = reader.GetBoolean(1);
-        var period = Enum.Parse<Period>(reader.GetString(2));
+        var period = Enum.Parse<Granularity>(reader.GetString(2));
         bool stale = reader.IsDBNull(3) || reader.GetGuid(3) != update.BaseVersionId;
         bool missingVersion = reader.IsDBNull(4);
         DateTime? appendAfter = update.Operation == "Append" && !missingVersion ? reader.GetDateTime(5) : null;

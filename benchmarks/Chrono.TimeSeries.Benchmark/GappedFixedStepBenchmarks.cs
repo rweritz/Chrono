@@ -24,7 +24,7 @@ public class GappedFixedStepBenchmarks : RegularScenario
     [Benchmark] public TimeSeries<double> BinaryAddIntersection() => TimeSeriesMath.Add(Data.Source, Data.OtherMask);
     [Benchmark] public TimeSeries<double> BinaryAddUnionWithZero() =>
         TimeSeriesMath.Add(Data.Source, Data.OtherMask, MissingValuePolicy.UnionWithZero);
-    [Benchmark] public TimeSeries<double> AggregateSum() => TimeSeriesAggregation.Sum(Data.Source, Period.Hour);
-    [Benchmark] public TimeSeries<int> AggregateCount() => TimeSeriesAggregation.Count(Data.Source, Period.Hour);
-    [Benchmark] public TimeSeries<double> Resample() => TimeSeriesAggregation.Resample(Data.Source, Period.FiveMinutes);
+    [Benchmark] public TimeSeries<double> AggregateSum() => TimeSeriesAggregation.Sum(Data.Source, Granularity.Hour);
+    [Benchmark] public TimeSeries<int> AggregateCount() => TimeSeriesAggregation.Count(Data.Source, Granularity.Hour);
+    [Benchmark] public TimeSeries<double> Resample() => TimeSeriesAggregation.Resample(Data.Source, Granularity.FiveMinutes);
 }

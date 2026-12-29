@@ -110,7 +110,7 @@ public static class TimeSeriesAssert
     /// <summary>
     /// Asserts that a time series has the expected period.
     /// </summary>
-    public static void HasPeriod<T>(IReadOnlyTimeSeries<T> series, Period expectedPeriod)
+    public static void HasPeriod<T>(IReadOnlyTimeSeries<T> series, Granularity expectedPeriod)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
@@ -220,20 +220,20 @@ public static class TimeSeriesAssert
         where T : struct, INumber<T> =>
         value.ToString(null, CultureInfo.InvariantCulture);
 
-    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Period period) =>
+    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Granularity period) =>
         period switch
         {
-            Period.FiveMinutes => timestamp.AddMinutes(5),
-            Period.QuaterHour => timestamp.AddMinutes(15),
-            Period.HalfHour => timestamp.AddMinutes(30),
-            Period.Hour => timestamp.AddHours(1),
-            Period.HalfDay => timestamp.AddHours(12),
-            Period.Day => timestamp.AddDays(1),
-            Period.Week => timestamp.AddDays(7),
-            Period.Month => timestamp.AddMonths(1),
-            Period.QuaterYear => timestamp.AddMonths(3),
-            Period.HalfYear => timestamp.AddMonths(6),
-            Period.Year => timestamp.AddYears(1),
+            Granularity.FiveMinutes => timestamp.AddMinutes(5),
+            Granularity.QuaterHour => timestamp.AddMinutes(15),
+            Granularity.HalfHour => timestamp.AddMinutes(30),
+            Granularity.Hour => timestamp.AddHours(1),
+            Granularity.HalfDay => timestamp.AddHours(12),
+            Granularity.Day => timestamp.AddDays(1),
+            Granularity.Week => timestamp.AddDays(7),
+            Granularity.Month => timestamp.AddMonths(1),
+            Granularity.QuaterYear => timestamp.AddMonths(3),
+            Granularity.HalfYear => timestamp.AddMonths(6),
+            Granularity.Year => timestamp.AddYears(1),
             _ => throw new NotSupportedException($"Period {period} does not support gap checks.")
         };
 

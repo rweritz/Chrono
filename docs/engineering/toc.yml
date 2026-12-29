@@ -2,6 +2,8 @@
   href: index.md
 - name: Benchmarks
   href: ../users/benchmarks.md
+- name: Timestamp benchmarks
+  href: timestamp-benchmarks.md
 - name: Testing
   href: ../users/testing.md
 - name: Workbench validation
@@ -18,3 +20,5 @@
     href: ../adr/0002-compatibility-and-specialized-timeseries-operations.md
   - name: Unified series
     href: ../adr/0003-unified-timeseries.md
+  - name: Calendars and timestamp APIs
+    href: ../adr/0004-calendar-and-timestamp-apis.md

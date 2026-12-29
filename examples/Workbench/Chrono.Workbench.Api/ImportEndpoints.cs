@@ -168,7 +168,7 @@ internal static class ImportEndpoints
         else
         {
             string periodName = Required("period", 32);
-            if (!Enum.TryParse<Period>(periodName, out var period) || Enum.GetName(period) != periodName)
+            if (!Enum.TryParse<Granularity>(periodName, out var period) || Enum.GetName(period) != periodName)
                 throw new ImportValidationException("Select a recognized Chrono period.");
             source = new SourceDescription(Required("displayName", 200).Trim(), period);
             if (Required("alignment", 16) != source.Alignment)
