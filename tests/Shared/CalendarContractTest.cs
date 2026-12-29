@@ -81,6 +81,33 @@ public class CalendarContractTest
         bounded.Sum(Day, Berlin)[At(start)].Should().Be(hours * 4 - 1);
     }
 
+    [Theory]
+    [InlineData(HalfDay)]
+    [InlineData(Day)]
+    [InlineData(Month)]
+    [InlineData(Year)]
+    public void FinalLocalMidnightStillHasAUsableUtcKey(Granularity period)
+    {
+        var zone = Find("Etc/GMT-1"); // Fixed UTC+01
+        var midnight = new DateTimeOffset(9999, 12, 31, 23, 0, 0, TimeSpan.Zero);
+        var source = Series.CreateIrregular(timeZone: zone);
+        source[At(midnight.AddMinutes(-30))] = 1;
+        source[At(midnight.AddMinutes(30))] = 2;
+        var result = source.Sum(period);
+        result.GetValues().Should().Equal(1, 2);
+        result[At(midnight)].Should().Be(2);
+        result[At(midnight)] = 3;
+        source.Remove(At(midnight.AddMinutes(-30)));
+        source.Sum(source.CreateAggregationPlan(period))[At(midnight)].Should().Be(2);
+#if NODATIME
+        result.MaxDate.Should().Be(At(midnight));
+        result.GetRuns().Last().EndExclusive.Should().BeNull();
+#else
+        result.GetUtcPoints().Last().Timestamp.EqualsExact(midnight).Should().BeTrue();
+        result.Invoking(x => x.MaxDate).Should().Throw<ArgumentException>();
+#endif
+    }
+
     [Fact]
     public void LocalDayWritesAndBoundedExpansionFollowRealMidnights()
     {

@@ -34,9 +34,12 @@ internal sealed class NodaCalendar : SeriesCalendar
     internal override TimeSpan GetOffset(DateTimeOffset instant) =>
         Zone.GetUtcOffset(InstantConversion.FromUtcTicks(instant.UtcTicks)).ToTimeSpan();
 
-    internal override DateTimeOffset Resolve(DateTime local)
+    protected override DateTimeOffset Resolve(long wall)
     {
-        var mapping = Zone.MapLocal(LocalDateTime.FromDateTime(local));
+        if (wall > DateTime.MaxValue.Ticks)
+            return base.Resolve(wall);
+
+        var mapping = Zone.MapLocal(LocalDateTime.FromDateTime(new DateTime(wall, DateTimeKind.Unspecified)));
         // AtLeniently would shift a skipped time by the duration of the gap,
         // which need not begin exactly at the requested boundary.
         if (mapping.Count == 0)
@@ -44,7 +47,7 @@ internal sealed class NodaCalendar : SeriesCalendar
 
         // EarlyInterval covers both unique and ambiguous mappings. Construct
         // UTC ticks directly to range-check a successor beyond year 9999.
-        return new DateTimeOffset(local.Ticks - mapping.EarlyInterval.WallOffset.Ticks, TimeSpan.Zero);
+        return new DateTimeOffset(wall - mapping.EarlyInterval.WallOffset.Ticks, TimeSpan.Zero);
     }
 
     internal override bool SameRules(SeriesCalendar other) =>

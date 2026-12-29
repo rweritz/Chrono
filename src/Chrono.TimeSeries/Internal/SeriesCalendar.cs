@@ -10,16 +10,18 @@ internal abstract class SeriesCalendar
     internal abstract bool SameRules(SeriesCalendar other);
     internal abstract TimeSpan GetOffset(DateTimeOffset instant);
 
-    internal abstract DateTimeOffset Resolve(DateTime local);
+    // A positive offset can take the local clock into January 1, 10000.
+    // Keep nominal ticks until resolution so midnight and noon can still
+    // have valid UTC keys, even when the local projection would overflow.
+    private static readonly long _year10000 = DateTime.MaxValue.Ticks + 1;
 
-    private DateTimeOffset NominalStart(DateTimeOffset instant, Granularity period)
+    private long NominalStart(DateTimeOffset instant, Granularity period)
     {
         long wall = instant.UtcTicks + GetOffset(instant).Ticks;
-        // A local date in year 10000 can still belong to a Monday in 9999.
-        // Floor fixed wall-clock units before range-checking the boundary.
-        if (wall >= 0 && PeriodGeometry.TryGetFixedTicks(period, out long ticks))
-            return new(PeriodGeometry.FloorFixedTicks(wall, ticks), TimeSpan.Zero);
-        return PeriodGeometry.FloorToBucket(new(wall, TimeSpan.Zero), period);
+        ArgumentOutOfRangeException.ThrowIfNegative(wall);
+        if (PeriodGeometry.TryGetFixedTicks(period, out long ticks))
+            return PeriodGeometry.FloorFixedTicks(wall, ticks);
+        return wall >= _year10000 ? _year10000 : PeriodGeometry.FloorToBucket(new(wall, TimeSpan.Zero), period).Ticks;
     }
 
     // ToOffset rejects sub-minute offsets, offsets outside ±14 hours and local
@@ -34,16 +36,17 @@ internal abstract class SeriesCalendar
     internal IEnumerable<DateTimeOffset> Boundaries(DateTimeOffset first, Granularity period)
     {
         var nominal = NominalStart(first, period);
-        var last = PeriodGeometry.FloorToBucket(DateTimeOffset.MaxValue, period);
+        bool fixedLength = PeriodGeometry.TryGetFixedTicks(period, out long step);
+        long last = PeriodGeometry.FloorToBucket(DateTimeOffset.MaxValue, period).Ticks;
         DateTimeOffset? previous = null;
-        while (true)
+        while (nominal < _year10000 + TimeSpan.TicksPerDay)
         {
             DateTimeOffset resolved;
             try
             {
-                resolved = Resolve(nominal.DateTime);
+                resolved = Resolve(nominal);
             }
-            catch (ArgumentOutOfRangeException) when (nominal.Year == 9999 && previous.HasValue)
+            catch (ArgumentOutOfRangeException) when (nominal >= last && previous.HasValue)
             {
                 yield break;
             }
@@ -54,17 +57,56 @@ internal abstract class SeriesCalendar
                 yield return resolved;
                 previous = resolved;
             }
-            if (nominal == last)
+            if (fixedLength)
+                nominal += step;
+            else if (nominal < last)
+                nominal = PeriodGeometry.AddPeriods(new(nominal, TimeSpan.Zero), period).Ticks;
+            else if (nominal == last)
+                nominal = _year10000;
+            else
                 yield break;
-            nominal = PeriodGeometry.AddPeriods(nominal, period);
         }
     }
 
     internal void Validate(DateTimeOffset timestamp, Granularity period)
     {
-        if (Resolve(NominalStart(timestamp, period).DateTime) != timestamp)
+        if (Resolve(NominalStart(timestamp, period)) != timestamp)
             throw new ArgumentException($"Expected a {period} boundary in {Id}.", nameof(timestamp));
     }
+
+    // Providers with a local mapping API can use it within their local date
+    // range. Offset-based resolution only needs representable UTC instants.
+    protected virtual DateTimeOffset Resolve(long wall)
+    {
+        // Try the pre-transition offset first. This also handles midnight folds
+        // and changes to the base offset that IsAmbiguousTime can miss.
+        long before = Math.Max(0, wall - 2 * TimeSpan.TicksPerDay);
+        long earlier = wall - Offset(before);
+        if (InRange(earlier) && earlier + Offset(earlier) == wall)
+            return new(earlier, TimeSpan.Zero);
+
+        long after = Math.Min(DateTime.MaxValue.Ticks, wall + 2 * TimeSpan.TicksPerDay);
+        long later = wall - Offset(after);
+        if (InRange(later) && later + Offset(later) == wall)
+            return new(later, TimeSpan.Zero);
+
+        // A missing local time has no inverse. Find the first representable
+        // instant after the gap, including non-hour and date-line changes.
+        if (before + Offset(before) > wall || after + Offset(after) < wall)
+            throw new ArgumentOutOfRangeException(nameof(wall), "Boundary is outside the UTC tick range.");
+        while (before + 1 < after)
+        {
+            long mid = before + (after - before) / 2;
+            if (mid + Offset(mid) < wall)
+                before = mid;
+            else
+                after = mid;
+        }
+        return new(after, TimeSpan.Zero);
+    }
+
+    private long Offset(long utc) => GetOffset(new(utc, TimeSpan.Zero)).Ticks;
+    private static bool InRange(long ticks) => (ulong)ticks <= (ulong)DateTime.MaxValue.Ticks;
 }
 
 internal sealed class NativeCalendar(TimeZoneInfo zone, string? version = null) : SeriesCalendar
@@ -79,37 +121,4 @@ internal sealed class NativeCalendar(TimeZoneInfo zone, string? version = null) 
         other is NativeCalendar native && Zone.HasSameRules(native.Zone);
 
     internal override TimeSpan GetOffset(DateTimeOffset instant) => Zone.GetUtcOffset(instant);
-
-    internal override DateTimeOffset Resolve(DateTime local)
-    {
-        // Try the pre-transition offset first. This also handles midnight folds
-        // and changes to the base offset that IsAmbiguousTime can miss.
-        long wall = local.Ticks;
-        long before = Math.Max(0, wall - 2 * TimeSpan.TicksPerDay);
-        long earlier = wall - Offset(before);
-        if (InRange(earlier) && earlier + Offset(earlier) == wall)
-            return new(earlier, TimeSpan.Zero);
-
-        long after = Math.Min(DateTime.MaxValue.Ticks, wall + 2 * TimeSpan.TicksPerDay);
-        long later = wall - Offset(after);
-        if (InRange(later) && later + Offset(later) == wall)
-            return new(later, TimeSpan.Zero);
-
-        // A missing local time has no inverse. Find the first representable
-        // instant after the gap, including non-hour and date-line changes.
-        if (before + Offset(before) > wall || after + Offset(after) < wall)
-            throw new ArgumentOutOfRangeException(nameof(local), "Boundary is outside the UTC tick range.");
-        while (before + 1 < after)
-        {
-            long mid = before + (after - before) / 2;
-            if (mid + Offset(mid) < wall)
-                before = mid;
-            else
-                after = mid;
-        }
-        return new(after, TimeSpan.Zero);
-    }
-
-    private long Offset(long utc) => Zone.GetUtcOffset(new DateTimeOffset(utc, TimeSpan.Zero)).Ticks;
-    private static bool InRange(long ticks) => (ulong)ticks <= (ulong)DateTime.MaxValue.Ticks;
 }
