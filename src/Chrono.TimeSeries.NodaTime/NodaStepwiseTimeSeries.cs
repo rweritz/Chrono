@@ -30,7 +30,7 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     /// <summary>Fills the inclusive logical range with the initial value on the specified UTC grid.</summary>
     public NodaStepwiseTimeSeries(Granularity period, Instant logicalRangeStart, Instant logicalRangeEnd,
         T initialValue, AlignMode alignMode = AlignMode.Strict)
-        : this(new StepwiseTimeSeries<T>(period, ToNative(logicalRangeStart), ToNative(logicalRangeEnd), initialValue, alignMode)) { }
+        : this(new StepwiseTimeSeries<T>(period, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd), initialValue, alignMode)) { }
 
     internal NodaStepwiseTimeSeries(StepwiseTimeSeries<T> source)
     {
@@ -59,9 +59,9 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     /// <inheritdoc/>
     public int Count => Source.Count;
     /// <inheritdoc/>
-    public Instant MinDate => ToInstant(Source.MinDate);
+    public Instant MinDate => FromUtcTicks(Source.Storage.MinUtcTicks);
     /// <inheritdoc/>
-    public Instant MaxDate => ToInstant(Source.MaxDate);
+    public Instant MaxDate => FromUtcTicks(Source.Storage.MaxUtcTicks);
     /// <inheritdoc/>
     public Instant LogicalRangeStart => MinDate;
     /// <inheritdoc/>
@@ -73,25 +73,25 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     /// <inheritdoc/>
     public T this[Instant timestamp]
     {
-        get => Source[ToNative(timestamp)];
+        get => Source.Storage.GetAtTicks(ToUtcTicks(timestamp));
         set => Set(timestamp, value);
     }
 
     /// <inheritdoc/>
-    public bool TryGetValue(Instant timestamp, out T value) => Source.TryGetValue(ToNative(timestamp), out value);
+    public bool TryGetValue(Instant timestamp, out T value) => Source.Storage.TryGetAtTicks(ToUtcTicks(timestamp), out value);
 
     /// <summary>Assigns a single slot, allowing contiguous expansion on either side.</summary>
-    public void Set(Instant timestamp, T value) => Source.Set(ToNative(timestamp), value);
+    public void Set(Instant timestamp, T value) => Source.SetAtTicks(ToUtcTicks(timestamp), value);
 
     /// <summary>Assigns a half-open interval, allowing contiguous expansion on either side.</summary>
     public void SetSegment(Instant startInclusive, Instant endExclusive, T value) =>
-        Source.SetSegment(ToNative(startInclusive), ToNative(endExclusive), value);
+        Source.SetSegmentAtTicks(ToUtcTicks(startInclusive), ToUtcTicks(endExclusive), value);
 
     /// <summary>Restores the initial value over the entire current range, retaining any expansions.</summary>
     public void Clear() => Source.Clear();
 
     /// <inheritdoc/>
-    public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => new NodaTimeSeries<T>(Source.Storage).GetPoints();
+    public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => NodaTimeSeries<T>.GetPoints(Source.Storage);
 
     /// <summary>Enumerates maximal constant runs.</summary>
     public IEnumerable<NodaTimeSeriesRun<T>> GetRuns() => new NodaTimeSeries<T>(Source.Storage).GetRuns();

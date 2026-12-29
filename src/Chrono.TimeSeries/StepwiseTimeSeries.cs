@@ -32,6 +32,10 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     /// <summary>Fills the inclusive logical range with the initial value on the specified UTC grid.</summary>
     public StepwiseTimeSeries(Granularity period, DateTimeOffset logicalRangeStart, DateTimeOffset logicalRangeEnd,
         T initialValue, AlignMode alignMode = AlignMode.Strict)
+        : this(period, logicalRangeStart.UtcTicks, logicalRangeEnd.UtcTicks, initialValue, alignMode) { }
+
+    internal StepwiseTimeSeries(Granularity period, long logicalRangeStart, long logicalRangeEnd,
+        T initialValue, AlignMode alignMode)
     {
         if (period == Granularity.NonStandard)
             throw new NotSupportedException("Bounded coverage requires a regular grid.");
@@ -41,13 +45,12 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
             Profile = TimeSeriesProfile.MemoryEfficient,
             AlignMode = alignMode
         });
-        var grid = new PeriodGeometry.SlotGrid(period, alignMode);
-        var first = grid.ToSlot(logicalRangeStart);
-        var last = grid.ToSlot(logicalRangeEnd);
+        var first = Storage.KeyFromTicks(logicalRangeStart);
+        var last = Storage.KeyFromTicks(logicalRangeEnd);
         if (last < first)
             throw new ArgumentOutOfRangeException(nameof(logicalRangeEnd));
         _initialValue = initialValue;
-        Fill(PeriodGeometry.FromSlot(first, period), PeriodGeometry.FromSlot(last, period));
+        Fill(first, last);
     }
 
     private StepwiseTimeSeries(TimeSeries<T> storage, T initialValue)
@@ -68,8 +71,7 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
         if (series.Count == 0 || series.Period == Granularity.NonStandard)
             return false;
         if (series.CalendarId is null || series.Period <= Granularity.Hour)
-            return PeriodGeometry.ToSlot(series.MaxDate, series.Period) - PeriodGeometry.ToSlot(series.MinDate, series.Period)
-                == series.Count - 1L;
+            return series.LastKey - series.FirstKey == series.Count - 1L;
 
         // A planned roll-up is contiguous iff no covered bucket was empty.
         // Avoid resolving all the boundaries again on every invocation.
@@ -130,40 +132,40 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     public bool TryGetValue(DateTimeOffset timestamp, out T value) => Storage.TryGetValue(timestamp, out value);
 
     /// <summary>Assigns a single slot, allowing contiguous expansion on either side.</summary>
-    public void Set(DateTimeOffset timestamp, T value)
+    public void Set(DateTimeOffset timestamp, T value) => SetAtTicks(timestamp.UtcTicks, value);
+
+    internal void SetAtTicks(long timestamp, T value)
     {
-        var aligned = Align(timestamp);
-        if ((aligned < MinDate && Storage.NextBoundary(aligned) != MinDate) ||
-            (aligned > MaxDate && Storage.NextBoundary(MaxDate) != aligned))
+        var key = Storage.KeyFromTicks(timestamp);
+        var first = Storage.FirstKey;
+        var last = Storage.LastKey;
+        if ((key < first && Storage.NextKey(key) != first) || (key > last && Storage.NextKey(last) != key))
             throw new ArgumentOutOfRangeException(nameof(timestamp), "A write cannot introduce a gap.");
-        Storage.Set(aligned, value);
+        Storage.SetKey(key, value);
     }
 
     /// <summary>Assigns a half-open interval, allowing contiguous expansion on either side.</summary>
-    public void SetSegment(DateTimeOffset startInclusive, DateTimeOffset endExclusive, T value)
+    public void SetSegment(DateTimeOffset startInclusive, DateTimeOffset endExclusive, T value) =>
+        SetSegmentAtTicks(startInclusive.UtcTicks, endExclusive.UtcTicks, value);
+
+    internal void SetSegmentAtTicks(long startInclusive, long endExclusive, T value)
     {
-        var start = Align(startInclusive);
-        var end = Align(endExclusive);
-        if (end <= start)
-            throw new ArgumentOutOfRangeException(nameof(endExclusive));
-        if (end < MinDate || (start > MaxDate && Storage.NextBoundary(MaxDate) != start))
+        var (start, end) = Storage.SegmentBounds(startInclusive, endExclusive);
+        var last = Storage.LastKey;
+        if (end < Storage.FirstKey || (start > last && Storage.NextKey(last) != start))
             throw new ArgumentOutOfRangeException(nameof(startInclusive), "A write cannot introduce a gap.");
-        Storage.SetSegment(start, end, value);
+        Storage.SetKeyRange(start, end, value);
     }
 
-    private DateTimeOffset Align(DateTimeOffset timestamp) => AlignMode == AlignMode.Truncate
-        ? PeriodGeometry.FloorToBucket(timestamp, Period)
-        : timestamp;
-
     /// <summary>Restores the initial value over the entire current range, retaining any expansions.</summary>
-    public void Clear() => Fill(MinDate, MaxDate);
+    public void Clear() => Fill(Storage.FirstKey, Storage.LastKey);
 
-    private void Fill(DateTimeOffset first, DateTimeOffset last)
+    private void Fill(long first, long last)
     {
         // The successor of the final representable slot need not be representable.
         if (first < last)
-            Storage.SetSegment(first, last, _initialValue);
-        Storage.Set(last, _initialValue);
+            Storage.SetKeyRange(first, last, _initialValue);
+        Storage.SetKey(last, _initialValue);
     }
 
     /// <inheritdoc/>

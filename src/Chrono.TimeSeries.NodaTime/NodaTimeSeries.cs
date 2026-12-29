@@ -37,33 +37,33 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     /// <inheritdoc/>
     public int Count => Source.Count;
     /// <inheritdoc/>
-    public Instant MinDate => ToInstant(Source.MinDate);
+    public Instant MinDate => FromUtcTicks(Source.MinUtcTicks);
     /// <inheritdoc/>
-    public Instant MaxDate => ToInstant(Source.MaxDate);
+    public Instant MaxDate => FromUtcTicks(Source.MaxUtcTicks);
 
     /// <inheritdoc/>
     public T this[Instant timestamp]
     {
-        get => Source[ToNative(timestamp)];
+        get => Source.GetAtTicks(ToUtcTicks(timestamp));
         set => Set(timestamp, value);
     }
 
     /// <inheritdoc/>
-    public bool TryGetValue(Instant timestamp, out T value) => Source.TryGetValue(ToNative(timestamp), out value);
+    public bool TryGetValue(Instant timestamp, out T value) => Source.TryGetAtTicks(ToUtcTicks(timestamp), out value);
 
     /// <summary>Inserts or replaces one observation.</summary>
-    public void Set(Instant timestamp, T value) => Source.Set(ToNative(timestamp), value);
+    public void Set(Instant timestamp, T value) => Source.SetAtTicks(ToUtcTicks(timestamp), value);
 
     /// <summary>Assigns every grid slot in the half-open interval.</summary>
     public void SetSegment(Instant startInclusive, Instant endExclusive, T value) =>
-        Source.SetSegment(ToNative(startInclusive), ToNative(endExclusive), value);
+        Source.SetSegmentAtTicks(ToUtcTicks(startInclusive), ToUtcTicks(endExclusive), value);
 
     /// <summary>Deletes an observation and returns whether it existed.</summary>
-    public bool Remove(Instant timestamp) => Source.Remove(ToNative(timestamp));
+    public bool Remove(Instant timestamp) => Source.RemoveAtTicks(ToUtcTicks(timestamp));
 
     /// <summary>Deletes observations in the half-open interval.</summary>
     public void RemoveSegment(Instant startInclusive, Instant endExclusive) =>
-        Source.RemoveSegment(ToNative(startInclusive), ToNative(endExclusive));
+        Source.RemoveSegmentAtTicks(ToUtcTicks(startInclusive), ToUtcTicks(endExclusive));
 
     /// <summary>Removes all observations, leaving the series ready for reuse.</summary>
     public void Clear() => Source.Clear();
@@ -75,10 +75,12 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     public TimeSeriesStatistics GetStatistics() => Source.GetStatistics();
 
     /// <inheritdoc/>
-    public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints()
+    public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => GetPoints(Source);
+
+    internal static IEnumerable<NodaTimeSeriesPoint<T>> GetPoints(TimeSeries<T> source)
     {
-        foreach (var point in Source.GetPoints())
-            yield return new(ToInstant(point.Timestamp), point.Value);
+        foreach (var (ticks, value) in source.GetTickPoints())
+            yield return new(FromUtcTicks(ticks), value);
     }
 
     /// <summary>Enumerates maximal constant runs on a regular grid, ending at each gap.</summary>

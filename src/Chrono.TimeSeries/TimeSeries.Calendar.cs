@@ -39,23 +39,20 @@ public sealed partial class TimeSeries<T>
 
     internal TimeSeries<T> Snapshot() => new(this);
 
-    internal DateTimeOffset? NextBoundary(DateTimeOffset aligned)
+    internal long? NextKey(long key) => _sorted is null
+        ? key + 1
+        : NextBoundary(new DateTimeOffset(key, TimeSpan.Zero))?.UtcTicks;
+
+    private DateTimeOffset? NextBoundary(DateTimeOffset aligned)
     {
-        if (_sorted is not null && Calendar is not null)
-        {
-            foreach (var next in Calendar.Boundaries(aligned, Period))
-                if (next > aligned)
-                    return next;
-            return null;
-        }
-        return aligned == PeriodGeometry.FloorToBucket(DateTimeOffset.MaxValue, Period)
-            ? null : PeriodGeometry.AddPeriods(aligned, Period);
+        foreach (var next in Calendar!.Boundaries(aligned, Period))
+            if (next > aligned)
+                return next;
+        return null;
     }
 
     private void SetCalendarSegment(DateTimeOffset start, DateTimeOffset end, T value)
     {
-        if (end <= start)
-            throw new ArgumentOutOfRangeException(nameof(end));
         Calendar!.Validate(start, Period);
         Calendar.Validate(end, Period);
         foreach (var at in Calendar.Boundaries(start, Period))

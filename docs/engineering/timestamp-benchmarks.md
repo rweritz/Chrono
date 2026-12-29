@@ -1,12 +1,49 @@
 # Native and NodaTime performance
 
-## Workload
+## Direct Instant access
+
+This comparison uses the original NodaTime implementation in `2f08b4b` as its baseline. Both versions use the same storage. The updated code checks the full nanosecond remainder and maps an instant directly to the owner's UTC ticks. Fixed and calendar grids resolve those ticks to slots. Irregular series use the ticks as keys.
+
+`InstantAccessBenchmarks` inserts, reads or enumerates 8,760 observations per invocation. Hourly inputs start 4,380 hours before the Unix epoch. Irregular keys add a 17-tick increment per step to exercise fractional seconds on both sides of the epoch. Copy just `InstantAccessBenchmarks.cs` to the same project in the baseline checkout and run this command in each checkout.
+
+```sh
+dotnet run -c Release --project benchmarks/Chrono.TimeSeries.Benchmark -- \
+  --filter '*InstantAccessBenchmarks*' --iterationCount 7 --warmupCount 3 \
+  --iterationTime 100 --envVars DOTNET_TieredCompilation:0 --exporters json
+```
+
+Times are BenchmarkDotNet medians for the entire input. Bytes are allocated per invocation. The last column comes from a second experiment to reduce the effect of changes in host load. Both Release builds ran in separate assembly load contexts within one process pinned to one CPU with tiered compilation disabled. After four warmup pairs, each input ran for 36 pairs of 40 calls, alternating which build went first. The column reports the median of the paired percentage changes. Negative values mean less elapsed time.
+
+| Storage | Operation | Before (µs) | After (µs) | Before (B) | After (B) | Paired time change |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Performance | Insert | 218.10 | 196.25 | 266,935 | 266,936 | -18.2% |
+| Performance | Lookup | 130.80 | 54.50 | 0 | 0 | -50.8% |
+| Performance | Enumerate | 479.18 | 181.64 | 195 | 201 | -62.7% |
+| Balanced | Insert | 322.03 | 257.75 | 83,293 | 83,293 | -10.6% |
+| Balanced | Lookup | 226.60 | 163.33 | 0 | 0 | -20.8% |
+| Balanced | Enumerate | 474.59 | 234.22 | 375 | 377 | -55.8% |
+| MemoryEfficient | Insert | 360.89 | 300.71 | 83,296 | 83,293 | -16.1% |
+| MemoryEfficient | Lookup | 241.10 | 172.66 | 0 | 0 | -25.7% |
+| MemoryEfficient | Enumerate | 481.81 | 273.95 | 372 | 378 | -53.7% |
+| Irregular | Insert | 221.70 | 253.36 | 524,857 | 524,857 | -4.0% |
+| Irregular | Lookup | 583.11 | 614.02 | 0 | 0 | -0.9% |
+| Irregular | Enumerate | 321.91 | 152.66 | 130 | 137 | -61.6% |
+
+For the three regular profiles, paired insertion time fell 11–18%, lookup time fell 21–51% and enumeration time fell 54–63%. Each lookup still allocates zero bytes. Irregular enumeration improved by 62% in the paired comparison. Separate processes measured slower irregular insertion and lookup, while paired timings were within 4% of baseline. There is no clear improvement for those two operations. The two versions use the same sorted arrays and binary search.
+
+The same paired check on `TimestampApiBenchmarks` with stride 1 measured native insertion time changes of −9.3%, +2.5% and −1.1% for Performance, Balanced and MemoryEfficient respectively. Native lookup time fell 31.4%, 9.2% and 3.2%. Shared hardware makes small differences difficult to interpret.
+
+## Original calendar implementation
+
+The following measurements compare the original PR revision `2f08b4b` with `main` at `1dad1f5`. They predate direct Instant access. The environment described below applies to both comparisons.
+
+### Workload
 
 `TimestampApiBenchmarks` processes the 2026 UTC year as doubles. Each profile uses the same keys, values and operation order. Stride 1 fills every hourly slot. Stride 2 leaves every second slot absent. Each lookup benchmark reads all present keys. Binary addition uses two independently constructed series with the same keys. All roll-ups produce daily sums. The Berlin plan measures construction separately from execution on the second series.
 
 A live view and a snapshot each convert one complete series to the opposite timestamp API. The native column starts with a native series. The NodaTime column starts with an instant-based series.
 
-## Reproduce
+### Reproduce
 
 Run from the root of the checkout with the .NET 10 SDK.
 
@@ -20,14 +57,14 @@ For the baseline, copy the benchmark into a separate checkout of `1dad1f5`. Reta
 
 BenchmarkDotNet 0.13.12 ran on Debian 13, AMD EPYC 9V74, .NET SDK 10.0.104 and .NET 10.0.4 x64 with RyuJIT. The cloud instance had a two-CPU quota. The native provider used system tzdata 2026c. NodaTime 3.3.9 used TZDB 2026f.
 
-## What the measurements show
+### What the measurements show
 
 - **Plan reuse** saved time in all 12 Berlin comparisons. Execution took 28–55% of direct sum time for native series and 43–80% for NodaTime series. Each execution allocated about 6 KB. Direct sums also built the plan, bringing the totals to about 40 KB and 63 KB respectively. Reuse avoids mapping each nominal midnight through the provider again.
 - **Point access** allocated zero bytes for either API. Across the six inputs the median NodaTime/native time ratio was 1.72 for lookups and 1.27 for inserts. Each `Instant` passes range and sub-tick precision checks and converts to native ticks. Operations on whole series use the same numeric loops and wrap the result once.
 - **Views** allocated 24 bytes for a native-to-NodaTime wrapper. Returning to the native owner allocated nothing. Treat sub-nanosecond results as indistinguishable from benchmark overhead. Snapshots copied storage and allocated roughly 47–82 KB depending on profile and density.
 - **Native comparisons** varied substantially between runs. The first run's median native/baseline ratios across inputs were 1.09 for inserts, 0.93 for lookup, 0.92 for scalar addition, 1.05 for series addition and 1.11 for UTC sums. Some individual timings had a standard deviation above 15% of the mean.
 
-## Longer native comparison
+### Longer native comparison
 
 To check the larger changes, repeat the command above with `--iterationCount 7 --iterationTime 100` and restrict the filter to the five shared native methods. Each cell below is the new median time divided by the baseline median for that input. Values above 1 indicate longer elapsed time.
 
@@ -45,11 +82,11 @@ The longer run shows the largest median increase in insertion time. A first impl
 
 UTC sums and arithmetic retain the original loops. They now carry calendar and roll-up state on the result, typically adding 8 bytes per native result. Balanced dense series addition was slower in both runs. Its longer run measured 90.08 versus 64.52 µs. Other inputs changed in both directions. The added state is constant per series and does not explain the size of the timing differences. Treat these as areas to monitor on dedicated hardware.
 
-## Measurements
+### Measurements
 
 Each cell gives **median microseconds per operation / allocated bytes per operation**. A dash indicates an operation unavailable on the baseline. These short measurements show the scale of the work. Run the default BenchmarkDotNet job on dedicated hardware before interpreting small timing differences.
 
-### Performance, 8,760 hourly observations
+#### Performance, 8,760 hourly observations
 
 | Operation | Native before | Native after | NodaTime |
 | --- | ---: | ---: | ---: |
@@ -64,7 +101,7 @@ Each cell gives **median microseconds per operation / allocated bytes per operat
 | Live view | — | 0.0098 / 24 | 0.0011 / 0 |
 | Snapshot | — | 10.88 / 71,384 | 6.33 / 71,360 |
 
-### Performance, 4,380 observations every two hours
+#### Performance, 4,380 observations every two hours
 
 | Operation | Native before | Native after | NodaTime |
 | --- | ---: | ---: | ---: |
@@ -79,7 +116,7 @@ Each cell gives **median microseconds per operation / allocated bytes per operat
 | Live view | — | 0.0094 / 24 | 0.0009 / 0 |
 | Snapshot | — | 6.97 / 71,376 | 7.98 / 71,352 |
 
-### Balanced, 8,760 hourly observations
+#### Balanced, 8,760 hourly observations
 
 | Operation | Native before | Native after | NodaTime |
 | --- | ---: | ---: | ---: |
@@ -94,7 +131,7 @@ Each cell gives **median microseconds per operation / allocated bytes per operat
 | Live view | — | 0.0123 / 24 | 0.0016 / 0 |
 | Snapshot | — | 25.53 / 81,569 | 22.16 / 81,545 |
 
-### Balanced, 4,380 observations every two hours
+#### Balanced, 4,380 observations every two hours
 
 | Operation | Native before | Native after | NodaTime |
 | --- | ---: | ---: | ---: |
@@ -109,7 +146,7 @@ Each cell gives **median microseconds per operation / allocated bytes per operat
 | Live view | — | 0.0082 / 24 | 0.0010 / 0 |
 | Snapshot | — | 14.88 / 46,560 | 16.80 / 46,536 |
 
-### MemoryEfficient, 8,760 hourly observations
+#### MemoryEfficient, 8,760 hourly observations
 
 | Operation | Native before | Native after | NodaTime |
 | --- | ---: | ---: | ---: |
@@ -124,7 +161,7 @@ Each cell gives **median microseconds per operation / allocated bytes per operat
 | Live view | — | 0.0075 / 24 | 0.0011 / 0 |
 | Snapshot | — | 18.41 / 81,569 | 19.36 / 81,545 |
 
-### MemoryEfficient, 4,380 observations every two hours
+#### MemoryEfficient, 4,380 observations every two hours
 
 | Operation | Native before | Native after | NodaTime |
 | --- | ---: | ---: | ---: |

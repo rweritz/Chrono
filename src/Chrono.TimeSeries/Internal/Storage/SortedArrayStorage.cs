@@ -37,23 +37,23 @@ internal sealed class SortedArrayStorage<T>
         Array.Resize(ref _values, _count);
     }
 
-    public DateTimeOffset MinDate =>
+    public long MinUtcTicks =>
         _count == 0
             ? throw new InvalidOperationException("Series is empty")
-            : new DateTimeOffset(_keys[0], TimeSpan.Zero);
+            : _keys[0];
 
-    public DateTimeOffset MaxDate =>
+    public long MaxUtcTicks =>
         _count == 0
             ? throw new InvalidOperationException("Series is empty")
-            : new DateTimeOffset(_keys[_count - 1], TimeSpan.Zero);
+            : _keys[_count - 1];
 
     internal ReadOnlySpan<long> TickKeys => _keys.AsSpan(0, _count);
 
     internal ReadOnlySpan<T> Values => _values.AsSpan(0, _count);
 
-    public bool TryGetValue(DateTimeOffset timestamp, out T value)
+    public bool TryGetValue(long ticks, out T value)
     {
-        var index = Array.BinarySearch(_keys, 0, _count, timestamp.UtcTicks);
+        var index = Array.BinarySearch(_keys, 0, _count, ticks);
         if (index >= 0)
         {
             value = _values[index];
@@ -64,9 +64,10 @@ internal sealed class SortedArrayStorage<T>
         return false;
     }
 
-    public void Set(DateTimeOffset timestamp, T value)
+    public void Set(DateTimeOffset timestamp, T value) => Set(timestamp.UtcTicks, value);
+
+    public void Set(long ticks, T value)
     {
-        var ticks = timestamp.UtcTicks;
         if (_count == 0 || ticks > _keys[_count - 1])
         {
             InsertAt(_count, ticks, value);
@@ -83,17 +84,17 @@ internal sealed class SortedArrayStorage<T>
         InsertAt(~index, ticks, value);
     }
 
-    public bool Remove(DateTimeOffset timestamp)
+    public bool Remove(long ticks)
     {
-        var index = Array.BinarySearch(_keys, 0, _count, timestamp.UtcTicks);
+        var index = Array.BinarySearch(_keys, 0, _count, ticks);
         if (index < 0)
             return false;
         RemoveRange(index, index + 1);
         return true;
     }
 
-    public void RemoveSegment(DateTimeOffset start, DateTimeOffset end) =>
-        RemoveRange(LowerBound(start.UtcTicks), LowerBound(end.UtcTicks));
+    public void RemoveSegment(long start, long end) =>
+        RemoveRange(LowerBound(start), LowerBound(end));
 
     private int LowerBound(long ticks)
     {
