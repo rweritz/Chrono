@@ -10,7 +10,12 @@ public sealed partial class TimeSeries<T>
     internal SeriesCalendar? Calendar { get; private set; }
 
     private bool UsesCalendarGrid => Period >= Granularity.HalfDay && Calendar is not null;
-    private SeriesCalendar? GridCalendar => UsesCalendarGrid ? Calendar : null;
+
+    private void ValidateCalendarBoundary(long utcTicks)
+    {
+        if (UsesCalendarGrid)
+            Calendar!.Validate(new(utcTicks, TimeSpan.Zero), Period);
+    }
 
     /// <inheritdoc/>
     public TimeZoneInfo? TimeZone => Calendar is null ? TimeZoneInfo.Utc : (Calendar as NativeCalendar)?.Zone;

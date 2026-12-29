@@ -7,15 +7,18 @@ namespace Chrono.TimeSeries;
 /// <summary>A nonempty inclusive range with a value at every aligned slot.</summary>
 public interface IReadOnlyStepwiseTimeSeries<T> : IReadOnlyTimeSeries<T> where T : struct, INumber<T>
 {
-    /// <summary>First covered slot, inclusive.</summary>
+    /// <summary>First covered slot, inclusive, with the series offset at that instant.</summary>
+    /// <exception cref="ArgumentException">The local timestamp cannot be represented exactly.</exception>
     DateTimeOffset LogicalRangeStart { get; }
-    /// <summary>Last covered slot, inclusive.</summary>
+    /// <summary>Last covered slot, inclusive, with the series offset at that instant.</summary>
+    /// <exception cref="ArgumentException">The local timestamp cannot be represented exactly.</exception>
     DateTimeOffset LogicalRangeEnd { get; }
     /// <summary>Number of covered slots, equal to Count.</summary>
     int LogicalSlotCount { get; }
     /// <summary>Number of run starts plus the end marker if it is not already a run start.</summary>
     int ChangePointCount { get; }
-    /// <summary>Enumerates changes in order, always including both endpoints.</summary>
+    /// <summary>Enumerates changes in instant order with each local offset, including both endpoints.</summary>
+    /// <exception cref="ArgumentException">A local change-point cannot be represented exactly.</exception>
     IEnumerable<TimeSeriesPoint<T>> GetChangePoints();
 }
 
@@ -180,7 +183,8 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     /// <inheritdoc/>
     public IEnumerable<T> GetValues() => Storage.GetValues();
 
-    /// <summary>Enumerates maximal constant runs.</summary>
+    /// <summary>Enumerates maximal constant runs with the series offset at each endpoint.</summary>
+    /// <exception cref="ArgumentException">A local endpoint cannot be represented exactly.</exception>
     public IEnumerable<TimeSeriesRun<T>> GetRuns() => Storage.GetRuns();
 
     /// <inheritdoc/>

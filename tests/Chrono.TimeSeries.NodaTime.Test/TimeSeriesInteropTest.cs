@@ -49,7 +49,8 @@ public class TimeSeriesInteropTest
         var copy = view.ToDateTimeOffsetSeries();
         var zoned = view.GetZonedPoints();
         source[instant] = 5;
-        view.TimeZone!.Id.Should().Be(zone.Id);
+        view.TimeZone.Should().BeNull();
+        view.CalendarId.Should().Be(zone.Id);
         view.CalendarVersion.Should().BeNull();
         zoned.Single().Timestamp.Offset.Should().Be(Offset.FromHoursAndMinutes(5, 45));
         zoned.Single().Timestamp.ToInstant().Should().Be(_epoch.PlusTicks(-1));
@@ -100,6 +101,46 @@ public class TimeSeriesInteropTest
         native.GetValues().Single().Should().Be(7);
         source.GetPoints().Single().Timestamp.Should().Be(last);
         source.Sum(source.CreateAggregationPlan(Granularity.Hour)).GetValues().Single().Should().Be(7);
+        var week = source.Sum(source.CreateAggregationPlan(Granularity.Week));
+        week.Single().Timestamp.Should().Be(Instant.FromUtc(9999, 12, 26, 23, 0));
+        week.GetRuns().Single().EndExclusive.Should().BeNull();
+    }
+
+    [Fact]
+    public void NativeViewsAndCopiesFollowTheOriginalCairoTransitionRules()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        var at = new DateTimeOffset(2037, 10, 28, 22, 0, 0, TimeSpan.Zero);
+        var source = TimeSeries<int>.Create(Granularity.Hour, timeZone: zone);
+        source[at] = 2;
+        foreach (var series in new[] { source.AsNodaTimeSeries(), source.ToNodaTimeSeries() })
+        {
+            series.CalendarId.Should().Be(zone.Id);
+            var point = series.GetZonedPoints().Single();
+            point.Timestamp.Offset.ToTimeSpan().Should().Be(zone.GetUtcOffset(at));
+            point.Timestamp.ToInstant().Should().Be(Instant.FromDateTimeOffset(at));
+        }
+    }
+
+    [Fact]
+    public void ThirdPartySnapshotsRetainSuppliedRulesWithOrWithoutAnId()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        var native = new ExternalNative(_nativeEpoch) { TimeZone = zone };
+        native.ToNodaTimeSeries().AsDateTimeOffsetSeries().TimeZone.Should().BeSameAs(zone);
+        var tzdb = DateTimeZoneProviders.Tzdb[zone.Id];
+        var noda = new ExternalNoda(_epoch) { TimeZone = tzdb, CalendarId = tzdb.Id };
+        var snapshot = noda.ToDateTimeOffsetSeries();
+        snapshot.CalendarId.Should().Be(tzdb.Id);
+        snapshot.CalendarVersion.Should().Be(DateTimeZoneProviders.Tzdb.VersionId);
+        snapshot.AsNodaTimeSeries().TimeZone.Should().BeSameAs(tzdb);
+    }
+
+    [Fact]
+    public void DefaultArgumentsStillSelectTheOriginalFactories()
+    {
+        TimeSeries<int>.Create(Granularity.Hour, default, default).TimeZone.Should().BeSameAs(TimeZoneInfo.Utc);
+        NodaTimeSeries<int>.Create(Granularity.Hour, default, default).TimeZone.Should().BeSameAs(DateTimeZone.Utc);
     }
 
     [Theory]
@@ -289,7 +330,8 @@ public class TimeSeriesInteropTest
         var input = NodaTimeSeries<int>.CreateIrregular();
         input[_epoch] = 4;
         var days = input.Sum(Granularity.Day, DateTimeZoneProviders.Tzdb["Europe/Berlin"]);
-        var tagged = days.AsDateTimeOffsetSeries().WithMetadata("meter");
+        IReadOnlyNodaTimeSeries<int> readOnly = days;
+        var tagged = readOnly.AsDateTimeOffsetSeries().WithMetadata("meter");
         var view = tagged.AsNodaTimeSeries();
         var snapshot = tagged.ToNodaTimeSeries();
         view.Should().NotBeAssignableTo<NodaTimeSeries<int>>();
@@ -304,6 +346,7 @@ public class TimeSeriesInteropTest
     {
         public Granularity Period => Granularity.NonStandard;
         public string? CalendarId => calendarId;
+        public TimeZoneInfo? TimeZone { get; init; } = calendarId is null ? TimeZoneInfo.Utc : null;
         public int Count => 1;
         public DateTimeOffset MinDate => at;
         public DateTimeOffset MaxDate => at;
@@ -320,6 +363,8 @@ public class TimeSeriesInteropTest
     {
         public Granularity Period => Granularity.NonStandard;
         public int Count => 1;
+        public DateTimeZone TimeZone { get; init; } = DateTimeZone.Utc;
+        public string? CalendarId { get; init; }
         public Instant MinDate => at;
         public Instant MaxDate => at;
         public int this[Instant timestamp] => timestamp == at ? 0 : throw new KeyNotFoundException();

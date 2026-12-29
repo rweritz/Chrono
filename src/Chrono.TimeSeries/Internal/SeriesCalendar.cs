@@ -14,8 +14,12 @@ internal abstract class SeriesCalendar
 
     private DateTimeOffset NominalStart(DateTimeOffset instant, Granularity period)
     {
-        var local = new DateTimeOffset(instant.UtcTicks + GetOffset(instant).Ticks, TimeSpan.Zero);
-        return PeriodGeometry.FloorToBucket(local, period);
+        long wall = instant.UtcTicks + GetOffset(instant).Ticks;
+        // A local date in year 10000 can still belong to a Monday in 9999.
+        // Floor fixed wall-clock units before range-checking the boundary.
+        if (wall >= 0 && PeriodGeometry.TryGetFixedTicks(period, out long ticks))
+            return new(PeriodGeometry.FloorFixedTicks(wall, ticks), TimeSpan.Zero);
+        return PeriodGeometry.FloorToBucket(new(wall, TimeSpan.Zero), period);
     }
 
     // ToOffset rejects sub-minute offsets, offsets outside ±14 hours and local
@@ -63,14 +67,14 @@ internal abstract class SeriesCalendar
     }
 }
 
-internal sealed class NativeCalendar(TimeZoneInfo zone) : SeriesCalendar
+internal sealed class NativeCalendar(TimeZoneInfo zone, string? version = null) : SeriesCalendar
 {
     internal static NativeCalendar? For(TimeZoneInfo? zone) => zone is null ? null : new(zone);
 
     internal TimeZoneInfo Zone { get; } = zone;
     internal override bool IsUtc => Zone.HasSameRules(TimeZoneInfo.Utc);
     internal override string Id => Zone.Id;
-    internal override string? Version => null;
+    internal override string? Version => version;
     internal override bool SameRules(SeriesCalendar other) =>
         other is NativeCalendar native && Zone.HasSameRules(native.Zone);
 

@@ -28,6 +28,7 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
         new(TimeSeries<T>.Create(period, options));
 
     /// <summary>Creates a series with the supplied zone and options. Local calendar grids require strict alignment.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesOptions options, DateTimeZone? timeZone) =>
         new(TimeSeries<T>.CreateWithCalendar(period, options, NodaCalendar.For(timeZone)));
 
@@ -46,7 +47,7 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     /// <inheritdoc/>
     public TimeSeriesProfile Profile => Source.Profile;
     /// <inheritdoc/>
-    public DateTimeZone TimeZone => NodaCalendar.ZoneFor(Source.Calendar);
+    public DateTimeZone? TimeZone => NodaCalendar.ZoneFor(Source.Calendar);
     /// <inheritdoc/>
     public string? CalendarId => Source.CalendarId;
     /// <inheritdoc/>
@@ -102,9 +103,23 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
 
     internal static IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints(TimeSeries<T> source)
     {
-        var zone = NodaCalendar.ZoneFor(source.Calendar);
+        if (NodaCalendar.ZoneFor(source.Calendar) is { } zone)
+        {
+            foreach (var (ticks, value) in source.GetTickPoints())
+                yield return new(FromUtcTicks(ticks).InZone(zone), value);
+            yield break;
+        }
+
+        // BclDateTimeZone can disagree with TimeZoneInfo at transitions. Keep
+        // the native provider authoritative and reuse its current fixed offset.
+        var fixedZone = DateTimeZone.Utc;
         foreach (var (ticks, value) in source.GetTickPoints())
-            yield return new(FromUtcTicks(ticks).InZone(zone), value);
+        {
+            var offset = Offset.FromTimeSpan(source.Calendar!.GetOffset(new(ticks, TimeSpan.Zero)));
+            if (fixedZone.MinOffset != offset)
+                fixedZone = DateTimeZone.ForOffset(offset);
+            yield return new(FromUtcTicks(ticks).InZone(fixedZone), value);
+        }
     }
 
     internal static IEnumerable<NodaTimeSeriesPoint<T>> GetPoints(TimeSeries<T> source)

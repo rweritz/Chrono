@@ -60,7 +60,7 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     /// <inheritdoc/>
     public TimeSeriesProfile Profile => Source.Profile;
     /// <inheritdoc/>
-    public DateTimeZone TimeZone => NodaCalendar.ZoneFor(Source.Storage.Calendar);
+    public DateTimeZone? TimeZone => NodaCalendar.ZoneFor(Source.Storage.Calendar);
     /// <inheritdoc/>
     public string? CalendarId => Source.CalendarId;
     /// <inheritdoc/>

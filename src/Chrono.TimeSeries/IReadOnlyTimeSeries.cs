@@ -19,9 +19,13 @@ public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
     string? CalendarVersion => null;
     /// <summary>The number of present observations, including zero values.</summary>
     int Count { get; }
-    /// <summary>The earliest observation. Throws InvalidOperationException if empty.</summary>
+    /// <summary>The earliest observation with the series offset at that instant.</summary>
+    /// <exception cref="InvalidOperationException">The series is empty.</exception>
+    /// <exception cref="ArgumentException">The local timestamp cannot be represented exactly.</exception>
     DateTimeOffset MinDate { get; }
-    /// <summary>The latest observation. Throws InvalidOperationException if empty.</summary>
+    /// <summary>The latest observation with the series offset at that instant.</summary>
+    /// <exception cref="InvalidOperationException">The series is empty.</exception>
+    /// <exception cref="ArgumentException">The local timestamp cannot be represented exactly.</exception>
     DateTimeOffset MaxDate { get; }
     /// <summary>Returns true for a present observation. Missing timestamps yield false and zero.</summary>
     bool TryGetValue(DateTimeOffset timestamp, out T value);

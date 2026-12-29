@@ -39,7 +39,8 @@ public interface IReadOnlyNodaTimeSeries<T> where T : struct, INumber<T>
     T this[Instant timestamp] { get; }
     /// <summary>Enumerates observations in ascending order, skipping gaps.</summary>
     IEnumerable<NodaTimeSeriesPoint<T>> GetPoints();
-    /// <summary>Projects each instant into the retained zone, in observation order.</summary>
+    /// <summary>Projects each instant using the retained rules. Native providers supply
+    /// the exact fixed offset at each instant. CalendarId identifies the original zone.</summary>
     IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints()
     {
         var zone = TimeZone ?? throw new NotSupportedException("No time zone rules are available.");

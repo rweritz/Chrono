@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using NodaTime;
 using NodaTime.TimeZones;
 
@@ -11,28 +10,20 @@ internal sealed class NodaCalendar : SeriesCalendar
     private static readonly ZoneEqualityComparer _rules =
         ZoneEqualityComparer.ForInterval(new Interval(NodaConstants.BclEpoch, Instant.MaxValue));
 
-    // Build the adapter only when a native view needs a typed zone. Key by
-    // provider instance, never by ID (custom zones can reuse any name).
-    private static readonly ConditionalWeakTable<NativeCalendar, BclDateTimeZone> _adapters = new();
-
-    internal static DateTimeZone ZoneFor(SeriesCalendar? calendar) => calendar switch
-    {
-        null => DateTimeZone.Utc,
-        NodaCalendar noda => noda.Zone,
-        NativeCalendar native => _adapters.GetValue(native, static c => BclDateTimeZone.FromTimeZoneInfo(c.Zone)),
-        _ => throw new NotSupportedException("Unknown calendar provider.")
-    };
+    internal static DateTimeZone? ZoneFor(SeriesCalendar? calendar) =>
+        calendar is null ? DateTimeZone.Utc : (calendar as NodaCalendar)?.Zone;
 
     internal DateTimeZone Zone { get; }
 
     internal static NodaCalendar? For(DateTimeZone? zone) => zone is null ? null : new(zone);
 
-    internal NodaCalendar(DateTimeZone zone)
+    internal NodaCalendar(DateTimeZone zone, string? version = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         Zone = zone;
+        Version = version;
         // An arbitrary provider may use exactly the same ID with different rules.
-        if (ReferenceEquals(zone, DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone.Id)))
+        if (version is null && ReferenceEquals(zone, DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone.Id)))
             Version = DateTimeZoneProviders.Tzdb.VersionId;
     }
 

@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Chrono.TimeSeries;
 
-internal interface IMetadataView<T> where T : struct, INumber<T>
+internal interface ISeriesView<T> where T : struct, INumber<T>
 {
     IReadOnlyTimeSeries<T> Data { get; }
 }
@@ -18,7 +18,7 @@ public static class TimeSeriesMetadata
 
 /// <summary>A live read-only view. Arithmetic intersects timestamps and returns plain series.</summary>
 public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetadata metadata)
-    : IReadOnlyTimeSeries<T>, IMetadataView<T> where T : struct, INumber<T>
+    : IReadOnlyTimeSeries<T>, ISeriesView<T> where T : struct, INumber<T>
 {
     /// <summary>The original data, including any subsequent writes.</summary>
     public IReadOnlyTimeSeries<T> Data { get; } = data ?? throw new ArgumentNullException(nameof(data));
@@ -76,7 +76,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     {
         static TimeSeries<T>? Storage(IReadOnlyTimeSeries<T> source)
         {
-            while (source is IMetadataView<T> view)
+            while (source is ISeriesView<T> view)
                 source = view.Data;
             return source is StepwiseTimeSeries<T> bounded ? bounded.Storage : source as TimeSeries<T>;
         }

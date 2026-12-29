@@ -77,6 +77,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         Create(period, options, timeZone: null);
 
     /// <summary>Creates a series with the supplied zone and options. Local calendar grids require strict alignment.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public static TimeSeries<T> Create(Granularity period, TimeSeriesOptions options, TimeZoneInfo? timeZone) =>
         CreateWithCalendar(period, options, NativeCalendar.For(timeZone));
 
@@ -96,7 +97,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
     /// <inheritdoc/>
     public Granularity Period => _grid.Period;
-    /// <summary>How point and segment boundaries are aligned to the UTC grid.</summary>
+    /// <summary>How point and segment inputs align to the grid. Local calendar boundaries require strict alignment.</summary>
     public AlignMode AlignMode => _grid.AlignMode;
     /// <summary>The requested profile. Irregular timestamps always use sorted arrays.</summary>
     public TimeSeriesProfile Profile { get; }
@@ -166,13 +167,13 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     {
         if (_sorted!.TryGetValue(timestamp, out value))
             return true;
-        GridCalendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
+        ValidateCalendarBoundary(timestamp);
         return false;
     }
 
     private void SetSortedValue(long timestamp, T value)
     {
-        GridCalendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
+        ValidateCalendarBoundary(timestamp);
         _sorted!.Set(timestamp, value);
     }
 
@@ -206,7 +207,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     {
         if (_sorted is not null)
         {
-            GridCalendar?.Validate(new DateTimeOffset(timestamp, TimeSpan.Zero), Period);
+            ValidateCalendarBoundary(timestamp);
             return _sorted.Remove(timestamp);
         }
         var slot = _grid.ToSlot(timestamp);
@@ -222,8 +223,8 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         var (start, end) = SegmentBounds(startInclusive, endExclusive);
         if (_sorted is not null)
         {
-            GridCalendar?.Validate(new DateTimeOffset(start, TimeSpan.Zero), Period);
-            GridCalendar?.Validate(new DateTimeOffset(end, TimeSpan.Zero), Period);
+            ValidateCalendarBoundary(start);
+            ValidateCalendarBoundary(end);
             _sorted.RemoveSegment(start, end);
         }
         else if (_window is not null)
@@ -305,12 +306,15 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
             yield return new(PeriodGeometry.FromSlot(slot, Period), value);
     }
 
-    /// <summary>Enumerates observations in ascending UTC order.</summary>
+    /// <summary>Enumerates observations in instant order with the series offset at each instant.</summary>
+    /// <exception cref="ArgumentException">A local timestamp cannot be represented exactly.</exception>
     public IEnumerator<TimeSeriesPoint<T>> GetEnumerator() => GetPoints().GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-    /// <summary>Enumerates maximal constant runs on a regular grid. A gap always ends a run.</summary>
+    /// <summary>Enumerates maximal constant runs, applying the series offset at each endpoint.
+    /// A gap always ends a run.</summary>
+    /// <exception cref="ArgumentException">A local endpoint cannot be represented exactly.</exception>
     public IEnumerable<TimeSeriesRun<T>> GetRuns() =>
         Calendar is null ? GetUtcRuns() : LocalRuns(GetUtcRuns());
 

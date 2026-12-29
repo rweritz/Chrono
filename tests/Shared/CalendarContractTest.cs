@@ -50,20 +50,22 @@ public class CalendarContractTest
         var end = start.AddHours(hours);
         var input = Series.Create(Hour);
         input.SetSegment(At(start), At(end), 1);
-        input.Sum(Day, Berlin).GetPoints().Should().ContainSingle()
-            .Which.Should().Be(new Point(At(start), hours));
+        var explicitZone = input.Sum(Day, Berlin);
+        explicitZone.GetPoints().Should().ContainSingle().Which.Should().Be(new Point(At(start), hours));
         var zoned = Series.Create(Hour, timeZone: Berlin);
         zoned.SetSegment(At(start), At(end), 1);
         var daily = zoned.Sum(Day);
         daily.TimeZone.Should().BeSameAs(Berlin);
-        daily.GetPoints().Should().Equal(input.Sum(Day, Berlin).GetPoints());
+        daily.GetPoints().Should().Equal(explicitZone.GetPoints());
         zoned.Count(Day)[At(start)].Should().Be(hours);
         input.TimeZone.Should().BeSameAs(Zone.Utc);
         input.CalendarId.Should().BeNull();
 #if NODATIME
         var local = daily.GetZonedPoints().Single().Timestamp.ToDateTimeOffset();
+        explicitZone.GetZonedPoints().Should().Equal(daily.GetZonedPoints());
 #else
         var local = daily.GetPoints().Single().Timestamp;
+        explicitZone.Single().Timestamp.EqualsExact(local).Should().BeTrue();
         daily.GetUtcPoints().Single().Timestamp.EqualsExact(start).Should().BeTrue();
 #endif
         local.DateTime.Should().Be(start.Date.AddDays(1));
@@ -256,7 +258,11 @@ public class CalendarContractTest
         series[At(start)] = 2;
         series[At(end.AddTicks(-1))] = 3;
         series[At(end)] = 5;
-        var result = series.Sum(Day, Find(id));
+        var zone = Find(id);
+        var result = series.Sum(Day, zone);
+        var direct = Series.Create(Day, timeZone: zone);
+        direct.SetSegment(At(start), At(end), 5);
+        direct.GetPoints().Should().Equal(new Point(At(start), 5));
         result.GetPoints().Select(p => p.Timestamp).Should().Equal(At(start), At(end));
         result.GetPoints().Select(p => p.Value).Should().Equal(5, 5);
         result.GetRuns().Should().ContainSingle();
@@ -275,6 +281,13 @@ public class CalendarContractTest
         series[At(Utc(3, 5, 19))] = 3;
         var zone = Find("Asia/Kathmandu");
         var result = series.Sum(Day, zone);
+#if NODATIME
+        var local = result.GetZonedPoints().First().Timestamp.ToDateTimeOffset();
+#else
+        var local = result.MinDate;
+#endif
+        local.Offset.Should().Be(TimeSpan.FromMinutes(345));
+        local.DateTime.Should().Be(new DateTime(2026, 3, 1));
         result.GetPoints().Select(p => p.Timestamp).Should().Equal(
             At(Utc(2, 28, 18, 15)), At(Utc(3, 1, 18, 15)), At(Utc(3, 5, 18, 15)));
         result.GetPoints().Select(p => p.Value).Should().Equal(1, 2, 3);
