@@ -8,13 +8,13 @@ Use the repository's .NET 10 SDK and Docker. From the repository root, start a d
 
 ```bash
 set -e
-docker run --name chrono-scale -d -p 127.0.0.1:55432:5432 \
+docker run --name aion-scale -d -p 127.0.0.1:55432:5432 \
   --tmpfs /var/lib/postgresql/data:size=3600m \
-  -e POSTGRES_PASSWORD=scale-local -e POSTGRES_DB=chrono_scale \
+  -e POSTGRES_PASSWORD=scale-local -e POSTGRES_DB=aion_scale \
   postgres:17 -c max_wal_size=512MB -c shared_buffers=128MB
-until docker exec chrono-scale pg_isready -h 127.0.0.1 -U postgres -d chrono_scale; do sleep 1; done
-export CHRONO_SCALE_DATABASE='Host=127.0.0.1;Port=55432;Database=chrono_scale;Username=postgres;Password=scale-local;Timeout=120;Command Timeout=600'
-project=benchmarks/Chrono.Workbench.Scale
+until docker exec aion-scale pg_isready -h 127.0.0.1 -U postgres -d aion_scale; do sleep 1; done
+export AION_SCALE_DATABASE='Host=127.0.0.1;Port=55432;Database=aion_scale;Username=postgres;Password=scale-local;Timeout=120;Command Timeout=600'
+project=benchmarks/Aion.Workbench.Scale
 dotnet build "$project" -c Release
 dotnet run --no-build -c Release --project "$project" -- seed > seed.jsonl
 dotnet run --no-build -c Release --project "$project" -- measure > measure.jsonl
@@ -22,7 +22,7 @@ tail -n 1 seed.jsonl
 tail -n 1 measure.jsonl
 ```
 
-For a quick smoke test, add `--smoke` after both `seed` and `measure`. This keeps all 100 series and reduces each to 1,000 points. Each phase must exit zero with a final `passed` record. A failed assertion stops the run. There is no performance pass threshold. Keep stdout as JSON Lines and progress on stderr. When finished, `docker rm -f chrono-scale` discards this container and its temporary data.
+For a quick smoke test, add `--smoke` after both `seed` and `measure`. This keeps all 100 series and reduces each to 1,000 points. Each phase must exit zero with a final `passed` record. A failed assertion stops the run. There is no performance pass threshold. Keep stdout as JSON Lines and progress on stderr. When finished, `docker rm -f aion-scale` discards this container and its temporary data.
 
 ## Fixture and checks
 

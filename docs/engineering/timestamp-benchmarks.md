@@ -7,7 +7,7 @@ This comparison uses the original NodaTime implementation in `2f08b4b` as its ba
 `InstantAccessBenchmarks` inserts, reads or enumerates 8,760 observations per invocation. Hourly inputs start 4,380 hours before the Unix epoch. Irregular keys add a 17-tick increment per step to exercise fractional seconds on both sides of the epoch. Copy just `InstantAccessBenchmarks.cs` to the same project in the baseline checkout and run this command in each checkout.
 
 ```sh
-dotnet run -c Release --project benchmarks/Chrono.TimeSeries.Benchmark -- \
+dotnet run -c Release --project benchmarks/Aion.Benchmark -- \
   --filter '*InstantAccessBenchmarks*' --iterationCount 7 --warmupCount 3 \
   --iterationTime 100 --envVars DOTNET_TieredCompilation:0 --exporters json
 ```
@@ -48,7 +48,7 @@ A live view and a snapshot each convert one complete series to the opposite time
 Run from the root of the checkout with the .NET 10 SDK.
 
 ```sh
-dotnet run -c Release --project benchmarks/Chrono.TimeSeries.Benchmark -- \
+dotnet run -c Release --project benchmarks/Aion.Benchmark -- \
   --filter '*TimestampApiBenchmarks*' --iterationCount 5 --warmupCount 3 \
   --iterationTime 35 --envVars DOTNET_TieredCompilation:0 --exporters json
 ```

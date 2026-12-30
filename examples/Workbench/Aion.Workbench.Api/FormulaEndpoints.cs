@@ -1,0 +1,125 @@
+using Aion.Formulas;
+using Aion.Workbench.Persistence;
+using Npgsql;
+using static Aion.Workbench.Api.ApiResults;
+
+namespace Aion.Workbench.Api;
+
+internal static class FormulaEndpoints
+{
+    public static void MapFormulas(this RouteGroupBuilder group)
+    {
+        group.MapPost("/formula-previews", PreviewAsync);
+        group.MapPost("/series/derived", CreateAsync);
+        group.MapGet("/series/{id:guid}/definition", GetAsync);
+        group.MapPut("/series/{id:guid}/definition", UpdateAsync);
+    }
+
+    private sealed record DraftRequest(string? Expression, string? MissingValuePolicy,
+        string? Period, string? Alignment, string? DisplayName,
+        Guid? SeriesId, string? From, string? To)
+    {
+        public FormulaDraft Draft => new(Expression ?? "", MissingValuePolicy ?? "Intersection", Period, Alignment);
+    }
+
+    private static async Task<IResult> PreviewAsync(DraftRequest request, NpgsqlDataSource database, CancellationToken token)
+    {
+        DateTime? start = null, stop = null;
+        if (request.From != null || request.To != null)
+        {
+            if (!WorkbenchTimestamp.TryParse(request.From, out var from)
+                || !WorkbenchTimestamp.TryParse(request.To, out var to) || from >= to)
+                return Problem(400, "invalid_window",
+                    "Supply a start before the end, using ISO 8601 instants with explicit offsets and microsecond precision.");
+            start = from.UtcDateTime;
+            stop = to.UtcDateTime;
+        }
+
+        var preview = await new FormulaDefinitions(database).PreviewAsync(
+            request.Draft, request.SeriesId, start, stop, token);
+        return preview is null ? MissingDefinition() : Results.Ok(preview);
+    }
+
+    private static async Task<IResult> GetAsync(Guid id, HttpResponse response,
+        NpgsqlDataSource database, CancellationToken token)
+    {
+        var definition = await SeriesHistory.GetDefinitionAsync(database, id, token);
+        if (definition is null)
+            return MissingDefinition();
+
+        response.Headers.ETag = ETag(definition.DesiredFormulaRevisionId);
+        return Results.Ok(definition);
+    }
+
+    private static async Task<IResult> CreateAsync(DraftRequest request, HttpContext context,
+        FormulaDefinitions definitions, CancellationToken token)
+    {
+        if (!Guid.TryParse(context.Request.Headers["Idempotency-Key"], out var key) || key == Guid.Empty)
+            return Problem(400, "invalid_idempotency_key", "Supply a UUID in the Idempotency-Key header.");
+
+        string displayName = request.DisplayName?.Trim() ?? "";
+        if (displayName.Length is 0 or > 200 || displayName.Contains('\0'))
+            return Problem(422, "invalid_display_name", "Supply a display name of 1 to 200 characters.");
+
+        var identity = new DerivedIdentity(displayName, key);
+        return await SaveAsync(definitions.CreateAsync(identity, request.Draft, token), context.Response);
+    }
+
+    private static async Task<IResult> UpdateAsync(Guid id, DraftRequest request, HttpContext context,
+        FormulaDefinitions definitions, CancellationToken token)
+    {
+        string match = context.Request.Headers.IfMatch.ToString();
+        if (match.Length == 0)
+            return Problem(428, "missing_if_match", "Include the saved definition's ETag in If-Match.");
+        if (match.Length != 34 || !Guid.TryParseExact(match.AsSpan(1, 32), "N", out var revision) || match != ETag(revision))
+            return StaleDefinition();
+
+        return await SaveAsync(definitions.UpdateAsync(id, revision, request.Draft, token), context.Response);
+    }
+
+    private static async Task<IResult> SaveAsync(Task<FormulaSave> save, HttpResponse response)
+    {
+        FormulaSave result;
+        try
+        {
+            result = await save;
+        }
+        catch (FormulaException error)
+        {
+            return Results.Problem(statusCode: 422, detail: error.Diagnostic.Message,
+                extensions: new Dictionary<string, object?>
+                {
+                    ["code"] = "invalid_formula",
+                    ["diagnostics"] = new[] { error.Diagnostic }
+                });
+        }
+
+        switch (result.Outcome)
+        {
+            case FormulaSaveOutcome.Missing:
+                return MissingDefinition();
+            case FormulaSaveOutcome.Stale:
+                return StaleDefinition();
+            case FormulaSaveOutcome.NameConflict:
+                return Problem(409, "name_conflict", "This display name is already in use.");
+            case FormulaSaveOutcome.KeyConflict:
+                return Problem(409, "idempotency_conflict", "This key was used for a different derived series request.");
+        }
+
+        string statusUrl = $"/api/v1/series/{result.SeriesId}/status";
+        response.Headers.ETag = ETag(result.DesiredFormulaRevisionId);
+        var body = new
+        {
+            result.SeriesId, result.DesiredFormulaRevisionId, result.CurrentVersionId,
+            result.Freshness, statusUrl, outcome = result.Outcome.ToString()
+        };
+        return result.Outcome == FormulaSaveOutcome.NoChange ? Results.Ok(body) : Results.Accepted(statusUrl, body);
+    }
+
+    private static string ETag(Guid revision) => $"\"{revision:N}\"";
+
+    private static IResult MissingDefinition() => Problem(404, "definition_not_found", "This series has no definition.");
+
+    private static IResult StaleDefinition() =>
+        Problem(412, "stale_definition", "This definition has changed. Reload it before saving.");
+}

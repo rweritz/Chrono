@@ -1,3 +1,3 @@
-[!INCLUDE [Formulas](../../src/Chrono.TimeSeries.Formulas/README.md)]
+[!INCLUDE [Formulas](../../src/Aion.Formulas/README.md)]
 
-[Browse the Formulas API](xref:Chrono.Formulas)
+[Browse the Formulas API](xref:Aion.Formulas)

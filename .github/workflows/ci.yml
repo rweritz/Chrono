@@ -65,13 +65,13 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: examples/Workbench/Chrono.Workbench.Web/package-lock.json
+          cache-dependency-path: examples/Workbench/Aion.Workbench.Web/package-lock.json
 
       - name: Restore
-        run: dotnet restore Chrono.slnx
+        run: dotnet restore Aion.slnx
 
       - name: Build
-        run: dotnet build Chrono.slnx --no-restore -c Release -p:TreatWarningsAsErrors=true -p:WarningsNotAsErrors=CS1591
+        run: dotnet build Aion.slnx --no-restore -c Release -p:TreatWarningsAsErrors=true -p:WarningsNotAsErrors=CS1591
 
       - name: Verify library packages
         run: |
@@ -83,7 +83,7 @@ jobs:
         run: bash scripts/verify-packages.sh
 
       - name: Build Angular
-        working-directory: examples/Workbench/Chrono.Workbench.Web
+        working-directory: examples/Workbench/Aion.Workbench.Web
         run: |
           npm ci
           npm run check:e2e
@@ -92,21 +92,21 @@ jobs:
       - name: Test all projects including PostgreSQL and Aspire restart
         env:
           WORKBENCH_TEST_POSTGRES: Host=127.0.0.1;Database=postgres;Username=postgres;Password=local-test
-        run: dotnet test Chrono.slnx -m:1 --no-build -c Release --logger trx --results-directory TestResults -- RunConfiguration.TreatNoTestsAsError=true
+        run: dotnet test Aion.slnx -m:1 --no-build -c Release --logger trx --results-directory TestResults -- RunConfiguration.TreatNoTestsAsError=true
 
       - name: Test Workbench in Chromium
         env:
           ConnectionStrings__workbench: Host=127.0.0.1;Database=browser_test;Username=postgres;Password=local-test
           API_URL: http://127.0.0.1:5187
         run: |
-          dotnet run --project examples/Workbench/Chrono.Workbench.Migrations --no-build -c Release
-          dotnet run --project examples/Workbench/Chrono.Workbench.Api --no-build -c Release --no-launch-profile -- --urls "$API_URL" &
+          dotnet run --project examples/Workbench/Aion.Workbench.Migrations --no-build -c Release
+          dotnet run --project examples/Workbench/Aion.Workbench.Api --no-build -c Release --no-launch-profile -- --urls "$API_URL" &
           api_pid=$!
-          dotnet run --project examples/Workbench/Chrono.Workbench.Worker --no-build -c Release &
+          dotnet run --project examples/Workbench/Aion.Workbench.Worker --no-build -c Release &
           worker_pid=$!
           trap 'kill "$api_pid" "$worker_pid" || true' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused --fail "$API_URL/api/v1/health"
-          cd examples/Workbench/Chrono.Workbench.Web
+          cd examples/Workbench/Aion.Workbench.Web
           npx playwright install --with-deps chromium
           npm run e2e
 

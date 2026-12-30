@@ -1,18 +1,18 @@
-# Testing Chrono Code
+# Testing Aion Code
 
-Chrono.Testing helps you generate repeatable series and check observations using `TimeSeriesAssert` or FluentAssertions-style `series.Should()` calls.
+Aion.Testing helps you generate repeatable series and check observations using `TimeSeriesAssert` or FluentAssertions-style `series.Should()` calls.
 
 ## Install
 
 ```bash
-dotnet add reference path/to/Chrono/src/Chrono.Testing/Chrono.Testing.csproj
+dotnet add reference path/to/Aion/src/Aion.Testing/Aion.Testing.csproj
 ```
 
 Import both namespaces in your tests.
 
 ```csharp
-using Chrono;
-using Chrono.Testing;
+using Aion;
+using Aion.Testing;
 ```
 
 ## Generate deterministic data
@@ -35,7 +35,7 @@ var series = TimeSeriesGenerator
 
 Builders return `TimeSeries<T>`. Standard periods default to `TimeSeriesProfile.Performance`. Use `.WithProfile(...)` to select `Balanced` or `MemoryEfficient`. A `Granularity.NonStandard` fixture uses irregular storage and keeps the supplied start timestamp.
 
-For one-off fixtures, `ChronoTimeSeriesGenerator.For<T>()` lets you configure the period, start, count, seed, profile and value pattern in one chain.
+For one-off fixtures, `AionTimeSeriesGenerator.For<T>()` lets you configure the period, start, count, seed, profile and value pattern in one chain.
 
 ## Reproduce sparse gaps
 
@@ -86,7 +86,7 @@ var composite = TimeSeriesGenerator
 `TimeSeriesAssert` is framework-agnostic and throws `TimeSeriesAssertionException` on failure.
 
 ```csharp
-var expected = ChronoTimeSeriesGenerator
+var expected = AionTimeSeriesGenerator
     .For<double>()
     .WithPeriod(Granularity.Hour)
     .StartingAt(start)
@@ -94,7 +94,7 @@ var expected = ChronoTimeSeriesGenerator
     .LinearTrend(initialValue: 5.0, step: 1.5)
     .Build();
 
-var actual = ChronoTimeSeriesGenerator
+var actual = AionTimeSeriesGenerator
     .For<double>()
     .WithPeriod(Granularity.Hour)
     .StartingAt(start)
@@ -111,7 +111,7 @@ TimeSeriesAssert.HasNoGaps(actual);
 
 ## Fluent assertions
 
-Import `Chrono.Testing` to use Chrono-specific FluentAssertions extensions.
+Import `Aion.Testing` to use Aion-specific FluentAssertions extensions.
 
 ```csharp
 actual.Should()

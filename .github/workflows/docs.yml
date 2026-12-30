@@ -51,13 +51,13 @@ jobs:
       - run: python scripts/docs.py --verify-packages
       - uses: actions/upload-artifact@v4
         with:
-          name: chrono-docs
-          path: .docfx/Chrono/
+          name: aion-docs
+          path: .docfx/Aion/
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
-          path: .docfx/Chrono/
+          path: .docfx/Aion/
 
   deploy:
     needs: [build, pages-configuration]

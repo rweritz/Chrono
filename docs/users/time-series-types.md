@@ -3,7 +3,7 @@
 `TimeSeries<T>` stores numeric observations in UTC order. It supports value types implementing `INumber<T>`, including `int`, `double` and `decimal`. Use the same class for regular and irregular data.
 
 ```csharp
-using Chrono;
+using Aion;
 
 var fast = TimeSeries<double>.Create(Granularity.Hour);
 var meters = TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
@@ -85,11 +85,11 @@ Construction uses the compressed `MemoryEfficient` profile. Operations on two bo
 
 ### Rename the enum and rebuild
 
-Keep the `Chrono.TimeSeries` package reference and replace `using Chrono.TimeSeries;` with `using Chrono;`. The same import covers named series and catalogs. For the optional packages, use `Chrono.NodaTime` and `Chrono.Formulas`. Rebuild consumers after changing these imports.
+Replace the `Chrono.TimeSeries` package and its import with `Aion`. Use `Aion.NodaTime` and `Aion.Formulas` for the optional packages and their namespaces. Remove any separate Named reference. The `Aion` namespace includes series catalogs. Rebuild consumers after changing these references.
 
-Replace references to the type `Chrono.TimeSeries.Period` with `Chrono.Granularity`. For example, use `TimeSeries<int>.Create(Granularity.Hour)`. The property `series.Period`, parameter names such as `targetPeriod`, and `PeriodGrid` retain their names. `NodaTime.Period` can now be used alongside Chrono without an alias.
+Replace references to the type `Chrono.TimeSeries.Period` with `Aion.Granularity`. For example, use `TimeSeries<int>.Create(Granularity.Hour)`. The property `series.Period`, parameter names such as `targetPeriod`, and `PeriodGrid` retain their names. `NodaTime.Period` can now be used alongside Aion without an alias.
 
-This is a source and binary break. Upgrade dependent Chrono packages together and rebuild all callers, including plugins and test assemblies. The [member names](periods-and-alignment.md) and integer values 0 through 11 are unchanged, including `QuaterHour` and `QuaterYear`. Validate stored numeric and string enum values. Check serializers, schemas, reflection and configuration for fully qualified or assembly-qualified type names and migrate those references before reading existing data.
+This is a source and binary break. Upgrade dependent Aion packages together and rebuild all callers, including plugins and test assemblies. The [member names](periods-and-alignment.md) and integer values 0 through 11 are unchanged, including `QuaterHour` and `QuaterYear`. Validate stored numeric and string enum values. Check serializers, schemas, reflection and configuration for fully qualified or assembly-qualified type names and migrate those references before reading existing data.
 
 ### Moving from older storage-specific classes
 
@@ -104,7 +104,7 @@ The unified factory replaces the former profile-specific constructors. Use the f
 | `ExplicitPointCount` or `LogicalSlotCount` | `Count` for the number of observations |
 | `GetChangePoints()` | `GetRuns()` for adjacent equal values with an explicit end |
 | Mutable or family-specific interfaces | `TimeSeries<T>` for creation, editing and calculations, or `IReadOnlyTimeSeries<T>` for reading |
-| `ChronoSeriesShape` in test generators | [Use `WithProfile` for regular data and `Granularity.NonStandard` for irregular fixtures](testing.md) |
+| `AionSeriesShape` in test generators | [Use `WithProfile` for regular data and `Granularity.NonStandard` for irregular fixtures](testing.md) |
 | Specialized result conversion methods | [Arithmetic](arithmetic-operations.md) and [aggregation](aggregation.md) return `TimeSeries<T>` directly |
 
 To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `PeriodGrid.AddPeriods(last, period)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. To prohibit gaps, use the bounded type above. Enforce any fixed outer limits in the application.

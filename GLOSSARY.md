@@ -1,4 +1,4 @@
-# Chrono time series
+# Aion time series
 
 An **observation** is a value at one UTC instant. A **gap** is the absence of an observation. A stored zero is an observation.
 

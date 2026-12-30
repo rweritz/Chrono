@@ -1,0 +1,17 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>aion-workbench-apphost</UserSecretsId>
+    <!-- Resolve the dashboard and orchestrator from NuGet so dotnet run needs no Aspire CLI. -->
+    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.JavaScript" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Aion.Workbench.Api/Aion.Workbench.Api.csproj" />
+    <ProjectReference Include="../Aion.Workbench.Migrations/Aion.Workbench.Migrations.csproj" />
+    <ProjectReference Include="../Aion.Workbench.Worker/Aion.Workbench.Worker.csproj" />
+  </ItemGroup>
+</Project>

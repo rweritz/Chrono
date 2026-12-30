@@ -11,13 +11,13 @@ This guide uses unreleased APIs. For NuGet installation, use the [stable guide](
 
 ```sh
 dotnet new console -o Quickstart
-dotnet add Quickstart reference src/Chrono.TimeSeries/Chrono.TimeSeries.csproj
+dotnet add Quickstart reference src/Aion/Aion.csproj
 ```
 
-Replace Quickstart/Program.cs with the C# blocks below, in order. Run `dotnet run --project Quickstart` from the repository root. See [the series API](xref:Chrono.TimeSeries%601) for more operations.
+Replace Quickstart/Program.cs with the C# blocks below, in order. Run `dotnet run --project Quickstart` from the repository root. See [the series API](xref:Aion.TimeSeries%601) for more operations.
 
 ```csharp
-using Chrono;
+using Aion;
 ```
 
 ## Your First Time Series

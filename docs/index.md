@@ -2,17 +2,17 @@
 _layout: landing
 _disableNextArticle: true
 title: Numeric time series for .NET
-description: Store timestamped observations, combine numeric series and roll up data with Chrono for .NET 10.
+description: Store timestamped observations, combine numeric series and roll up data with Aion for .NET 10.
 ---
 
 <section class="hero">
 <div>
 <small>OPEN SOURCE &nbsp; / &nbsp; .NET 10</small>
-<h1>Chrono</h1>
+<h1>Aion</h1>
 <p>Time series for .NET. Store readings, calculate across gaps and roll up observations into calendar periods.</p>
 <nav aria-label="Quick links">
 <a href="users/getting-started.md">Get started →</a>
-<a href="xref:Chrono">API reference</a>
+<a href="xref:Aion">API reference</a>
 <a href="https://github.com/rweritz/Chrono">GitHub</a>
 </nav>
 </div>
@@ -32,7 +32,7 @@ Record two five-minute readings and sum them into an hourly bucket. The result i
 <div>
 
 ```csharp
-using Chrono;
+using Aion;
 
 var at = DateTimeOffset.UnixEpoch;
 var load = TimeSeries<double>.Create(Granularity.FiveMinutes);
@@ -48,12 +48,12 @@ Console.WriteLine(hourly[at]); // 12
 
 ## Choose your tools
 
-- [Core](xref:Chrono) stores regular and irregular observations. [Choose a storage profile](users/choosing-a-time-series.md), fill intervals and control [missing values in arithmetic](users/arithmetic-operations.md).
+- [Core](xref:Aion) stores regular and irregular observations. [Choose a storage profile](users/choosing-a-time-series.md), fill intervals and control [missing values in arithmetic](users/arithmetic-operations.md).
 - [NodaTime](users/nodatime.md) provides instant-based series and local calendar totals.
-- [Named series](xref:Chrono.SeriesCatalog) in Core associate readings with IDs, labels and units. [Build a catalog](users/named.md).
-- [Formulas](xref:Chrono.Formulas) evaluates expressions over named inputs. [Calculate net consumption](users/formulas.md).
+- [Named series](xref:Aion.SeriesCatalog) in Core associate readings with IDs, labels and units. [Build a catalog](users/named.md).
+- [Formulas](xref:Aion.Formulas) evaluates expressions over named inputs. [Calculate net consumption](users/formulas.md).
 
-## Try Chrono Workbench
+## Try Aion Workbench
 
 [Run the example application](users/workbench.md) to import CSV readings, compare versions and save formulas. Workbench uses PostgreSQL and a web client. You can use the libraries independently in memory.
 
@@ -63,4 +63,4 @@ Console.WriteLine(hourly[at]); // 12
 
 On 4,096 observations spread across 64 clusters, median hourly sums took 49 μs with Balanced and 1,456 μs with Performance. Dense data can reverse the advantage. [Reproduce the measurements](users/benchmarks.md) or [compare the C# implementation with Lean reference cases](engineering/index.md).
 
-[Published core packages on NuGet](https://www.nuget.org/packages/Chrono.TimeSeries/) · [Release history](https://github.com/rweritz/Chrono/releases) · [Switch versions](versions.md)
+[Previous Chrono releases on NuGet](https://www.nuget.org/packages/Chrono.TimeSeries/) · [Release history](https://github.com/rweritz/Chrono/releases) · [Switch versions](versions.md)

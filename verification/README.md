@@ -1,4 +1,4 @@
-# Verifying Chrono with Lean and .NET
+# Verifying Aion with Lean and .NET
 
 Lean checks general statements about reference algorithms. The .NET tests
 run the production library on concrete inputs and compare its observations
@@ -10,7 +10,7 @@ A change can break a proof, or the library can disagree with a proven model.
 From the repository root, run the comparisons with the .NET 10 SDK.
 
 ```sh
-dotnet test tests/Chrono.TimeSeries.Test -c Release --filter FullyQualifiedName~LeanReferenceTest
+dotnet test tests/Aion.Test -c Release --filter FullyQualifiedName~LeanReferenceTest
 ```
 
 Omit the filter to run the full time-series suite. The test project copies
@@ -28,7 +28,7 @@ lake build
 lake exe vectors --check
 ```
 
-The default build compiles the [reference modules](Chrono.lean) and the
+The default build compiles the [reference modules](Aion.lean) and the
 [generator](Main.lean). Lean checks each proof as it compiles the module.
 The Lake configuration treats warnings as errors, including the warning for
 an unfinished proof using `sorry`. The second command computes each JSON
@@ -64,7 +64,7 @@ here with whitespace added.
 The `null` at slot 2 means there is no stored change-point. Reading that
 slot still gives 1. Slot 3 must be stored because it is the last boundary.
 
-1. In [Stepwise.lean](Chrono/Stepwise.lean), `Segment` carries proofs that
+1. In [Stepwise.lean](Aion/Stepwise.lean), `Segment` carries proofs that
    the interval is nonempty and lies within slots 0 through `last`.
    `denseWrite` specifies the result independently at each slot.
 2. `edit` removes covered points, starts the new value and restores the
@@ -86,7 +86,7 @@ slot still gives 1. Slot 3 must be stored because it is the last boundary.
    constructor for any positive fixed size and any type with decidable equality.
 5. The generator's `stepCase` runs `Stepwise.write` and exports the results
    of `read` and the optional stored points after every write. It serializes
-   **values**, not proof terms. The [xUnit tests](../tests/Chrono.TimeSeries.Test/LeanReferenceTest.cs)
+   **values**, not proof terms. The [xUnit tests](../tests/Aion.Test/LeanReferenceTest.cs)
    replay each history on all three regular profiles of `TimeSeries<int>`.
    They compare reads and explicit points, then convert the Lean markers
    into maximal runs for comparison with `GetRuns()`. A redundant final
@@ -100,11 +100,11 @@ above and an overlapping sequence that ends with a uniform series.
 
 | Lean module | What the proof establishes | What xUnit checks |
 | --- | --- | --- |
-| [PeriodGeometry](Chrono/PeriodGeometry.lean) | For positive widths, encoding a slot then decoding it recovers the index. Flooring twice is equivalent to flooring once. A slot contains exactly the offsets in its half-open interval. | `FromSlot`, `ToSlot`, `FloorToBucket` and `IsAligned` on 85 cases across all 11 standard periods. |
-| [Sparse](Chrono/Sparse.lean) | Looking up a replayed history agrees with the last assignment at that index. Removal assigns absence, even if a value existed earlier. | Replay assignments and removals on the three regular profiles. Compare reads, presence and ordered explicit points. |
-| [Arithmetic](Chrono/Arithmetic.lean) | Intersection addition requires both operands. Union requires at least one. Each present result equals the sum with missing operands replaced by zero. | Compare `TimeSeriesMath.Add` for both policies on all nine ordered pairs of regular profiles. |
-| [Aggregation](Chrono/Aggregation.lean) | Selecting by quotient gives the same sparse sum as filtering by the bucket's half-open interval. The model omits empty buckets and preserves zero sums. | Compare `TimeSeriesAggregation.Sum` from five-minute slots to quarter-hour buckets on each left input. |
-| [Equivalence](Chrono/Equivalence.lean) | Two sparse snapshots are equal exactly when their optional values agree at every index in the exported window. | Compare each backend with the same expected window, including absent slots, and check enumeration for extra points. |
+| [PeriodGeometry](Aion/PeriodGeometry.lean) | For positive widths, encoding a slot then decoding it recovers the index. Flooring twice is equivalent to flooring once. A slot contains exactly the offsets in its half-open interval. | `FromSlot`, `ToSlot`, `FloorToBucket` and `IsAligned` on 85 cases across all 11 standard periods. |
+| [Sparse](Aion/Sparse.lean) | Looking up a replayed history agrees with the last assignment at that index. Removal assigns absence, even if a value existed earlier. | Replay assignments and removals on the three regular profiles. Compare reads, presence and ordered explicit points. |
+| [Arithmetic](Aion/Arithmetic.lean) | Intersection addition requires both operands. Union requires at least one. Each present result equals the sum with missing operands replaced by zero. | Compare `TimeSeriesMath.Add` for both policies on all nine ordered pairs of regular profiles. |
+| [Aggregation](Aion/Aggregation.lean) | Selecting by quotient gives the same sparse sum as filtering by the bucket's half-open interval. The model omits empty buckets and preserves zero sums. | Compare `TimeSeriesAggregation.Sum` from five-minute slots to quarter-hour buckets on each left input. |
+| [Equivalence](Aion/Equivalence.lean) | Two sparse snapshots are equal exactly when their optional values agree at every index in the exported window. | Compare each backend with the same expected window, including absent slots, and check enumeration for extra points. |
 
 [geometry.json](vectors/geometry.json) expresses offsets and floors in ticks
 for fixed periods and whole months for calendar periods. The C# adapter uses
@@ -134,8 +134,8 @@ run the following from this directory in a POSIX shell.
 
 ```sh
 lake env lean --stdin <<'LEAN'
-import Chrono
-#print axioms Chrono.Stepwise.series_correct
+import Aion
+#print axioms Aion.Stepwise.series_correct
 LEAN
 ```
 

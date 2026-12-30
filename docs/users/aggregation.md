@@ -84,7 +84,7 @@ Console.WriteLine(max[start]); // 11.5
 
 ## Custom Aggregators
 
-Implement [IAggregator](xref:Chrono.IAggregator%602) and pass it to [TimeSeriesAggregation](xref:Chrono.TimeSeriesAggregation). Each bucket starts with a reset. Add receives each present value in time order and Complete produces one result.
+Implement [IAggregator](xref:Aion.IAggregator%602) and pass it to [TimeSeriesAggregation](xref:Aion.TimeSeriesAggregation). Each bucket starts with a reset. Add receives each present value in time order and Complete produces one result.
 
 ### Example of a weighted sum
 

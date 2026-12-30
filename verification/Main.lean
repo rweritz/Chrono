@@ -1,8 +1,8 @@
-import Chrono
+import Aion
 import Lean.Data.Json
 
-open Chrono Lean
-open Chrono.Equivalence (snapshot)
+open Aion Lean
+open Aion.Equivalence (snapshot)
 
 -- Each row starts a fresh series. Record observations after every write.
 def stepCase (last : Nat) (initial : Int) (writes : List (Stepwise.Segment Int last)) : Json := Id.run do
