@@ -5,6 +5,33 @@ namespace Chrono.TimeSeries.Test;
 public class NativeCalendarTest
 {
     [Fact]
+    public void SameIdReadersRespectShortFloatingRulesAndBaseOffsetChanges()
+    {
+        var clock = new DateTime(1, 1, 1, 0, 15, 0);
+        var rule = TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
+            new DateTime(2026, 4, 1), new DateTime(2026, 10, 31), TimeSpan.FromMinutes(30),
+            TimeZoneInfo.TransitionTime.CreateFloatingDateRule(clock, 5, 5, DayOfWeek.Sunday),
+            TimeZoneInfo.TransitionTime.CreateFloatingDateRule(clock, 6, 1, DayOfWeek.Monday),
+            TimeSpan.FromMinutes(15));
+        var changing = TimeZoneInfo.CreateCustomTimeZone("shared", TimeSpan.Zero, "A", "A", "DST", [rule]);
+        var fixedZone = TimeZoneInfo.CreateCustomTimeZone("shared", TimeSpan.Zero, "B", "B");
+        foreach (var zone in new[] { changing, fixedZone })
+        {
+            var series = TimeSeries<int>.CreateIrregular(timeZone: zone);
+            var first = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            for (int i = 0; i < 365 * 24; i++)
+                series[first.AddHours(i)] = i;
+            foreach (var point in series)
+            {
+                var utc = first.AddHours(point.Value);
+                var offset = zone.GetUtcOffset(utc);
+                point.Timestamp.Offset.Should().Be(offset);
+                point.Timestamp.DateTime.Should().Be(utc.UtcDateTime.Add(offset));
+            }
+        }
+    }
+
+    [Fact]
     public void SpringSkipsAnHourAndProjectsBothEndsOfARun()
     {
         var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
