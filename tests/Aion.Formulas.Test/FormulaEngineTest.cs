@@ -6,10 +6,10 @@ namespace Aion.Formulas.Test;
 
 public sealed class FormulaEngineTest
 {
-    private static readonly SeriesDescriptor _load = new(Guid.NewGuid(), "load_1", "Load", "kW", Granularity.Hour);
-    private static readonly SeriesDescriptor _solar = new(Guid.NewGuid(), "solar", "Solar", "kW", Granularity.Hour);
+    private static readonly FormulaBinding _load = new(Guid.NewGuid(), "load_1", Granularity.Hour, "kW");
+    private static readonly FormulaBinding _solar = new(Guid.NewGuid(), "solar", Granularity.Hour, "kW");
 
-    private static readonly FormulaEngine _engine = new(new SeriesCatalog([_load, _solar]));
+    private static readonly FormulaEngine _engine = FormulaEngine.FromBindings([_load, _solar], checkUnits: true);
 
     private static CompiledFormula Bind(string text, string? unit = null) =>
         _engine.Compile(text, new FormulaOptions(OutputUnit: unit));
@@ -84,8 +84,8 @@ public sealed class FormulaEngineTest
         formula.Hash.Should().Equal(Bind("  (load_1)\n+ (solar*0.0e3) ", "kW").Hash);
         formula.Hash.Should().NotEqual(Bind("load_1").Hash);
         formula.Hash.Should().NotEqual(Bind("solar * 0 + load_1").Hash);
-        var replacement = new SeriesDescriptor(Guid.NewGuid(), "solar", "Solar", "kW", Granularity.Hour);
-        var engine = new FormulaEngine(new SeriesCatalog([_load, replacement]));
+        var replacement = new FormulaBinding(Guid.NewGuid(), "solar", Granularity.Hour, "kW");
+        var engine = FormulaEngine.FromBindings([_load, replacement], checkUnits: true);
         formula.Hash.Should().NotEqual(engine.Compile("load_1 + solar * 0").Hash);
         Bind("load_1 * solar", "a").Hash.Should().NotEqual(Bind("load_1 * solar", "b").Hash);
     }
@@ -134,13 +134,13 @@ public sealed class FormulaEngineTest
     {
         foreach (var other in new[]
         {
-            new SeriesDescriptor(_solar.Id, "solar", "Solar", "MW", Granularity.Hour),
-            new SeriesDescriptor(_solar.Id, "solar", "Solar", "kW", Granularity.Day),
-            new SeriesDescriptor(_solar.Id, "solar", "Solar", "kW", Granularity.NonStandard)
+            new FormulaBinding(_solar.Id, "solar", Granularity.Hour, "MW"),
+            new FormulaBinding(_solar.Id, "solar", Granularity.Day, "kW"),
+            new FormulaBinding(_solar.Id, "solar", Granularity.NonStandard, "kW")
         })
         {
             var error = Assert.Throws<FormulaException>(() =>
-                new FormulaEngine(new SeriesCatalog([_load, other])).Compile("(load_1 - solar) * 2")).Diagnostic;
+                FormulaEngine.FromBindings([_load, other], checkUnits: true).Compile("(load_1 - solar) * 2")).Diagnostic;
             error.Start.Should().Be(8);
         }
         Assert.Throws<FormulaException>(() => Bind("load_1 + solar", "MW"));
@@ -166,8 +166,8 @@ public sealed class FormulaEngineTest
     public void AllowsOneHundredDistinctSeriesInABalancedExpression()
     {
         var series = Enumerable.Range(0, 101).Select(i =>
-            new SeriesDescriptor(Guid.NewGuid(), $"load_{i}", "Load", "kW", Granularity.Hour)).ToArray();
-        var engine = new FormulaEngine(new SeriesCatalog(series));
+            new FormulaBinding(Guid.NewGuid(), $"load_{i}", Granularity.Hour, "kW")).ToArray();
+        var engine = FormulaEngine.FromBindings(series, checkUnits: true);
         string expression = string.Join("+", series.Take(100).Chunk(10)
             .Select(chunk => "(" + string.Join("+", chunk.Select(x => x.Name)) + ")"));
         engine.Compile(expression + "+load_0").Dependencies.Should().HaveCount(100);
@@ -191,8 +191,8 @@ public sealed class FormulaEngineTest
     [Fact]
     public void PreservesIrregularInstantsAndReportsNonFiniteInputsInUtc()
     {
-        var irregular = new SeriesDescriptor(_load.Id, "load_1", "Load", "kW", Granularity.NonStandard);
-        var formula = new FormulaEngine(new SeriesCatalog([irregular])).Compile("load_1 + 1");
+        var irregular = new FormulaBinding(_load.Id, "load_1", Granularity.NonStandard, "kW");
+        var formula = FormulaEngine.FromBindings([irregular], checkUnits: true).Compile("load_1 + 1");
         (formula.OutputPeriod, formula.Alignment).Should().Be((Granularity.NonStandard, "Unrestricted"));
 
         var time = DateTimeOffset.UnixEpoch.AddTicks(3).ToOffset(TimeSpan.FromHours(5));

@@ -26,12 +26,14 @@ Console.WriteLine("3. Add the available net readings into a daily bucket.");
 var daily = net.Sum(Granularity.Day);
 Console.WriteLine($"{day:yyyy-MM-dd}  {daily[day]} kWh from the two hours with both readings.");
 
-Console.WriteLine("4. Find the original series by name, then read its data by ID.");
-var catalog = new SeriesCatalog<int>();
-catalog.Add("Home / Net", "Net electricity use", "kWh", net);
-var meter = catalog.Get("Home / Net");
-var data = catalog.GetData(meter.Id);
-Console.WriteLine($"{meter.DisplayName} at {start:HH:mm} UTC = {data[start]} {meter.Unit}");
+Console.WriteLine("4. Find a live series by device ID.");
+var meter = net.WithMetadata(new { DeviceId = "Home / Net", DisplayName = "Net electricity use", Unit = "kWh" });
+var byDevice = new Dictionary<string, IReadOnlyTimeSeries<int>>
+{
+    [meter.Metadata.DeviceId] = meter
+};
+var data = byDevice["Home / Net"];
+Console.WriteLine($"{meter.Metadata.DisplayName} at {start:HH:mm} UTC = {data[start]} {meter.Metadata.Unit}");
 
 static string Reading(IReadOnlyTimeSeries<int> series, DateTimeOffset time) =>
     series.TryGetValue(time, out var value) ? value.ToString() : "missing";

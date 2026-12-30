@@ -16,7 +16,7 @@ public class FormulaBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        var catalog = new SeriesCatalog<double>();
+        _engine = new FormulaEngine(checkUnits: true);
         var demand = TimeSeries<double>.Create(Granularity.Hour);
         var generation = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.Balanced);
         for (int i = 0; i < Hours; i++)
@@ -27,14 +27,13 @@ public class FormulaBenchmarks
                 generation[at] = i % 12;
         }
 
-        var load = catalog.Add("load", "Demand", "kW", demand);
-        var solar = catalog.Add("solar", "Solar production", "kW", generation);
+        var load = _engine.Register(new FormulaBinding(Guid.NewGuid(), "load", demand.Period, "kW"), demand);
+        var solar = _engine.Register(new FormulaBinding(Guid.NewGuid(), "solar", generation.Period, "kW"), generation);
         _inputs = new Dictionary<Guid, IEnumerable<TimeSeriesPoint<double>>>
         {
-            [load.Id] = demand.GetPoints(),
-            [solar.Id] = generation.GetPoints()
+            [load] = demand.GetPoints(),
+            [solar] = generation.GetPoints()
         };
-        _engine = new FormulaEngine(catalog);
         _formula = _engine.Compile(Expression);
     }
 

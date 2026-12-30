@@ -11,7 +11,11 @@ if (daily.TimeZone != zone || local.Value != 23 ||
     !daily.GetUtcPoints().Single().Timestamp.EqualsExact(start) || daily.GetValues().Single() != 23)
     throw new Exception("Unexpected native total or timestamp.");
 
-var catalog = new SeriesCatalog<int>();
-var meter = catalog.Add("Meter / 1", "Meter", "kWh", readings);
-if (meter.Granularity != Granularity.Hour || catalog.GetData(catalog.Get("Meter / 1").Id)[start] != 1)
-    throw new Exception("Unexpected core catalog result.");
+var meter = readings.WithMetadata(new { DeviceId = "Meter / 1", Unit = "kWh" });
+var byDevice = new Dictionary<string, IReadOnlyTimeSeries<int>>
+{
+    [meter.Metadata.DeviceId] = meter
+};
+readings[start] = 2;
+if (meter.Period != Granularity.Hour || byDevice["Meter / 1"][start] != 2)
+    throw new Exception("Unexpected live metadata result.");

@@ -1,6 +1,6 @@
 namespace Aion.Formulas;
 
-/// <summary>Defines derived series over a catalog and evaluates them in dependency order.</summary>
+/// <summary>Defines derived series over formula inputs and evaluates them in dependency order.</summary>
 public sealed class CalculationGraph
 {
     private sealed record Definition(FormulaBinding Series, CompiledFormula Formula);
@@ -8,27 +8,20 @@ public sealed class CalculationGraph
     private readonly FormulaEngine _engine;
     private readonly Dictionary<string, FormulaBinding> _derived = new(StringComparer.Ordinal);
 
-    /// <summary>Creates a graph using checked Named inputs.</summary>
-    public CalculationGraph(SeriesCatalog<double> catalog) : this(new FormulaEngine(catalog)) { }
-
     /// <summary>Uses the engine's live aliases, data lookup and unit mode.</summary>
     public CalculationGraph(FormulaEngine engine) =>
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
 
-    // Keep the original public graph contract at the boundary.
-    private static SeriesDescriptor Describe(FormulaBinding series) =>
-        new(series.Id, series.Name, series.Name, series.Unit ?? "", series.Period);
-
     private readonly Dictionary<Guid, Definition> _definitions = [];
 
     /// <summary>Creates a derived series or replaces its expression, preserving its identity, unit and period.</summary>
-    public SeriesDescriptor Define(string name, string expression, FormulaOptions? options = null)
+    public FormulaBinding Define(string name, string expression, FormulaOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (_engine.Resolver.Resolve(name) is not null)
+        if (_engine.Registry.Resolve(name) is not null)
             throw new ArgumentException("A source series already has this name.", nameof(name));
 
-        FormulaBinding? Resolve(string alias) => _derived.GetValueOrDefault(alias) ?? _engine.Resolver.Resolve(alias);
+        FormulaBinding? Resolve(string alias) => _derived.GetValueOrDefault(alias) ?? _engine.Registry.Resolve(alias);
         var formula = _engine.Compile(expression, options, Resolve);
         if (_derived.TryGetValue(name, out var series))
         {
@@ -45,7 +38,7 @@ public sealed class CalculationGraph
         }
 
         _definitions[series.Id] = new Definition(series, formula);
-        return Describe(series);
+        return series;
     }
 
     /// <summary>Checks whether any proposed input depends directly or transitively on the target.</summary>
@@ -66,13 +59,13 @@ public sealed class CalculationGraph
     }
 
     /// <summary>Lists all derived series once, after their derived inputs.</summary>
-    public IReadOnlyList<SeriesDescriptor> Plan()
+    public IReadOnlyList<FormulaBinding> Plan()
     {
-        foreach (var id in _engine.Resolver.Ids)
+        foreach (var id in _engine.Registry.Ids)
             if (_definitions.ContainsKey(id))
                 throw new InvalidOperationException($"A source now shares the derived series ID {id}.");
         foreach (var derived in _definitions.Values)
-            if (_engine.Resolver.Resolve(derived.Series.Name) is not null)
+            if (_engine.Registry.Resolve(derived.Series.Name) is not null)
                 throw new InvalidOperationException($"A source now shares the derived series name '{derived.Series.Name}'.");
 
         var consumers = _definitions.Values
@@ -82,10 +75,10 @@ public sealed class CalculationGraph
             pair => pair.Value.Formula.Dependencies.Count(_definitions.ContainsKey));
         var ready = new Queue<Guid>(remaining.Keys.Where(id => remaining[id] == 0));
 
-        var plan = new List<SeriesDescriptor>(_definitions.Count);
+        var plan = new List<FormulaBinding>(_definitions.Count);
         while (ready.TryDequeue(out Guid id))
         {
-            plan.Add(Describe(_definitions[id].Series));
+            plan.Add(_definitions[id].Series);
             foreach (Guid output in consumers[id])
                 if (--remaining[output] == 0)
                     ready.Enqueue(output);
@@ -94,10 +87,10 @@ public sealed class CalculationGraph
     }
 
     /// <summary>Lists changed derived series and all transitive consumers of changed inputs, in calculation order.</summary>
-    public IReadOnlyList<SeriesDescriptor> PlanAffected(IEnumerable<Guid> changedSeries)
+    public IReadOnlyList<FormulaBinding> PlanAffected(IEnumerable<Guid> changedSeries)
     {
         var affected = changedSeries.ToHashSet();
-        var plan = new List<SeriesDescriptor>();
+        var plan = new List<FormulaBinding>();
         foreach (var series in Plan())
         {
             if (affected.Contains(series.Id) || _definitions[series.Id].Formula.Dependencies.Any(affected.Contains))
