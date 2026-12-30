@@ -1,6 +1,6 @@
 # Choosing a profile
 
-Choose the timestamp semantics first. If observations arrive at arbitrary instants and must retain their exact timestamps, use `TimeSeries<T>.CreateIrregular()`. A standard period enforces a UTC grid. All three regular profiles support the same point edits, gaps, range operations, runs and arithmetic.
+Choose the timestamp semantics first. If observations arrive at arbitrary instants and must retain their exact timestamps, use `TimeSeries<T>.CreateIrregular()`. A standard period defaults to a UTC grid. Supply a [series time zone](aggregation.md#local-calendars-and-reusable-plans) to align half-days and larger periods to local boundaries. All three regular profiles support the same point edits, gaps, range operations, runs and arithmetic.
 
 | Workload | Start with | What to watch |
 | --- | --- | --- |

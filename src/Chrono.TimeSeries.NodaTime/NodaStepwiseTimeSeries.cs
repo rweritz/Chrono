@@ -32,6 +32,13 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
         T initialValue, AlignMode alignMode = AlignMode.Strict)
         : this(new StepwiseTimeSeries<T>(period, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd), initialValue, alignMode)) { }
 
+    /// <summary>Fills the inclusive range using elapsed UTC slots through the hour and strict local boundaries thereafter.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public NodaStepwiseTimeSeries(Granularity period, Instant logicalRangeStart, Instant logicalRangeEnd,
+        T initialValue, AlignMode alignMode = AlignMode.Strict, DateTimeZone? timeZone = null)
+        : this(new StepwiseTimeSeries<T>(period, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd),
+            initialValue, alignMode, NodaCalendar.For(timeZone))) { }
+
     internal NodaStepwiseTimeSeries(StepwiseTimeSeries<T> source)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -52,6 +59,8 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     public AlignMode AlignMode => Source.AlignMode;
     /// <inheritdoc/>
     public TimeSeriesProfile Profile => Source.Profile;
+    /// <inheritdoc/>
+    public DateTimeZone? TimeZone => NodaCalendar.ZoneFor(Source.Storage.Calendar);
     /// <inheritdoc/>
     public string? CalendarId => Source.CalendarId;
     /// <inheritdoc/>
@@ -93,13 +102,19 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     /// <inheritdoc/>
     public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => NodaTimeSeries<T>.GetPoints(Source.Storage);
 
+    /// <inheritdoc/>
+    public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => NodaTimeSeries<T>.GetZonedPoints(Source.Storage);
+
+    /// <inheritdoc/>
+    public IEnumerable<T> GetValues() => Source.Storage.GetValues();
+
     /// <summary>Enumerates maximal constant runs.</summary>
     public IEnumerable<NodaTimeSeriesRun<T>> GetRuns() => new NodaTimeSeries<T>(Source.Storage).GetRuns();
 
     /// <inheritdoc/>
     public IEnumerable<NodaTimeSeriesPoint<T>> GetChangePoints()
     {
-        foreach (var point in Source.GetChangePoints())
+        foreach (var point in Source.GetUtcChangePoints())
             yield return new(ToInstant(point.Timestamp), point.Value);
     }
 

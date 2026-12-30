@@ -17,12 +17,28 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0) => new(TimeSeries<T>.Create(period, profile, capacity));
 
+    /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
+        int capacity = 0, DateTimeZone? timeZone = null) =>
+        new(new TimeSeries<T>(period, profile, AlignMode.Strict, capacity, NodaCalendar.For(timeZone)));
+
     /// <summary>Creates an empty series using the supplied alignment, profile and capacity hint.</summary>
     public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesOptions options) =>
         new(TimeSeries<T>.Create(period, options));
 
+    /// <summary>Creates a series with the supplied zone and options. Local calendar grids require strict alignment.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesOptions options, DateTimeZone? timeZone) =>
+        new(TimeSeries<T>.CreateWithCalendar(period, options, NodaCalendar.For(timeZone)));
+
     /// <summary>Creates a series of exact instants without grid alignment.</summary>
     public static NodaTimeSeries<T> CreateIrregular(int capacity = 0) => new(TimeSeries<T>.CreateIrregular(capacity));
+
+    /// <summary>Stores exact instants and uses the selected zone for zoned points and aggregation.</summary>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public static NodaTimeSeries<T> CreateIrregular(int capacity = 0, DateTimeZone? timeZone = null) =>
+        Create(Granularity.NonStandard, capacity: capacity, timeZone: timeZone);
 
     /// <inheritdoc/>
     public Granularity Period => Source.Period;
@@ -30,6 +46,8 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     public AlignMode AlignMode => Source.AlignMode;
     /// <inheritdoc/>
     public TimeSeriesProfile Profile => Source.Profile;
+    /// <inheritdoc/>
+    public DateTimeZone? TimeZone => NodaCalendar.ZoneFor(Source.Calendar);
     /// <inheritdoc/>
     public string? CalendarId => Source.CalendarId;
     /// <inheritdoc/>
@@ -77,6 +95,33 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     /// <inheritdoc/>
     public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => GetPoints(Source);
 
+    /// <inheritdoc/>
+    public IEnumerable<T> GetValues() => Source.GetValues();
+
+    /// <inheritdoc/>
+    public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => GetZonedPoints(Source);
+
+    internal static IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints(TimeSeries<T> source)
+    {
+        if (NodaCalendar.ZoneFor(source.Calendar) is { } zone)
+        {
+            foreach (var (ticks, value) in source.GetTickPoints())
+                yield return new(FromUtcTicks(ticks).InZone(zone), value);
+            yield break;
+        }
+
+        // BclDateTimeZone can disagree with TimeZoneInfo at transitions. Keep
+        // the native provider authoritative and reuse its current fixed offset.
+        var fixedZone = DateTimeZone.Utc;
+        foreach (var (ticks, value) in source.GetTickPoints())
+        {
+            var offset = Offset.FromTimeSpan(source.Calendar!.GetOffset(new(ticks, TimeSpan.Zero)));
+            if (fixedZone.MinOffset != offset)
+                fixedZone = DateTimeZone.ForOffset(offset);
+            yield return new(FromUtcTicks(ticks).InZone(fixedZone), value);
+        }
+    }
+
     internal static IEnumerable<NodaTimeSeriesPoint<T>> GetPoints(TimeSeries<T> source)
     {
         foreach (var (ticks, value) in source.GetTickPoints())
@@ -84,7 +129,7 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     }
 
     /// <summary>Enumerates maximal constant runs on a regular grid, ending at each gap.</summary>
-    public IEnumerable<NodaTimeSeriesRun<T>> GetRuns() => ConvertRuns(Source.GetRuns());
+    public IEnumerable<NodaTimeSeriesRun<T>> GetRuns() => ConvertRuns(Source.GetUtcRuns());
 
     private static IEnumerable<NodaTimeSeriesRun<T>> ConvertRuns(IEnumerable<TimeSeriesRun<T>> runs)
     {

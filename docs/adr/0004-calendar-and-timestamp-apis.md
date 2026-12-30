@@ -1,6 +1,10 @@
 # Share observation storage across timestamp APIs and calendar grids
 
-This extends [ADR 0003](0003-unified-timeseries.md). The native factory and storage profiles keep their UTC behavior. A bounded series adds an inclusive coverage invariant over the same slots. It validates expansion and exposes change-points derived from runs. Its storage cost depends on covered pages and their encodings. Mixed arithmetic can return sparse observations, while bounded results must be nonempty and contiguous.
+This extends [ADR 0003](0003-unified-timeseries.md). Factories default to UTC. Only an explicit `timeZone` selects a provider at creation. Irregular keys stay exact and regular grids through the hour keep their UTC slots. From half-days onward, a zoned factory uses the same strict local boundaries and sorted UTC keys as a zoned roll-up.
+
+A series retains one immutable provider across compatible arithmetic, plans, clears, live views and snapshots. Projection derives the offset at each instant without storing offsets or resolving a zone by name. Native timestamps carry that offset. NodaTime exposes a separate zoned enumeration. Internal bounds, run calculations and plan validation use UTC even if the native presentation would overflow or round an offset. Only the unrepresentable projection fails.
+
+A bounded series adds an inclusive coverage invariant over the same slots. It validates expansion and exposes change-points derived from runs. Its storage cost depends on covered pages and their encodings. Mixed arithmetic can return sparse observations, while bounded results must be nonempty and contiguous.
 
 `TimeSeries<T>` owns native storage and dispatches numeric operations. The optional NodaTime assembly has friend access to share that owner, take snapshots and supply calendar rules. It checks the epoch, range and tick precision at its public boundary. The native package remains independent of NodaTime.
 

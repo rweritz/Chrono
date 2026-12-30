@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Chrono.TimeSeries;
 
-internal interface IMetadataView<T> where T : struct, INumber<T>
+internal interface ISeriesView<T> where T : struct, INumber<T>
 {
     IReadOnlyTimeSeries<T> Data { get; }
 }
@@ -18,7 +18,7 @@ public static class TimeSeriesMetadata
 
 /// <summary>A live read-only view. Arithmetic intersects timestamps and returns plain series.</summary>
 public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetadata metadata)
-    : IReadOnlyTimeSeries<T>, IMetadataView<T> where T : struct, INumber<T>
+    : IReadOnlyTimeSeries<T>, ISeriesView<T> where T : struct, INumber<T>
 {
     /// <summary>The original data, including any subsequent writes.</summary>
     public IReadOnlyTimeSeries<T> Data { get; } = data ?? throw new ArgumentNullException(nameof(data));
@@ -32,6 +32,8 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     public AlignMode AlignMode => Data.AlignMode;
     /// <inheritdoc/>
     public TimeSeriesProfile Profile => Data.Profile;
+    /// <inheritdoc/>
+    public TimeZoneInfo? TimeZone => Data.TimeZone;
     /// <inheritdoc/>
     public string? CalendarId => Data.CalendarId;
     /// <inheritdoc/>
@@ -48,6 +50,10 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     public bool TryGetValue(DateTimeOffset timestamp, out T value) => Data.TryGetValue(timestamp, out value);
     /// <inheritdoc/>
     public IEnumerable<TimeSeriesPoint<T>> GetPoints() => Data.GetPoints();
+    /// <inheritdoc/>
+    public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => Data.GetUtcPoints();
+    /// <inheritdoc/>
+    public IEnumerable<T> GetValues() => Data.GetValues();
 
     /// <summary>Adds matching observations.</summary>
     public static TimeSeries<T> operator +(TimeSeries<T, TMetadata> left, TimeSeries<T, TMetadata> right) =>
@@ -70,7 +76,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     {
         static TimeSeries<T>? Storage(IReadOnlyTimeSeries<T> source)
         {
-            while (source is IMetadataView<T> view)
+            while (source is ISeriesView<T> view)
                 source = view.Data;
             return source is StepwiseTimeSeries<T> bounded ? bounded.Storage : source as TimeSeries<T>;
         }

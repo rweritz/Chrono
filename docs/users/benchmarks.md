@@ -34,6 +34,7 @@ Without arguments the project runs every BenchmarkDotNet scenario. Filters can a
 | `DenseFixedStepBenchmarks` | Fully populated quarter-hour series, 1,000 to 100,000 points |
 | `GappedFixedStepBenchmarks` | Hit, miss and mixed reads, arithmetic, runs and rollups at 1%, 10%, 50% and 90% occupancy |
 | `SparseIrregularBenchmarks` | Sorted UTC instants on sparse, clustered and genuinely off-grid inputs |
+| `SeriesZoneBenchmarks` | Native and NodaTime insertion, lookup, addition, absolute points, values and Berlin projection over both 2026 transitions |
 | `CalendarPeriodBenchmarks` | Monthly operations, truncation, yearly rollups and daily resampling |
 | `RunBenchmarks` | Point edits, segment edits, deletion, growth, clear and compaction |
 | `MixedProfileBenchmarks` | All nine ordered profile pairs under intersection and union |
