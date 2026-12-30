@@ -98,6 +98,8 @@ These releases predate the Lean reference checks. Results depend on hardware and
 """)
     # Keep the shared runnable example compatible with these tagged constructors.
     hero = read(DOCS / "index.md").split("## Choose your tools")[0]
+    hero = hero.replace('xref:Chrono"', 'xref:Chrono.TimeSeries"')
+    hero = hero.replace("using Chrono;", "using Chrono.TimeSeries;")
     hero = hero.replace("TimeSeries<double>.Create", "new FixedSlotTimeSeries<double>")
     hero = hero.replace("Granularity.", "Period.")
     write(docs / "index.md", hero + f"""## Explore Chrono.TimeSeries {version}
