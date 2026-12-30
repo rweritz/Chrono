@@ -1,6 +1,6 @@
 # Proposed NuGet previews and release candidates
 
-Aion currently publishes stable releases through release-please. This proposal adds an opt-in way to test upcoming changes in a real project before the stable release. The versions below are examples. Check [GitHub releases](https://github.com/rweritz/Aion/releases) for published builds.
+Aion currently publishes stable releases through release-please. This proposal adds an opt-in way to test upcoming changes in a real project before the stable release. The versions below are examples. Check [GitHub releases](https://github.com/rweritz/aion/releases) for published builds.
 
 ## Choose a channel
 

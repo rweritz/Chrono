@@ -27,7 +27,7 @@ def release_label(key):
 
 
 STABLE = max(RELEASES, key=release_key)
-GITHUB = "https://github.com/rweritz/Aion"
+GITHUB = "https://github.com/rweritz/aion"
 
 
 def read(path):

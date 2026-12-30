@@ -28,4 +28,4 @@ Aion is designed for scenarios where you need to store, combine, and aggregate t
 - **Independent results** — arithmetic and aggregation produce new mutable series
 - **Storage selection** — regular grids use the selected slot profile and irregular timestamps use sorted arrays
 
-For a quick overview and benchmark summary, see the root [README](https://github.com/rweritz/Aion).
+For a quick overview and benchmark summary, see the root [README](https://github.com/rweritz/aion).

@@ -1,20 +1,20 @@
 # Chrono release history
 
-## [0.3.0](https://github.com/rweritz/Aion/compare/Chrono.TimeSeries-v0.2.0...Chrono.TimeSeries-v0.3.0) (2026-05-23)
+## [0.3.0](https://github.com/rweritz/aion/compare/Chrono.TimeSeries-v0.2.0...Chrono.TimeSeries-v0.3.0) (2026-05-23)
 
 
 ### Features
 
-* implement bounded stepwise time series split ([#17](https://github.com/rweritz/Aion/issues/17)) ([27eb297](https://github.com/rweritz/Aion/commit/27eb297a8cb4bd4d2f27c5bca0c93438e2903fe4))
+* implement bounded stepwise time series split ([#17](https://github.com/rweritz/aion/issues/17)) ([27eb297](https://github.com/rweritz/aion/commit/27eb297a8cb4bd4d2f27c5bca0c93438e2903fe4))
 
-## [0.2.0](https://github.com/rweritz/Aion/compare/Chrono.TimeSeries-v0.1.0...Chrono.TimeSeries-v0.2.0) (2026-03-31)
+## [0.2.0](https://github.com/rweritz/aion/compare/Chrono.TimeSeries-v0.1.0...Chrono.TimeSeries-v0.2.0) (2026-03-31)
 
 
 ### Features
 
-* initial Chrono.TimeSeries implementation ([ce7e313](https://github.com/rweritz/Aion/commit/ce7e3134652fc91355fb68434e1e92ad96e831fe))
+* initial Chrono.TimeSeries implementation ([ce7e313](https://github.com/rweritz/aion/commit/ce7e3134652fc91355fb68434e1e92ad96e831fe))
 
 
 ### Bug Fixes
 
-* **ci:** use simple release type for release-please ([#5](https://github.com/rweritz/Aion/issues/5)) ([1d20704](https://github.com/rweritz/Aion/commit/1d20704d8bf70ffc33f93c11f77018bee1315f55))
+* **ci:** use simple release type for release-please ([#5](https://github.com/rweritz/aion/issues/5)) ([1d20704](https://github.com/rweritz/aion/commit/1d20704d8bf70ffc33f93c11f77018bee1315f55))

@@ -1,6 +1,6 @@
 # Benchmarks
 
-Read the [profile results](https://github.com/rweritz/Aion/blob/main/benchmarks/Aion.Benchmark/ProfileResults.md) or inspect the [raw matrix](https://github.com/rweritz/Aion/blob/main/benchmarks/Aion.Benchmark/ProfileResults.csv). For recommendations by workload, see [Choosing a profile](choosing-a-time-series.md).
+Read the [profile results](https://github.com/rweritz/aion/blob/main/benchmarks/Aion.Benchmark/ProfileResults.md) or inspect the [raw matrix](https://github.com/rweritz/aion/blob/main/benchmarks/Aion.Benchmark/ProfileResults.csv). For recommendations by workload, see [Choosing a profile](choosing-a-time-series.md).
 
 ## Repeat the matrix
 

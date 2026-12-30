@@ -7,8 +7,8 @@
         <Authors>rweritz</Authors>
         <Description>Aion numeric time series with NodaTime instants, zoned aggregation and native series interoperability.</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
-        <PackageProjectUrl>https://github.com/rweritz/Aion</PackageProjectUrl>
-        <RepositoryUrl>https://github.com/rweritz/Aion</RepositoryUrl>
+        <PackageProjectUrl>https://github.com/rweritz/aion</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/rweritz/aion</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
         <PackageTags>timeseries;time-series;numeric;aggregation;NodaTime;dotnet</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
