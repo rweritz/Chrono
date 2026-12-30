@@ -1,7 +1,7 @@
 using FluentAssertions;
 using NodaTime;
 
-namespace Chrono.TimeSeries.NodaTime.Test;
+namespace Chrono.NodaTime.Test;
 
 public class NodaStepwiseTimeSeriesTest
 {

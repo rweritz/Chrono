@@ -5,6 +5,7 @@
     </PropertyGroup>
 
     <PropertyGroup>
+        <RootNamespace>Chrono</RootNamespace>
         <PackageId>Chrono.TimeSeries</PackageId>
         <Version>0.3.0</Version>
         <Authors>rweritz</Authors>

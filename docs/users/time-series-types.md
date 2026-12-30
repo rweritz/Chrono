@@ -3,7 +3,7 @@
 `TimeSeries<T>` stores numeric observations in UTC order. It supports value types implementing `INumber<T>`, including `int`, `double` and `decimal`. Use the same class for regular and irregular data.
 
 ```csharp
-using Chrono.TimeSeries;
+using Chrono;
 
 var fast = TimeSeries<double>.Create(Granularity.Hour);
 var meters = TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
@@ -93,7 +93,9 @@ Use `GetUtcPoints()` for the previous zero-offset timestamps or `GetValues()` to
 
 ### Rename the enum and rebuild
 
-Replace references to the type `Chrono.TimeSeries.Period` with `Chrono.TimeSeries.Granularity`. For example, use `TimeSeries<int>.Create(Granularity.Hour)`. The property `series.Period`, parameter names such as `targetPeriod`, and `PeriodGrid` retain their names. `NodaTime.Period` can now be used alongside Chrono without an alias.
+Keep the `Chrono.TimeSeries` package reference and replace `using Chrono.TimeSeries;` with `using Chrono;`. The same import covers named series and catalogs. For the optional packages, use `Chrono.NodaTime` and `Chrono.Formulas`. Rebuild consumers after changing these imports.
+
+Replace references to the type `Chrono.TimeSeries.Period` with `Chrono.Granularity`. For example, use `TimeSeries<int>.Create(Granularity.Hour)`. The property `series.Period`, parameter names such as `targetPeriod`, and `PeriodGrid` retain their names. `NodaTime.Period` can now be used alongside Chrono without an alias.
 
 This is a source and binary break. Upgrade dependent Chrono packages together and rebuild all callers, including plugins and test assemblies. The [member names](periods-and-alignment.md) and integer values 0 through 11 are unchanged, including `QuaterHour` and `QuaterYear`. Validate stored numeric and string enum values. Check serializers, schemas, reflection and configuration for fully qualified or assembly-qualified type names and migrate those references before reading existing data.
 

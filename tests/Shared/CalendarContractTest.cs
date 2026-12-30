@@ -1,26 +1,26 @@
 using FluentAssertions;
-using static Chrono.TimeSeries.Granularity;
+using static Chrono.Granularity;
 #if NODATIME
-using Chrono.TimeSeries.NodaTime;
+using Chrono.NodaTime;
 using NodaTime;
 using Zone = NodaTime.DateTimeZone;
 using Stamp = NodaTime.Instant;
-using Point = Chrono.TimeSeries.NodaTime.NodaTimeSeriesPoint<int>;
-using Series = Chrono.TimeSeries.NodaTime.NodaTimeSeries<int>;
-using DecimalSeries = Chrono.TimeSeries.NodaTime.NodaTimeSeries<decimal>;
-using Stepwise = Chrono.TimeSeries.NodaTime.NodaStepwiseTimeSeries<int>;
-using MathApi = Chrono.TimeSeries.NodaTime.NodaTimeSeriesMath;
+using Point = Chrono.NodaTime.NodaTimeSeriesPoint<int>;
+using Series = Chrono.NodaTime.NodaTimeSeries<int>;
+using DecimalSeries = Chrono.NodaTime.NodaTimeSeries<decimal>;
+using Stepwise = Chrono.NodaTime.NodaStepwiseTimeSeries<int>;
+using MathApi = Chrono.NodaTime.NodaTimeSeriesMath;
 #else
 using Zone = System.TimeZoneInfo;
 using Stamp = System.DateTimeOffset;
-using Point = Chrono.TimeSeries.TimeSeriesPoint<int>;
-using Series = Chrono.TimeSeries.TimeSeries<int>;
-using DecimalSeries = Chrono.TimeSeries.TimeSeries<decimal>;
-using Stepwise = Chrono.TimeSeries.StepwiseTimeSeries<int>;
-using MathApi = Chrono.TimeSeries.TimeSeriesMath;
+using Point = Chrono.TimeSeriesPoint<int>;
+using Series = Chrono.TimeSeries<int>;
+using DecimalSeries = Chrono.TimeSeries<decimal>;
+using Stepwise = Chrono.StepwiseTimeSeries<int>;
+using MathApi = Chrono.TimeSeriesMath;
 #endif
 
-namespace Chrono.TimeSeries.Contracts;
+namespace Chrono.Contracts;
 
 // Compile the same consumer scenarios against each public API. Only fixture
 // construction depends on a provider. Expectations use explicit UTC offsets.

@@ -1,8 +1,8 @@
 using BenchmarkDotNet.Attributes;
-using Chrono.TimeSeries.NodaTime;
+using Chrono.NodaTime;
 using NodaTime;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 /// <summary>One UTC year of hourly data, with both Berlin transitions in the input.</summary>
 [MemoryDiagnoser]

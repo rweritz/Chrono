@@ -2,9 +2,9 @@ using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using global::NodaTime;
-using static Chrono.TimeSeries.NodaTime.InstantConversion;
+using static Chrono.NodaTime.InstantConversion;
 
-namespace Chrono.TimeSeries.NodaTime;
+namespace Chrono.NodaTime;
 
 /// <summary>A nonempty inclusive range with a value at every aligned instant.</summary>
 public interface IReadOnlyNodaStepwiseTimeSeries<T> : IReadOnlyNodaTimeSeries<T> where T : struct, INumber<T>

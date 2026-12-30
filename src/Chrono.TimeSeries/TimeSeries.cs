@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>Numeric observations on a UTC grid, calendar boundaries or arbitrary instants.
 /// An individual write sets exactly one observation. Missing values stay missing.</summary>

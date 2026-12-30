@@ -1,10 +1,9 @@
 using System.Runtime.CompilerServices;
-using Chrono.TimeSeries.Named;
 using FluentAssertions;
 using Xunit;
-using Point = Chrono.TimeSeries.TimeSeriesPoint<double>;
+using Point = Chrono.TimeSeriesPoint<double>;
 
-namespace Chrono.TimeSeries.Formulas.Test;
+namespace Chrono.Formulas.Test;
 
 public sealed class FormulaPlanTest
 {

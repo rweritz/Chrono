@@ -1,9 +1,9 @@
 using BenchmarkDotNet.Attributes;
-using Chrono.TimeSeries.NodaTime;
+using Chrono.NodaTime;
 using NodaTime;
-using static Chrono.TimeSeries.Benchmark.InstantAccessBenchmarks;
+using static Chrono.Benchmark.InstantAccessBenchmarks;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 /// <summary>One elapsed year including both Berlin transitions. Irregular keys have subsecond precision.</summary>
 [MemoryDiagnoser]

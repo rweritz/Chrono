@@ -1,6 +1,4 @@
-using Chrono.TimeSeries.Named;
-
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 /// <summary>Defines derived series over a catalog and evaluates them in dependency order.</summary>
 public sealed class CalculationGraph

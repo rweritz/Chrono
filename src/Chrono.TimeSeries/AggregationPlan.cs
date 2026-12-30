@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>Immutable calendar boundaries for one source grid and inclusive observation window.
 /// Reusable across numeric types, profiles and gap patterns, including concurrent readers.</summary>

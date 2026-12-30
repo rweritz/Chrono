@@ -41,7 +41,7 @@ All regular profiles use explicit observations. A point assignment writes one va
 
 ## Conventions
 
-- **Namespaces**: `Chrono.TimeSeries` (core), `Chrono.TimeSeries.RedBlack` (tree internals)
+- **Namespaces**: `Chrono` (core and catalogs), `Chrono.Formulas`, `Chrono.NodaTime`
 - **Private fields**: underscore-prefixed (`_keys`, `_values`, `_reference`)
 - **Test classes**: named `[ClassName]Test`; use xUnit `[Fact]` with FluentAssertions
 - **Custom assertions**: `TimeSeriesAssertions<T>` in `Chrono.Testing` supports `series.Should()` on `TimeSeries<T>` and `IReadOnlyTimeSeries<T>`

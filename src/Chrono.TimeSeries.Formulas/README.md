@@ -1,6 +1,6 @@
 # Chrono.TimeSeries.Formulas
 
-Compile expressions over named time series and evaluate them in memory or from ordered pages. The package targets .NET 10 and brings in Chrono.TimeSeries.Named, Chrono.TimeSeries and Parlot.
+Compile expressions over named time series and evaluate them in memory or from ordered pages. The package targets .NET 10 and brings in Chrono.TimeSeries and Parlot.
 
 ```sh
 dotnet add reference path/to/Chrono/src/Chrono.TimeSeries.Formulas/Chrono.TimeSeries.Formulas.csproj
@@ -11,8 +11,8 @@ dotnet add reference path/to/Chrono/src/Chrono.TimeSeries.Formulas/Chrono.TimeSe
 Choose formula aliases independently of device IDs. Register the series in a loop and attach a label to the result.
 
 ```csharp
-using Chrono.TimeSeries;
-using Chrono.TimeSeries.Formulas;
+using Chrono;
+using Chrono.Formulas;
 
 var timestamp = DateTimeOffset.UnixEpoch;
 var byDevice = new Dictionary<string, TimeSeries<double>>
@@ -40,12 +40,11 @@ For compilation without data, use `FormulaEngine.FromBindings([new FormulaBindin
 
 ## Checked Named catalogs
 
-Existing callers can keep the catalog constructor unchanged. To migrate to unchecked registration, loop over `catalog.GetAll()` and call `engine.Register(series.Name, catalog.GetData(series.Id), series.Id)` on a parameterless engine.
+Use catalog names matching `[a-z][a-z0-9_]*` for direct formula references. For other names, register a separate valid alias. To migrate to unchecked registration, loop over `catalog.GetAll()` and call `engine.Register(series.Name, catalog.GetData(series.Id), series.Id)` on a parameterless engine.
 
 ```csharp
-using Chrono.TimeSeries;
-using Chrono.TimeSeries.Named;
-using Chrono.TimeSeries.Formulas;
+using Chrono;
+using Chrono.Formulas;
 
 var at = DateTimeOffset.UnixEpoch;
 var catalog = new SeriesCatalog<double>();

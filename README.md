@@ -20,6 +20,12 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 
 [Stable documentation](https://rweritz.github.io/Chrono/) · [Unreleased preview](https://rweritz.github.io/Chrono/preview/)
 
+Run the [console walkthrough](examples/Quickstart/Program.cs) from the repository root with the .NET 10 SDK. It shows how a missing solar reading affects hourly subtraction and the daily total, then retrieves a series by name.
+
+```bash
+dotnet run --project examples/Quickstart
+```
+
 These examples target main. From a clone, create a console project and replace its Program.cs with the first example.
 
 ```bash
@@ -28,7 +34,7 @@ dotnet add Quickstart reference src/Chrono.TimeSeries/Chrono.TimeSeries.csproj
 ```
 
 ```csharp
-using Chrono.TimeSeries;
+using Chrono;
 
 // Create a 5-minute interval time series
 var series = TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
@@ -85,7 +91,7 @@ See the [migration guide](docs/users/time-series-types.md#migrating-from-the-pre
 With just Chrono.TimeSeries, attach your own properties and index the views using application keys.
 
 ```csharp
-using Chrono.TimeSeries;
+using Chrono;
 
 var at = DateTimeOffset.UnixEpoch;
 var a = TimeSeries<double>.Create(Granularity.Hour);
@@ -112,7 +118,7 @@ A view retains the source and observes later writes. Arithmetic returns plain da
 With Chrono.TimeSeries.Formulas, add the following statements before the record declaration. The aliases are independent of device IDs.
 
 ```csharp
-var engine = new Chrono.TimeSeries.Formulas.FormulaEngine();
+var engine = new Chrono.Formulas.FormulaEngine();
 engine.Register("load", load);
 engine.Register("solar", solar);
 Console.WriteLine(engine.Evaluate("load - solar")[at]); // 5
@@ -120,15 +126,15 @@ Console.WriteLine(engine.Evaluate("load - solar")[at]); // 5
 
 Generated IDs last for one registration. Supply persistent IDs when reusing plans across restarts. Existing Named catalogs retain unit checks through the catalog constructor.
 
-## Extension packages
+## Packages
 
-| Package | Use it for |
-| --- | --- |
-| [Chrono.TimeSeries.NodaTime](src/Chrono.TimeSeries.NodaTime/README.md) | Create and aggregate series with `Instant` and `DateTimeZone`. Share live views or copy snapshots. |
-| [Chrono.TimeSeries.Named](src/Chrono.TimeSeries.Named/README.md) | Give numeric series stable IDs, names, display labels and units. Resolve metadata without reading points. |
-| [Chrono.TimeSeries.Formulas](src/Chrono.TimeSeries.Formulas/README.md) | Compile and evaluate double-valued formulas, stream rollups and plan dependent calculations. |
+| NuGet package | C# namespace | Use it for |
+| --- | --- | --- |
+| [Chrono.TimeSeries](docs/users/named.md) | `Chrono` | Store, combine and aggregate observations. Organize series in catalogs with stable IDs, names and units. |
+| [Chrono.TimeSeries.NodaTime](src/Chrono.TimeSeries.NodaTime/README.md) | `Chrono.NodaTime` | Create and aggregate series with `Instant` and `DateTimeZone`. Share live views or copy snapshots. |
+| [Chrono.TimeSeries.Formulas](src/Chrono.TimeSeries.Formulas/README.md) | `Chrono.Formulas` | Compile and evaluate double-valued formulas, stream rollups and plan dependent calculations. |
 
-The formulas package includes the named series and core packages as dependencies. [Workbench](examples/Workbench) shows how to use both extensions with PostgreSQL, a background worker and an Angular client.
+Formulas depends on Core and Parlot. [Workbench](examples/Workbench) shows how to use both extensions with PostgreSQL, a background worker and an Angular client.
 
 ## Documentation
 

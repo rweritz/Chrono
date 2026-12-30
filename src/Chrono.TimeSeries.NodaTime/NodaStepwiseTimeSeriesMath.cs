@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries.NodaTime;
+namespace Chrono.NodaTime;
 
 public sealed partial class NodaStepwiseTimeSeries<T>
 {

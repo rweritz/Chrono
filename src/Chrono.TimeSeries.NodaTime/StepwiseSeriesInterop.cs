@@ -1,7 +1,7 @@
 using System.Numerics;
 using NodaTime;
 
-namespace Chrono.TimeSeries.NodaTime;
+namespace Chrono.NodaTime;
 
 /// <summary>Live views and independent copies of bounded series. Neither operation changes bucket boundaries.</summary>
 public static class StepwiseSeriesInterop

@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries.Named;
+namespace Chrono;
 
 /// <summary>Reads multiple numeric series together in chronological pages.</summary>
 public interface ISeriesDataSource<T> where T : struct, INumber<T>

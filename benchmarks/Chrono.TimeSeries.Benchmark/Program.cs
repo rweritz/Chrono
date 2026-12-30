@@ -1,4 +1,4 @@
-using Chrono.TimeSeries.Benchmark;
+using Chrono.Benchmark;
 using BenchmarkDotNet.Running;
 
 if (args is ["--adaptive-matrix", ..])

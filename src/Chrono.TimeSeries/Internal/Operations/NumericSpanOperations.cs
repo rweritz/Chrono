@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 // Value-type operators let the JIT specialize both the vector loop and its scalar tail.
 internal interface INumericOperator<T> where T : struct, INumber<T>

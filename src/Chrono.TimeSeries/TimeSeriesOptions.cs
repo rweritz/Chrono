@@ -1,4 +1,4 @@
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>Storage preference for regular UTC grids. All profiles preserve gaps.</summary>
 public enum TimeSeriesProfile

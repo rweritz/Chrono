@@ -2,10 +2,9 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Chrono.TimeSeries.Named;
-using Point = Chrono.TimeSeries.TimeSeriesPoint<double>;
+using Point = Chrono.TimeSeriesPoint<double>;
 
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 /// <summary>Configures missing operands and the result unit, required for checked series products and quotients.</summary>
 public sealed record FormulaOptions(MissingValuePolicy MissingValuePolicy = MissingValuePolicy.Intersection,

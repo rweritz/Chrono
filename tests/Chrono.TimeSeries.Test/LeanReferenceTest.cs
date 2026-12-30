@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using FluentAssertions;
 using FluentAssertions.Execution;
 
-namespace Chrono.TimeSeries.Test;
+namespace Chrono.Test;
 
 public class LeanReferenceTest
 {

@@ -10,7 +10,6 @@
   <Project Path="src/Chrono.Testing/Chrono.Testing.csproj" />
   <Project Path="src/Chrono.TimeSeries.NodaTime/Chrono.TimeSeries.NodaTime.csproj" />
   <Project Path="src/Chrono.TimeSeries/Chrono.TimeSeries.csproj" />
-  <Project Path="src/Chrono.TimeSeries.Named/Chrono.TimeSeries.Named.csproj" />
   <Project Path="src/Chrono.TimeSeries.Formulas/Chrono.TimeSeries.Formulas.csproj" />
   <Project Path="examples/Workbench/Chrono.Workbench.Api/Chrono.Workbench.Api.csproj" />
   <Project Path="examples/Workbench/Chrono.Workbench.AppHost/Chrono.Workbench.AppHost.csproj" />
@@ -20,4 +19,5 @@
   <Project Path="examples/Workbench/Chrono.Workbench.Worker/Chrono.Workbench.Worker.csproj" />
   <Project Path="tests/Chrono.Workbench.StartupTest/Chrono.Workbench.StartupTest.csproj" />
   <Project Path="tests/Chrono.Workbench.Test/Chrono.Workbench.Test.csproj" />
+  <Project Path="examples/Quickstart/Quickstart.csproj" />
 </Solution>

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 /// <summary>A reusable plan bound to stable series IDs. Evaluation state is local to each enumeration.</summary>
 public class FormulaPlan

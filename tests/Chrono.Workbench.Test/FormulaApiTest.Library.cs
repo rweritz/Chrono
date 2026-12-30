@@ -70,7 +70,7 @@ public sealed partial class FormulaApiTest
         string url = $"/api/v1/series/{series.Id}";
         var imports = new SourceImports(Database);
         var reservation = await imports.ReserveAsync(Guid.NewGuid(),
-            new SourceDescription("Reserved", TimeSeries.Granularity.Hour), CancellationToken.None);
+            new SourceDescription("Reserved", Granularity.Hour), CancellationToken.None);
         using var rename = await Client.PutAsJsonAsync($"{url}/display-name", new { displayName = "Reserved" });
         rename.StatusCode.Should().Be(HttpStatusCode.Conflict);
         await imports.FailAsync(reservation!.AttemptId, "Cancelled");

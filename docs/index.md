@@ -12,7 +12,7 @@ description: Store timestamped observations, combine numeric series and roll up 
 <p>Time series for .NET. Store readings, calculate across gaps and roll up observations into calendar periods.</p>
 <nav aria-label="Quick links">
 <a href="users/getting-started.md">Get started →</a>
-<a href="xref:Chrono.TimeSeries">API reference</a>
+<a href="xref:Chrono">API reference</a>
 <a href="https://github.com/rweritz/Chrono">GitHub</a>
 </nav>
 </div>
@@ -32,7 +32,7 @@ Record two five-minute readings and sum them into an hourly bucket. The result i
 <div>
 
 ```csharp
-using Chrono.TimeSeries;
+using Chrono;
 
 var at = DateTimeOffset.UnixEpoch;
 var load = TimeSeries<double>.Create(Granularity.FiveMinutes);
@@ -48,10 +48,10 @@ Console.WriteLine(hourly[at]); // 12
 
 ## Choose your tools
 
-- [Core](xref:Chrono.TimeSeries) stores regular and irregular observations. [Choose a storage profile](users/choosing-a-time-series.md), fill intervals and control [missing values in arithmetic](users/arithmetic-operations.md).
+- [Core](xref:Chrono) stores regular and irregular observations. [Choose a storage profile](users/choosing-a-time-series.md), fill intervals and control [missing values in arithmetic](users/arithmetic-operations.md).
 - [NodaTime](users/nodatime.md) provides instant-based series and local calendar totals.
-- [Named](xref:Chrono.TimeSeries.Named) associates readings with IDs, labels and units. [Build a catalog](users/named.md).
-- [Formulas](xref:Chrono.TimeSeries.Formulas) evaluates expressions over named inputs. [Calculate net consumption](users/formulas.md).
+- [Named series](xref:Chrono.SeriesCatalog) in Core associate readings with IDs, labels and units. [Build a catalog](users/named.md).
+- [Formulas](xref:Chrono.Formulas) evaluates expressions over named inputs. [Calculate net consumption](users/formulas.md).
 
 ## Try Chrono Workbench
 

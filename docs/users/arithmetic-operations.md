@@ -3,7 +3,7 @@
 Use `+`, `-`, `*` and `/` on two series with the same period and numeric type, or with a scalar of that type on the right. Every operation returns an independent `TimeSeries<T>`. Calculations can be chained across profiles.
 
 ```csharp
-using Chrono.TimeSeries;
+using Chrono;
 
 var start = DateTimeOffset.UnixEpoch;
 var load = TimeSeries<double>.Create(Granularity.Hour);

@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>
 /// Defines the canonical UTC geometry shared by every standard period.

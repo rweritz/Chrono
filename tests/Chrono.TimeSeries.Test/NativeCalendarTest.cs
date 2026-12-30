@@ -1,6 +1,6 @@
 using FluentAssertions;
 
-namespace Chrono.TimeSeries.Test;
+namespace Chrono.Test;
 
 public class NativeCalendarTest
 {
@@ -111,6 +111,6 @@ public class NativeCalendarTest
         Enum.GetNames<Granularity>().Should().Equal("NonStandard", "FiveMinutes", "QuaterHour",
             "HalfHour", "Hour", "HalfDay", "Day", "Week", "Month", "QuaterYear", "HalfYear", "Year");
         Enum.GetValues<Granularity>().Select(x => (int)x).Should().Equal(Enumerable.Range(0, 12));
-        typeof(Granularity).Assembly.GetType("Chrono.TimeSeries.Period").Should().BeNull();
+        typeof(Granularity).Assembly.GetType("Chrono.Period").Should().BeNull();
     }
 }

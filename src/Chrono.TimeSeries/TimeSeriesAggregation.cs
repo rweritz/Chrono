@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>Bucket operations over explicit observations. Empty buckets are omitted.</summary>
 public static class TimeSeriesAggregation

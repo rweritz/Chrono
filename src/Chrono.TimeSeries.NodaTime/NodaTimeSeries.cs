@@ -2,9 +2,9 @@ using System.Collections;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using NodaTime;
-using static Chrono.TimeSeries.NodaTime.InstantConversion;
+using static Chrono.NodaTime.InstantConversion;
 
-namespace Chrono.TimeSeries.NodaTime;
+namespace Chrono.NodaTime;
 
 /// <summary>Numeric observations at absolute instants with 100-nanosecond precision.</summary>
 public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<NodaTimeSeriesPoint<T>>

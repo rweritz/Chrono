@@ -1,6 +1,4 @@
-using Chrono.TimeSeries;
-using Chrono.TimeSeries.Formulas;
-using Chrono.TimeSeries.Named;
+using Chrono.Formulas;
 using System.Runtime.CompilerServices;
 using Npgsql;
 using NpgsqlTypes;

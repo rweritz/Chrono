@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>Pointwise arithmetic on matching periods. Inputs are never modified.</summary>
 public static partial class TimeSeriesMath

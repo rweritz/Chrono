@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 // Store the tree in postorder. Child indices always point backwards, the root
 // is last and the evaluator can reuse a single row of intermediate values.

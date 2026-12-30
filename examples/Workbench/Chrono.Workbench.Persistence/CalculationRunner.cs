@@ -1,8 +1,7 @@
-using Chrono.TimeSeries.Formulas;
+using Chrono.Formulas;
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Chrono.TimeSeries;
 using Npgsql;
 using NpgsqlTypes;
 

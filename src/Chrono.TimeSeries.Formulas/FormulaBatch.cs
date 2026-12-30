@@ -1,6 +1,6 @@
-using Series = Chrono.TimeSeries.SortedArrayStorage<double>;
+using Series = Chrono.SortedArrayStorage<double>;
 
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 // Raw frames operate on sparse columns. The parser emits a postorder tree,
 // so a temporary can be reused as soon as its parent has consumed it.

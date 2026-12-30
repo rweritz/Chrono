@@ -1,7 +1,6 @@
 using BenchmarkDotNet.Attributes;
-using Chrono.TimeSeries.Named;
 
-namespace Chrono.TimeSeries.Formulas.Benchmark;
+namespace Chrono.Formulas.Benchmark;
 
 [MemoryDiagnoser]
 public class FormulaBenchmarks

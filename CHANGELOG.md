@@ -2,9 +2,13 @@
 
 ## Unreleased
 
-### Breaking change
+### Breaking changes
+
+* Keep the NuGet IDs and change the C# namespaces from `Chrono.TimeSeries`, `Chrono.TimeSeries.Formulas` and `Chrono.TimeSeries.NodaTime` to `Chrono`, `Chrono.Formulas` and `Chrono.NodaTime`.
 
 * Rename the public `Period` enum to `Granularity`, preserving all member names and values. [Rebuild callers and check persisted type names](docs/users/time-series-types.md#migrating-from-the-previous-api).
+
+* Move catalogs and streaming contracts into `Chrono.TimeSeries`. Preview users can remove the separate Named reference and use `using Chrono;`. Replace `SeriesDescriptor.Period` with `SeriesDescriptor.Granularity`. Catalog names now accept any nonblank text. Formula aliases retain their lowercase ASCII syntax.
 
 ### Shared storage
 

@@ -1,4 +1,4 @@
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 public sealed partial class FormulaEngine
 {

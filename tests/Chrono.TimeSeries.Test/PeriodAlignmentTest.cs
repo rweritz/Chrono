@@ -1,6 +1,6 @@
 using FluentAssertions;
 
-namespace Chrono.TimeSeries.Test;
+namespace Chrono.Test;
 
 public class PeriodAlignmentTest
 {
@@ -157,7 +157,7 @@ public class PeriodAlignmentTest
     [Fact]
     public void PeriodConverter_ShouldNoLongerBePubliclyExposed()
     {
-        typeof(Granularity).Assembly.GetType("Chrono.TimeSeries.PeriodConverter")
+        typeof(Granularity).Assembly.GetType("Chrono.PeriodConverter")
             .Should().BeNull();
     }
 

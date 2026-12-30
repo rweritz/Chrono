@@ -5,13 +5,13 @@ cd "$(dirname "$0")/.."
 mkdir -p artifacts
 work=$(mktemp -d "$PWD/artifacts/package-check.XXXXXXXX")
 version=0.0.0-contract
-for package in Chrono.TimeSeries Chrono.TimeSeries.NodaTime; do
+for package in Chrono.TimeSeries Chrono.TimeSeries.NodaTime Chrono.TimeSeries.Formulas; do
     dotnet pack "src/$package" -c Release --artifacts-path "$work/build" -o "$work/feed" -p:Version="$version"
 done
 
 # Use an isolated cache to prevent a previously installed Chrono from hiding a broken package.
 export NUGET_PACKAGES="$work/packages"
-for example in Native Noda Combined; do
+for example in Native Noda Combined Formulas; do
     project="$work/$example"
     mkdir "$project"
     cp "examples/PackageContracts/$example.cs" "$project/Program.cs"
@@ -19,10 +19,12 @@ for example in Native Noda Combined; do
         echo '<Project Sdk="Microsoft.NET.Sdk">'
         echo '<PropertyGroup><OutputType>Exe</OutputType><ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally></PropertyGroup>'
         echo '<ItemGroup>'
-        if [[ $example != Noda ]]; then
+        if [[ $example == Formulas ]]; then
+            echo "<PackageReference Include=\"Chrono.TimeSeries.Formulas\" Version=\"$version\" />"
+        elif [[ $example != Noda ]]; then
             echo "<PackageReference Include=\"Chrono.TimeSeries\" Version=\"$version\" />"
         fi
-        if [[ $example != Native ]]; then
+        if [[ $example == Noda || $example == Combined ]]; then
             echo "<PackageReference Include=\"Chrono.TimeSeries.NodaTime\" Version=\"$version\" />"
         fi
         echo '</ItemGroup></Project>'

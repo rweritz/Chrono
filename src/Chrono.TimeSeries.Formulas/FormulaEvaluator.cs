@@ -1,7 +1,7 @@
-using Point = Chrono.TimeSeries.TimeSeriesPoint<double>;
-using Series = Chrono.TimeSeries.SortedArrayStorage<double>;
+using Point = Chrono.TimeSeriesPoint<double>;
+using Series = Chrono.SortedArrayStorage<double>;
 
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 // A roll-up cuts the tree into expressions running at different cadences. A
 // frame consumes either individual raw timestamps or completed child buckets.

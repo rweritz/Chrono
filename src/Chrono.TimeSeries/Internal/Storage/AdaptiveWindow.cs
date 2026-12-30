@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>
 /// Absolute, signed slot numbers keep block boundaries stable when earlier data arrives.

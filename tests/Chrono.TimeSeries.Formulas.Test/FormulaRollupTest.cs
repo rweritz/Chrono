@@ -1,9 +1,8 @@
-using Chrono.TimeSeries.Named;
-using FormulaPoint = Chrono.TimeSeries.TimeSeriesPoint<double>;
+using FormulaPoint = Chrono.TimeSeriesPoint<double>;
 using FluentAssertions;
 using Xunit;
 
-namespace Chrono.TimeSeries.Formulas.Test;
+namespace Chrono.Formulas.Test;
 
 public sealed class FormulaRollupTest
 {

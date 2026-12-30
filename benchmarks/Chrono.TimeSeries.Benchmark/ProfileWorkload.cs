@@ -1,6 +1,6 @@
-using Operation = Chrono.TimeSeries.Benchmark.ProfileMatrix.Operation;
+using Operation = Chrono.Benchmark.ProfileMatrix.Operation;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 internal sealed record ProfileShape(string Name, int Span = 4096, double Occupancy = 1, int Run = 1, int Palette = 0,
     Granularity Period = Granularity.QuaterHour, bool Clustered = false)

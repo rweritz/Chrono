@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>Aggregates logical slots, preserving bounded coverage. An output with gaps is rejected.</summary>
 public static class StepwiseTimeSeriesAggregation

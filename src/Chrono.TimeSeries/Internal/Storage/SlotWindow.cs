@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>
 /// Owns the storage lifecycle for a contiguous window of period slots.

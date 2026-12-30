@@ -1,7 +1,7 @@
 using System.Numerics;
 using NodaTime;
 
-namespace Chrono.TimeSeries.NodaTime;
+namespace Chrono.NodaTime;
 
 /// <summary>A single observation at an absolute instant.</summary>
 public readonly record struct NodaTimeSeriesPoint<T>(Instant Timestamp, T Value);

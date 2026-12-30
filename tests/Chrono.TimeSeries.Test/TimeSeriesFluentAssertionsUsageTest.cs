@@ -1,7 +1,7 @@
 using Chrono.Testing;
 using FluentAssertions;
 
-namespace Chrono.TimeSeries.Test;
+namespace Chrono.Test;
 
 public sealed class TimeSeriesFluentAssertionsUsageTest
 {

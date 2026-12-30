@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>Ordered explicit observations. A missing timestamp never inherits a value.</summary>
 public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
