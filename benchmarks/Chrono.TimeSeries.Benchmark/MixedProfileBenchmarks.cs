@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 /// <summary>Includes same-profile controls for all ordered profile pairs.</summary>
 [MemoryDiagnoser]

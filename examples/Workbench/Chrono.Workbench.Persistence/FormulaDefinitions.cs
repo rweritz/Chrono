@@ -1,5 +1,4 @@
-using Chrono.TimeSeries.Formulas;
-using Chrono.TimeSeries;
+using Chrono.Formulas;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;

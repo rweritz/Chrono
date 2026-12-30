@@ -1,8 +1,7 @@
-using Chrono.TimeSeries.Named;
 using FluentAssertions;
 using Xunit;
 
-namespace Chrono.TimeSeries.Formulas.Test;
+namespace Chrono.Formulas.Test;
 
 public sealed class InMemoryFormulaTest
 {

@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 /// <summary>Isolate edits from building the initial series and restore it between iterations.</summary>
 [MemoryDiagnoser]

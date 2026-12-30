@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 internal enum BlockEncoding : byte
 {

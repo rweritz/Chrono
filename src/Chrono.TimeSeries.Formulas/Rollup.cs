@@ -1,4 +1,4 @@
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 internal sealed record Rollup(string Function, int Operand, Granularity Target) : Expression;
 

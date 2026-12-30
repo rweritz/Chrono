@@ -14,10 +14,10 @@ dotnet new console -o Quickstart
 dotnet add Quickstart reference src/Chrono.TimeSeries/Chrono.TimeSeries.csproj
 ```
 
-Replace Quickstart/Program.cs with the C# blocks below, in order. Run `dotnet run --project Quickstart` from the repository root. See [the series API](xref:Chrono.TimeSeries.TimeSeries%601) for more operations.
+Replace Quickstart/Program.cs with the C# blocks below, in order. Run `dotnet run --project Quickstart` from the repository root. See [the series API](xref:Chrono.TimeSeries%601) for more operations.
 
 ```csharp
-using Chrono.TimeSeries;
+using Chrono;
 ```
 
 ## Your First Time Series

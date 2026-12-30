@@ -1,7 +1,7 @@
 using System.Numerics;
 using NodaTime;
 
-namespace Chrono.TimeSeries.NodaTime;
+namespace Chrono.NodaTime;
 
 /// <summary>As methods share a live Chrono owner. To methods make independent copies without rebucketing.</summary>
 public static class TimeSeriesInterop

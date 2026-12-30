@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 // Irregular math also powers the formula evaluator's reusable timestamp buffers.
 internal static class SortedArrayMath

@@ -1,5 +1,4 @@
 using System.Numerics;
-using Chrono.TimeSeries;
 using FluentAssertions;
 using FluentAssertions.Execution;
 using FluentAssertions.Primitives;

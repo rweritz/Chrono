@@ -1,5 +1,5 @@
-using Chrono.TimeSeries;
-using Chrono.TimeSeries.NodaTime;
+using Chrono;
+using Chrono.NodaTime;
 using NodaTime;
 
 var start = Instant.FromUtc(1960, 1, 1, 0, 0);

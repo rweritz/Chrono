@@ -11,7 +11,7 @@ dotnet add reference path/to/Chrono/src/Chrono.Testing/Chrono.Testing.csproj
 Import both namespaces in your tests.
 
 ```csharp
-using Chrono.TimeSeries;
+using Chrono;
 using Chrono.Testing;
 ```
 

@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Xunit;
 
-namespace Chrono.TimeSeries.Named.Test;
+namespace Chrono.Named.Test;
 
 public class SeriesCatalogTest
 {
@@ -44,7 +44,7 @@ public class SeriesCatalogTest
         data[DateTimeOffset.UnixEpoch] = 2.5m;
 
         descriptor.Id.Should().NotBeEmpty();
-        descriptor.Period.Should().Be(Granularity.Day);
+        descriptor.Granularity.Should().Be(Granularity.Day);
         catalog.Get("price").Should().Be(descriptor);
         catalog.GetData(descriptor.Id)[DateTimeOffset.UnixEpoch].Should().Be(2.5m);
     }
@@ -83,13 +83,23 @@ public class SeriesCatalogTest
     }
 
     [Theory]
-    [InlineData("")]
+    [InlineData("North meter / 1")]
     [InlineData("Rate")]
     [InlineData("_rate")]
     [InlineData("1rate")]
     [InlineData("rate-1")]
     [InlineData("raté")]
-    [InlineData("rate\n")]
+    public void AcceptsNamesOutsideFormulaSyntax(string name)
+    {
+        var catalog = new SeriesCatalog<int>();
+        var descriptor = catalog.Add(name, "Rate", "", TimeSeries<int>.Create(Granularity.Day));
+        catalog.Get(name).Should().Be(descriptor);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("\n")]
     public void RejectsInvalidNames(string name)
     {
         Action create = () => new SeriesDescriptor(Guid.NewGuid(), name, "Rate", "", Granularity.Day);

@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 internal interface IMetadataView<T> where T : struct, INumber<T>
 {

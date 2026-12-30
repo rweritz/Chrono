@@ -114,7 +114,7 @@ See the [publishing guide](docs/publishing.md) and [Workbench checks](#workbench
 
 Chrono uses [release-please](https://github.com/googleapis/release-please) with GitHub's built-in [`GITHUB_TOKEN`](https://docs.github.com/en/actions/concepts/security/github_token). GitHub issues a fresh token for each job.
 
-1. When a change such as a `feat:` or `fix:` reaches `main`, release-please opens or updates a **release PR** with the shared version for Core, Named and Formulas and the changes to `CHANGELOG.md`.
+1. When a change such as a `feat:` or `fix:` reaches `main`, release-please opens or updates a **release PR** with the shared version for Core, NodaTime and Formulas and the changes to `CHANGELOG.md`.
 2. When GitHub prompts for approval on a bot-created or updated release PR, a maintainer with write access selects **Approve workflows to run**. This starts the checks and leaves the PR open for review.
 3. After the checks pass, review and merge the release PR. The workflow on `main` creates the GitHub release and tag (for example, `Chrono.TimeSeries-v0.3.0`), then packs and publishes all three packages to [nuget.org](https://www.nuget.org/).
 
@@ -128,7 +128,7 @@ Keep the following settings in sync when changing the workflow or adding package
 
 - In GitHub, restrict the `nuget` environment to the `main` branch. Set its `NUGET_USER` variable to the NuGet username (`rweritz`).
 - On [NuGet.org](https://www.nuget.org/account/trustedpublishing), configure the GitHub Actions policy for `rweritz/Chrono`, workflow file `release.yml` and environment `nuget`.
-- Allow **Push new packages and package versions** for exactly `Chrono.TimeSeries`, `Chrono.TimeSeries.Named` and `Chrono.TimeSeries.Formulas`, one ID per line. Leave unlisting and staging disabled.
+- Allow **Push new packages and package versions** for exactly `Chrono.TimeSeries`, `Chrono.TimeSeries.NodaTime` and `Chrono.TimeSeries.Formulas`, one ID per line. Leave unlisting and staging disabled.
 
 ### Version Bump Rules
 

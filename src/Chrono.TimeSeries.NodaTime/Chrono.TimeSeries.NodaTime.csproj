@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
+        <RootNamespace>Chrono.NodaTime</RootNamespace>
         <PackageId>Chrono.TimeSeries.NodaTime</PackageId>
         <Version>0.3.0</Version>
         <Authors>rweritz</Authors>

@@ -3,8 +3,8 @@
 Use NodaTime instants and time zones with Chrono's .NET 10 numeric series. Install `Chrono.TimeSeries.NodaTime` to bring in the matching native library and NodaTime.
 
 ```csharp
-using Chrono.TimeSeries;
-using Chrono.TimeSeries.NodaTime;
+using Chrono;
+using Chrono.NodaTime;
 using NodaTime;
 
 var berlin = DateTimeZoneProviders.Tzdb["Europe/Berlin"];

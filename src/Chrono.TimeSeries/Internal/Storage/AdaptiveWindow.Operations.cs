@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 internal sealed partial class AdaptiveWindow<T>
 {

@@ -1,4 +1,4 @@
-using Chrono.TimeSeries.Formulas;
+using Chrono.Formulas;
 using System.Net;
 using System.Net.Http.Json;
 using Chrono.Workbench.Persistence;

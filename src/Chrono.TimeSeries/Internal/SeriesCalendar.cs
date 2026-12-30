@@ -1,4 +1,4 @@
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 // Calendar providers are immutable. Local wall times use DateTimeKind.Unspecified
 // so neither provider consults the host's local zone.

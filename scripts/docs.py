@@ -139,6 +139,11 @@ def add_video(docs):
 """))
 
 
+def root_namespace(project):
+    # Archived releases used the project name as their default namespace.
+    return ElementTree.parse(project).findtext(".//RootNamespace") or project.stem
+
+
 def tutorials(root, projects):
     sample = root / "sample"
     sample.mkdir()
@@ -157,7 +162,7 @@ def tutorials(root, projects):
     pages.extend(project.parent / "README.md" for project in projects if project.stem != "Chrono.TimeSeries")
     if has_extensions:
         pages.extend(docs / "users" / name for name in
-                     ("arithmetic-operations.md", "time-series-types.md", "testing.md"))
+                     ("arithmetic-operations.md", "time-series-types.md", "testing.md", "named.md"))
     program = []
     declarations = []
     for page in pages:
@@ -173,7 +178,7 @@ def tutorials(root, projects):
             if marker:
                 declarations.append(marker + declaration)
             program.append("{\n" + re.sub(r"^using (?:Chrono[^;]*|NodaTime);", "", code, flags=re.M) + "\n}")
-    imports = "".join(f"using {p.stem};\n" for p in projects)
+    imports = "".join(f"using {root_namespace(p)};\n" for p in projects)
     if any(p.stem == "Chrono.TimeSeries.NodaTime" for p in projects):
         imports += "using NodaTime;\n"
     if has_extensions:
@@ -213,7 +218,7 @@ def build(root, version, verify):
     site = docs / "_site"
     (site / "manifest.json").unlink(missing_ok=True)
     for project in projects:
-        if not (site / "api" / (project.stem + ".html")).exists():
+        if not (site / "api" / (root_namespace(project) + ".html")).exists():
             raise ValueError(f"Missing API for {project.stem}")
     return site
 

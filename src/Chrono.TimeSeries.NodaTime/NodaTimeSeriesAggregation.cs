@@ -1,7 +1,7 @@
 using System.Numerics;
 using NodaTime;
 
-namespace Chrono.TimeSeries.NodaTime;
+namespace Chrono.NodaTime;
 
 /// <summary>Bucket operations over observations. A missing zone inherits the input calendar or defaults to UTC.</summary>
 public static class NodaTimeSeriesAggregation

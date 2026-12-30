@@ -2,7 +2,7 @@ using System.Globalization;
 using Parlot;
 using Parlot.Fluent;
 
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 internal sealed record FormulaShape(string Unit, Granularity Period, string Alignment);
 

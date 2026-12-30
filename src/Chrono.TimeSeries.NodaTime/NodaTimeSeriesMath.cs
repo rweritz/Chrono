@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries.NodaTime;
+namespace Chrono.NodaTime;
 
 /// <summary>Pointwise arithmetic on matching periods. Inputs are never modified.</summary>
 public static partial class NodaTimeSeriesMath

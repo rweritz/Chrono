@@ -1,5 +1,4 @@
 using Chrono.Testing;
-using Chrono.TimeSeries;
 
 namespace Chrono.Testing.Test;
 

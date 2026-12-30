@@ -15,9 +15,9 @@ Use the target version from the release PR. Increment each channel's numeric suf
 ## Proposed maintainer workflow
 
 1. **Select the build.** A maintainer manually dispatches a separate workflow on main with the target version, channel, positive sequence number and full commit SHA. Require a reviewed commit on main with passing CI. Reject an existing version or tag, a base version at or below stable, or a preview after the first RC for that target. Serialize runs per target version.
-2. **Build once.** Check out that SHA. Test and pack Core, Named and Formulas together with one version. Leave the project files, release-please manifest and stable workflow unchanged. Record the SHA, package hashes and test results in a review artifact. Give this job read-only access.
-3. **Test as a consumer.** Inspect the generated package manifests. Restore a fresh console project from a local feed with an empty package cache, referencing only Formulas. Check that the resolved graph contains the candidate versions of Formulas, Named and Core. Run the [formula example](../users/formulas.md). Also test the [core quickstart](../users/getting-started.md) with a Core-only reference. For an RC, review breaking changes and upgrade an existing consumer.
-4. **Approve and publish.** Require environment approval for a separate publishing job. Use [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) scoped to the repository, workflow and environment. Grant OIDC token access only to that job. Verify artifact hashes and push the reviewed packages in dependency order, Core, Named, then Formulas. Run the consumer checks again against nuget.org after indexing.
+2. **Build once.** Check out that SHA. Test and pack Core, NodaTime and Formulas together with one version. Leave the project files, release-please manifest and stable workflow unchanged. Record the SHA, package hashes and test results in a review artifact. Give this job read-only access.
+3. **Test as a consumer.** Inspect the generated package manifests. Restore a fresh console project from a local feed with an empty package cache, referencing only Formulas. Check that the resolved graph contains the candidate versions of Formulas and Core. Run the [formula example](../users/formulas.md). Also test the [core quickstart](../users/getting-started.md) with a Core-only reference. For an RC, review breaking changes and upgrade an existing consumer.
+4. **Approve and publish.** Require environment approval for a separate publishing job. Use [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) scoped to the repository, workflow and environment. Grant OIDC token access only to that job. Verify artifact hashes and push the reviewed packages in dependency order, Core, NodaTime, then Formulas. Run the consumer checks again against nuget.org after indexing.
 5. **Announce the candidate.** Create the tag `candidates/Chrono.TimeSeries-v0.4.0-rc.1` at the tested SHA and mark its GitHub release as a prerelease. Include exact install instructions, known issues, migration notes and a feedback link. Keep prerelease tags separate from stable release-please version discovery. Verify this behavior before enabling the workflow.
 
 ### Local packaging rehearsal
@@ -27,7 +27,7 @@ From a clean checkout, run this Bash example with the .NET SDK selected by the r
 ```bash
 set -eu
 version=0.4.0-rc.1
-for project in Chrono.TimeSeries Chrono.TimeSeries.Named Chrono.TimeSeries.Formulas; do
+for project in Chrono.TimeSeries Chrono.TimeSeries.NodaTime Chrono.TimeSeries.Formulas; do
   dotnet pack "src/$project" -c Release -p:Version="$version" -o .docfx/rc-feed
 done
 ```

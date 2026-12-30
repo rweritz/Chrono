@@ -2,7 +2,7 @@ using FluentAssertions;
 using NodaTime;
 using NodaTime.TimeZones;
 
-namespace Chrono.TimeSeries.NodaTime.Test;
+namespace Chrono.NodaTime.Test;
 
 public class NodaTimeSeriesTest
 {

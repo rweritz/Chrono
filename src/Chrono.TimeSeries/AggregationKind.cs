@@ -1,4 +1,4 @@
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 public enum AggregationKind
 {

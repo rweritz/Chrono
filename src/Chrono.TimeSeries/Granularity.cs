@@ -1,4 +1,4 @@
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>Observation grid or target bucket size. Numeric values are stable for persistence.</summary>
 public enum Granularity

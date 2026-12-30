@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 [MemoryDiagnoser]
 public class DenseFixedStepBenchmarks : RegularScenario

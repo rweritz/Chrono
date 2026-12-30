@@ -1,7 +1,7 @@
 using System.Numerics;
 using NodaTime;
 
-namespace Chrono.TimeSeries.NodaTime;
+namespace Chrono.NodaTime;
 
 /// <summary>Aggregates logical slots, preserving bounded coverage. An output with gaps is rejected.</summary>
 public static class NodaStepwiseTimeSeriesAggregation

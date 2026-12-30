@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 /// <summary>
 /// A short, interleaved comparison for a large scenario matrix. Use the BenchmarkDotNet

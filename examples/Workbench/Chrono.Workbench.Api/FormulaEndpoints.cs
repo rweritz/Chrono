@@ -1,4 +1,4 @@
-using Chrono.TimeSeries.Formulas;
+using Chrono.Formulas;
 using Chrono.Workbench.Persistence;
 using Npgsql;
 using static Chrono.Workbench.Api.ApiResults;

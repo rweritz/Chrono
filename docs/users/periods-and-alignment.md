@@ -2,7 +2,7 @@
 
 The `Granularity` enum defines the time granularity of a series. It controls how timestamps are validated, how slot indices are computed, and how aggregation buckets are formed.
 
-See the [Granularity reference](xref:Chrono.TimeSeries.Granularity) for the complete list.
+See the [Granularity reference](xref:Chrono.Granularity) for the complete list.
 
 The rules below apply to the factory and UTC operations. [Zoned roll-ups](aggregation.md#local-calendars-and-reusable-plans) use local boundaries for half-days and larger periods.
 

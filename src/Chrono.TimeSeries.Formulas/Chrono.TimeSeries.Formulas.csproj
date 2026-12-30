@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
+        <RootNamespace>Chrono.Formulas</RootNamespace>
         <PackageId>Chrono.TimeSeries.Formulas</PackageId>
         <Version>0.3.0</Version>
         <Authors>rweritz</Authors>
@@ -15,7 +16,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../Chrono.TimeSeries.Named/Chrono.TimeSeries.Named.csproj" />
+        <ProjectReference Include="../Chrono.TimeSeries/Chrono.TimeSeries.csproj" />
         <PackageReference Include="Parlot" />
         <None Update="README.md" Pack="true" PackagePath="/" />
     </ItemGroup>

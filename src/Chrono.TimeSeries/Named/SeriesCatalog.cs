@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
-namespace Chrono.TimeSeries.Named;
+namespace Chrono;
 
 /// <summary>Resolves metadata without requiring access to point data.</summary>
 public interface ISeriesCatalog

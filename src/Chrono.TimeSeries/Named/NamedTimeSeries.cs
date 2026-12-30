@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries.Named;
+namespace Chrono;
 
 /// <summary>Pairs a descriptor with a read-only view of its data without copying points.</summary>
 public sealed record NamedTimeSeries<T> where T : struct, INumber<T>
@@ -10,7 +10,7 @@ public sealed record NamedTimeSeries<T> where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(Descriptor);
         ArgumentNullException.ThrowIfNull(Data);
-        if (Descriptor.Period != Data.Period)
+        if (Descriptor.Granularity != Data.Period)
             throw new ArgumentException("The data period must match the descriptor period.", nameof(Data));
 
         this.Descriptor = Descriptor;

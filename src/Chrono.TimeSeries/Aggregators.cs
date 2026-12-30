@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 public interface IAggregator<TIn, TOut>
     where TIn : struct, INumber<TIn>

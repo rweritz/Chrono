@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 /// <summary>Aligned sparse cases use the same timestamps as the matrix. OffGrid uses arbitrary events.</summary>
 [MemoryDiagnoser]

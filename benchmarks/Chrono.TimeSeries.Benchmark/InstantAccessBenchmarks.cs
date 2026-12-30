@@ -1,8 +1,8 @@
 using BenchmarkDotNet.Attributes;
-using Chrono.TimeSeries.NodaTime;
+using Chrono.NodaTime;
 using NodaTime;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 /// <summary>Point access across the Unix epoch, including irregular keys with fractional seconds.</summary>
 [MemoryDiagnoser]

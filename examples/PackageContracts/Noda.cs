@@ -1,5 +1,5 @@
-using Chrono.TimeSeries;
-using Chrono.TimeSeries.NodaTime;
+using Chrono;
+using Chrono.NodaTime;
 using NodaTime;
 
 var zone = DateTimeZoneProviders.Tzdb["Europe/Berlin"];

@@ -1,4 +1,4 @@
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>UTC period operations shared by storage implementations and their consumers.</summary>
 public static class PeriodGrid

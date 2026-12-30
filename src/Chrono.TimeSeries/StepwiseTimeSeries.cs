@@ -2,7 +2,7 @@ using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 /// <summary>A nonempty inclusive range with a value at every aligned slot.</summary>
 public interface IReadOnlyStepwiseTimeSeries<T> : IReadOnlyTimeSeries<T> where T : struct, INumber<T>

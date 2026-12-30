@@ -1,6 +1,6 @@
 using FluentAssertions;
 
-namespace Chrono.TimeSeries.Test;
+namespace Chrono.Test;
 
 public class TimeSeriesTest
 {

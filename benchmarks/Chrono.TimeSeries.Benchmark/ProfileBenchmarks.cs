@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
 
-namespace Chrono.TimeSeries.Benchmark;
+namespace Chrono.Benchmark;
 
 /// <summary>Repeat representative matrix cases with BenchmarkDotNet diagnostics.</summary>
 [MemoryDiagnoser]

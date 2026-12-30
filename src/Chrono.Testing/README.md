@@ -15,7 +15,7 @@ Chrono.Testing references Chrono.TimeSeries and FluentAssertions, so test projec
 Use `TimeSeriesGenerator` to generate constants, random walks, trends, step functions, seasonal waves, sawtooth waves, and impulses.
 
 ```csharp
-using Chrono.TimeSeries;
+using Chrono;
 using Chrono.Testing;
 
 var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);

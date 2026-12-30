@@ -1,6 +1,4 @@
-using Chrono.TimeSeries.Named;
-
-namespace Chrono.TimeSeries.Formulas;
+namespace Chrono.Formulas;
 
 /// <summary>Information needed to bind a formula alias without reading observations.</summary>
 public sealed record FormulaBinding
@@ -9,7 +7,7 @@ public sealed record FormulaBinding
     public FormulaBinding(Guid id, string name, Granularity period, string? unit = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(id, Guid.Empty);
-        if (!SeriesDescriptor.IsValidName(name))
+        if (!IsValidName(name))
             throw new ArgumentException("Expected a formula alias matching [a-z][a-z0-9_]*.", nameof(name));
         if (!Enum.IsDefined(period))
             throw new ArgumentOutOfRangeException(nameof(period));
@@ -30,8 +28,13 @@ public sealed record FormulaBinding
     /// <summary>UTC for regular grids and Unrestricted for irregular instants.</summary>
     public string Alignment => Period == Granularity.NonStandard ? "Unrestricted" : "UTC";
 
+    /// <summary>Checks for a lowercase ASCII letter followed by lowercase ASCII letters, digits or underscores.</summary>
+    private static bool IsValidName(string? name) =>
+        !string.IsNullOrEmpty(name) && char.IsAsciiLetterLower(name[0]) &&
+        name.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
+
     internal static FormulaBinding FromDescriptor(SeriesDescriptor series) =>
-        new(series.Id, series.Name, series.Period, series.Unit);
+        new(series.Id, series.Name, series.Granularity, series.Unit);
 }
 
 internal interface IFormulaResolver

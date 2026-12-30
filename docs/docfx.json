@@ -7,7 +7,6 @@
           "files": [
             "Chrono.TimeSeries/Chrono.TimeSeries.csproj",
             "Chrono.TimeSeries.NodaTime/Chrono.TimeSeries.NodaTime.csproj",
-            "Chrono.TimeSeries.Named/Chrono.TimeSeries.Named.csproj",
             "Chrono.TimeSeries.Formulas/Chrono.TimeSeries.Formulas.csproj"
           ]
         }

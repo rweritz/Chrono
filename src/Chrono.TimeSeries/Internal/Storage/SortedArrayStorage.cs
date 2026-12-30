@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Numerics;
 
-namespace Chrono.TimeSeries;
+namespace Chrono;
 
 internal sealed class SortedArrayStorage<T>
     where T : struct, INumber<T>

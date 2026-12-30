@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Chrono.TimeSeries;
+using Chrono;
 using Chrono.Workbench.Persistence;
 using Npgsql;
 
