@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0 (2026-12-30)
+
+
+### Features
+
+* launch Aion 0.1.0 with time series, NodaTime and formulas ([#131](https://github.com/rweritz/aion/issues/131)) ([7ce5873](https://github.com/rweritz/aion/commit/7ce5873178f6f85c222397bde6b88ead2962d672))
+
+## Changelog
+
 ## Moving from Chrono to Aion
 
 Aion starts at 0.1.0. See the [Chrono release history](CHANGELOG-Chrono.md) for previous packages.
