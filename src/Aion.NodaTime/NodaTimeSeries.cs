@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using NodaTime;
 using static Aion.NodaTime.InstantConversion;
 
@@ -101,31 +102,43 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     /// <inheritdoc/>
     public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => GetZonedPoints(Source);
 
-    internal static IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints(TimeSeries<T> source)
-    {
-        if (NodaCalendar.ZoneFor(source.Calendar) is { } zone)
-        {
-            foreach (var (ticks, value) in source.GetTickPoints())
-                yield return new(FromUtcTicks(ticks).InZone(zone), value);
-            yield break;
-        }
+    internal static IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints(TimeSeries<T> source) =>
+        NodaCalendar.ZoneFor(source.Calendar) is { } zone
+            ? source.ProjectPoints<ZonedTimeSeriesPoint<T>, ZonedProjection>(new(zone))
+            : source.ProjectPoints<ZonedTimeSeriesPoint<T>, NativeProjection>(new(source.Calendar!));
 
-        // BclDateTimeZone can disagree with TimeZoneInfo at transitions. Keep
-        // the native provider authoritative and reuse its current fixed offset.
-        var fixedZone = DateTimeZone.Utc;
-        foreach (var (ticks, value) in source.GetTickPoints())
+    private readonly struct ZonedProjection(DateTimeZone zone)
+        : TimeSeries<T>.IPointProjection<ZonedTimeSeriesPoint<T>>
+    {
+        // ZonedDateTime validates even an explicitly supplied offset against
+        // the original zone. Let the constructor perform the only lookup.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public ZonedTimeSeriesPoint<T> Project(long ticks, T value) =>
+            new(new ZonedDateTime(FromUtcTicks(ticks), zone), value);
+    }
+
+    private struct NativeProjection(SeriesCalendar calendar)
+        : TimeSeries<T>.IPointProjection<ZonedTimeSeriesPoint<T>>
+    {
+        // BclDateTimeZone can disagree with TimeZoneInfo at transitions.
+        private SeriesCalendar.OffsetReader _offsets = new(calendar);
+        private DateTimeZone _fixedZone = DateTimeZone.Utc;
+
+        public ZonedTimeSeriesPoint<T> Project(long ticks, T value)
         {
-            var offset = Offset.FromTimeSpan(source.Calendar!.GetOffset(new(ticks, TimeSpan.Zero)));
-            if (fixedZone.MinOffset != offset)
-                fixedZone = DateTimeZone.ForOffset(offset);
-            yield return new(FromUtcTicks(ticks).InZone(fixedZone), value);
+            var offset = Offset.FromTimeSpan(_offsets.Read(ticks));
+            if (_fixedZone.MinOffset != offset)
+                _fixedZone = DateTimeZone.ForOffset(offset);
+            return new(FromUtcTicks(ticks).InZone(_fixedZone), value);
         }
     }
 
-    internal static IEnumerable<NodaTimeSeriesPoint<T>> GetPoints(TimeSeries<T> source)
+    internal static IEnumerable<NodaTimeSeriesPoint<T>> GetPoints(TimeSeries<T> source) =>
+        source.ProjectPoints<NodaTimeSeriesPoint<T>, InstantProjection>(default);
+
+    private readonly struct InstantProjection : TimeSeries<T>.IPointProjection<NodaTimeSeriesPoint<T>>
     {
-        foreach (var (ticks, value) in source.GetTickPoints())
-            yield return new(FromUtcTicks(ticks), value);
+        public NodaTimeSeriesPoint<T> Project(long ticks, T value) => new(FromUtcTicks(ticks), value);
     }
 
     /// <summary>Enumerates maximal constant runs on a regular grid, ending at each gap.</summary>

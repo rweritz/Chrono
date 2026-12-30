@@ -39,6 +39,58 @@ public class CalendarContractTest
         new(2026, month, day, hour, minute, 0, TimeSpan.Zero);
 
     [Theory]
+    [InlineData("Europe/Berlin", 2026, 3, 29, 1, 60, 120)]
+    [InlineData("Europe/Berlin", 2026, 10, 25, 1, 120, 60)]
+    [InlineData("Australia/Lord_Howe", 2026, 4, 4, 15, 660, 630)]
+    [InlineData("Pacific/Apia", 2011, 12, 30, 10, -600, 840)]
+    [InlineData("Asia/Kathmandu", 2026, 6, 1, 0, 345, 345)]
+    [InlineData("Etc/GMT+7", 2026, 6, 1, 0, -420, -420)]
+    public async Task SparseReadersKeepExactLocalClocks(string id, int year, int month, int day,
+        int hour, int before, int after)
+    {
+        var zone = Find(id);
+        var transition = new DateTimeOffset(year, month, day, hour, 0, 0, TimeSpan.Zero);
+        var series = Series.CreateIrregular(timeZone: zone);
+        DateTimeOffset[] dates = [transition.AddYears(-4), transition.AddTicks(-1), transition,
+            transition.AddTicks(1), transition.AddYears(3)];
+        foreach (var date in dates)
+            series[At(date)] = 1;
+
+#if NODATIME
+        var readings = series.GetZonedPoints();
+#else
+        var readings = series.GetPoints();
+#endif
+        void Check()
+        {
+#if NODATIME
+            var points = readings.Select(p =>
+            {
+                p.Timestamp.Zone.Should().BeSameAs(zone);
+                return p.Timestamp.ToDateTimeOffset();
+            }).ToArray();
+#else
+            var points = readings.Select(p => p.Timestamp).ToArray();
+#endif
+            points.Should().HaveCount(dates.Length);
+            for (int i = 0; i < dates.Length; i++)
+            {
+#if NODATIME
+                var offset = zone.GetUtcOffset(At(dates[i])).ToTimeSpan();
+#else
+                var offset = zone.GetUtcOffset(dates[i]);
+#endif
+                if (i is 1 or 2 or 3)
+                    offset.Should().Be(TimeSpan.FromMinutes(i == 1 ? before : after));
+                points[i].Offset.Should().Be(offset);
+                points[i].DateTime.Should().Be(dates[i].UtcDateTime.Add(offset));
+            }
+        }
+
+        await Task.WhenAll(Task.Run(Check), Task.Run(Check));
+    }
+
+    [Theory]
     [InlineData(3, 27, 23, 24)]
     [InlineData(3, 28, 23, 23)]
     [InlineData(3, 29, 22, 24)]

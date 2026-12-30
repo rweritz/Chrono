@@ -23,6 +23,9 @@ internal sealed class SlotWindow<T>
 
     public int Count => _count;
 
+    internal long StartSlot => _startSlot;
+    internal ReadOnlySpan<T> Values => _values;
+
     public bool IsDense => _count == _length;
 
     public SlotWindow<T> Copy()

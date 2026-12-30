@@ -10,6 +10,23 @@ internal abstract class SeriesCalendar
     internal abstract bool SameRules(SeriesCalendar other);
     internal abstract TimeSpan GetOffset(DateTimeOffset instant);
 
+    // Ordered readers may reuse an offset strictly before the returned end.
+    // A null offset requests direct provider lookups throughout that range.
+    internal abstract TimeSpan? OffsetRange(long ticks, out long end);
+
+    internal struct OffsetReader(SeriesCalendar calendar)
+    {
+        private long _end;
+        private TimeSpan? _offset;
+
+        internal TimeSpan Read(long ticks)
+        {
+            if (ticks >= _end)
+                _offset = calendar.OffsetRange(ticks, out _end);
+            return _offset ?? calendar.GetOffset(new(ticks, TimeSpan.Zero));
+        }
+    }
+
     // A positive offset can take the local clock into January 1, 10000.
     // Keep nominal ticks until resolution so midnight and noon can still
     // have valid UTC keys, even when the local projection would overflow.
@@ -125,4 +142,64 @@ internal sealed class NativeCalendar(TimeZoneInfo zone, string? version = null) 
         other is NativeCalendar native && Zone.HasSameRules(native.Zone);
 
     internal override TimeSpan GetOffset(DateTimeOffset instant) => Zone.GetUtcOffset(instant);
+
+    private TimeZoneInfo.AdjustmentRule[]? _rules;
+
+    internal override TimeSpan? OffsetRange(long ticks, out long end)
+    {
+        // GetAdjustmentRules copies the array. Share only immutable rules,
+        // never the reader position or offsets, between enumerations.
+        var rules = Volatile.Read(ref _rules) ?? LazyInitializer.EnsureInitialized(ref _rules, Zone.GetAdjustmentRules);
+        if (rules.Length == 0)
+        {
+            end = long.MaxValue;
+            return Zone.BaseUtcOffset;
+        }
+
+        // TimeZoneInfo exposes dates, not exact UTC intervals. Exclude the
+        // boundary day and adjacent days (UTC offsets are within ±14 hours).
+        // Also fence off year changes for rules spanning New Year.
+        const long day = TimeSpan.TicksPerDay;
+        int year = new DateTime(ticks).Year;
+        long first = new DateTime(year, 1, 1).Ticks;
+        long next = first + (DateTime.IsLeapYear(year) ? 366 : 365) * day;
+        long limit = next;
+        long directUntil = 0;
+        Guard(first);
+        Guard(next - day);
+        foreach (var rule in rules)
+        {
+            if (rule.DateEnd.Ticks < first) continue;
+            if (rule.DateStart.Ticks >= next) break;
+            Guard(rule.DateStart.Ticks);
+            Guard(rule.DateEnd.Ticks);
+            GuardTransition(rule.DaylightTransitionStart);
+            GuardTransition(rule.DaylightTransitionEnd);
+        }
+        end = directUntil > ticks ? directUntil : limit;
+        return directUntil > ticks ? null : GetOffset(new(ticks, TimeSpan.Zero));
+
+        void Guard(long date)
+        {
+            if (ticks < date - day)
+                limit = Math.Min(limit, date - day);
+            else if (ticks < date + 2 * day)
+                directUntil = Math.Max(directUntil, date + 2 * day);
+        }
+
+        void GuardTransition(TimeZoneInfo.TransitionTime transition)
+        {
+            int month = transition.Month;
+            if (month == 0) return;
+            int days = DateTime.DaysInMonth(year, month);
+            int date = Math.Min(transition.Day, days);
+            if (!transition.IsFixedDateRule)
+            {
+                var start = new DateTime(year, month, 1);
+                date = 1 + (transition.DayOfWeek - start.DayOfWeek + 7) % 7 + 7 * (transition.Week - 1);
+                if (date > days) date -= 7;
+            }
+            Guard(new DateTime(year, month, date).Ticks);
+        }
+    }
 }
