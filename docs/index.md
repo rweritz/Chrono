@@ -13,7 +13,7 @@ description: Store timestamped observations, combine numeric series and roll up 
 <nav aria-label="Quick links">
 <a href="users/getting-started.md">Get started →</a>
 <a href="xref:Aion">API reference</a>
-<a href="https://github.com/rweritz/Chrono">GitHub</a>
+<a href="https://github.com/rweritz/aion">GitHub</a>
 </nav>
 </div>
 <img src="media/series.svg" alt="Example readings at five-minute intervals, with a gap between 09:20 and 09:30">
@@ -63,4 +63,4 @@ Console.WriteLine(hourly[at]); // 12
 
 On 4,096 observations spread across 64 clusters, median hourly sums took 49 μs with Balanced and 1,456 μs with Performance. Dense data can reverse the advantage. [Reproduce the measurements](users/benchmarks.md) or [compare the C# implementation with Lean reference cases](engineering/index.md).
 
-[Previous Chrono releases on NuGet](https://www.nuget.org/packages/Chrono.TimeSeries/) · [Release history](https://github.com/rweritz/Chrono/releases) · [Switch versions](versions.md)
+[Aion on NuGet](https://www.nuget.org/packages/Aion/) · [Release history](https://github.com/rweritz/aion/releases) · [Switch versions](versions.md)

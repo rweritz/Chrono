@@ -57,7 +57,7 @@
       "_appFaviconPath": "media/mark.svg",
       "_enableSearch": true,
       "_disableContribution": true,
-      "_appFooter": "Aion · MIT &nbsp; / &nbsp; <a href=\"https://excribe.dev/\">Excribe</a> &nbsp; / &nbsp; <a href=\"https://github.com/rweritz/Chrono/releases\">Releases</a>"
+      "_appFooter": "Aion · MIT &nbsp; / &nbsp; <a href=\"https://excribe.dev/\">Excribe</a> &nbsp; / &nbsp; <a href=\"https://github.com/rweritz/aion/releases\">Releases</a>"
     }
   }
 }

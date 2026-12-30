@@ -18,11 +18,19 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 
 ## Moving from Chrono
 
-Aion is the new name for Chrono. The published 0.x packages and their documentation still use the Chrono name. For the upcoming release, see the [migration guide](docs/users/time-series-types.md#migrating-from-the-previous-api) and the [package and namespace list](#packages).
+Aion starts at 0.1.0 with new package IDs. The [Chrono release history](CHANGELOG-Chrono.md) remains available. See the [migration guide](docs/users/time-series-types.md#migrating-from-the-previous-api) and the [package and namespace list](#packages).
 
 ## Quick Start
 
-[Stable documentation](https://rweritz.github.io/Chrono/) · [Unreleased preview](https://rweritz.github.io/Chrono/preview/)
+[Aion documentation](https://rweritz.github.io/aion/) · [Unreleased preview](https://rweritz.github.io/aion/preview/)
+
+To install the first Aion release in a .NET 10 project, run the first command and add either optional package as needed.
+
+```bash
+dotnet add package Aion --version 0.1.0
+dotnet add package Aion.NodaTime --version 0.1.0
+dotnet add package Aion.Formulas --version 0.1.0
+```
 
 Run the [console walkthrough](examples/Quickstart/Program.cs) from the repository root with the .NET 10 SDK. It shows how a missing solar reading affects hourly subtraction and the daily total, then retrieves a series by name.
 

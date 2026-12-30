@@ -127,7 +127,7 @@ The [release workflow](.github/workflows/release.yml) builds the packages in a r
 Keep the following settings in sync when changing the workflow or adding packages.
 
 - In GitHub, restrict the `nuget` environment to the `main` branch. Set its `NUGET_USER` variable to the NuGet username (`rweritz`).
-- On [NuGet.org](https://www.nuget.org/account/trustedpublishing), configure the GitHub Actions policy for `rweritz/Chrono`, workflow file `release.yml` and environment `nuget`.
+- On [NuGet.org](https://www.nuget.org/account/trustedpublishing), configure the GitHub Actions policy for `rweritz/aion`, workflow file `release.yml` and environment `nuget`.
 - Allow **Push new packages and package versions** for exactly `Aion`, `Aion.NodaTime` and `Aion.Formulas`, one ID per line. Leave unlisting and staging disabled.
 
 ### Version Bump Rules

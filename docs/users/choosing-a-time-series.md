@@ -19,4 +19,4 @@ Adaptive profiles divide the grid into 64-slot blocks in pages of 1,024 slots. T
 - For 4,096 identical doubles the measured array payloads were 3,300 bytes for `Balanced` and 420 bytes for `MemoryEfficient`. With a different value in every slot both grew to 36,068 bytes.
 - For 64 scattered observations across 65,536 slots, sorted arrays used 1,024 bytes. The paged profiles needed about 31 KiB and the contiguous window needed 520 KiB. Choose an irregular series only if giving up the grid contract fits the application.
 
-Use [the full measurements](https://github.com/rweritz/Chrono/blob/main/benchmarks/Aion.Benchmark/ProfileResults.md) to compare lookup, edits, arithmetic, aggregation and enumeration on the closest data shape. The [benchmark guide](benchmarks.md) explains how to rerun the comparison.
+Use [the full measurements](https://github.com/rweritz/aion/blob/main/benchmarks/Aion.Benchmark/ProfileResults.md) to compare lookup, edits, arithmetic, aggregation and enumeration on the closest data shape. The [benchmark guide](benchmarks.md) explains how to rerun the comparison.
