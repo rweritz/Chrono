@@ -1,13 +1,13 @@
 # Benchmarks
 
-Read the [profile results](https://github.com/rweritz/Chrono/blob/main/benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.md) or inspect the [raw matrix](https://github.com/rweritz/Chrono/blob/main/benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.csv). For recommendations by workload, see [Choosing a profile](choosing-a-time-series.md).
+Read the [profile results](https://github.com/rweritz/Chrono/blob/main/benchmarks/Aion.Benchmark/ProfileResults.md) or inspect the [raw matrix](https://github.com/rweritz/Chrono/blob/main/benchmarks/Aion.Benchmark/ProfileResults.csv). For recommendations by workload, see [Choosing a profile](choosing-a-time-series.md).
 
 ## Repeat the matrix
 
 Use the .NET 10 SDK and a quiet machine. From the repository root, run the following in a POSIX shell.
 
 ```bash
-project=benchmarks/Chrono.TimeSeries.Benchmark
+project=benchmarks/Aion.Benchmark
 dotnet build "$project" -c Release
 DOTNET_TieredCompilation=0 dotnet run --no-build --project "$project" -c Release -- \
   --adaptive-matrix --output ProfileResults.csv
@@ -22,8 +22,8 @@ Each row describes one operation on one input. `MedianUs`, `P25Us` and `P75Us` a
 ## Investigate a workload with BenchmarkDotNet
 
 ```bash
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark -c Release -- --list flat
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark -c Release -- --filter '*DenseFixedStepBenchmarks*'
+dotnet run --project benchmarks/Aion.Benchmark -c Release -- --list flat
+dotnet run --project benchmarks/Aion.Benchmark -c Release -- --filter '*DenseFixedStepBenchmarks*'
 ```
 
 Without arguments the project runs every BenchmarkDotNet scenario. Filters can also include the method and parameters.

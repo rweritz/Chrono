@@ -5,11 +5,11 @@ cd "$(dirname "$0")/.."
 mkdir -p artifacts
 work=$(mktemp -d "$PWD/artifacts/package-check.XXXXXXXX")
 version=0.0.0-contract
-for package in Chrono.TimeSeries Chrono.TimeSeries.NodaTime Chrono.TimeSeries.Formulas; do
+for package in Aion Aion.NodaTime Aion.Formulas; do
     dotnet pack "src/$package" -c Release --artifacts-path "$work/build" -o "$work/feed" -p:Version="$version"
 done
 
-# Use an isolated cache to prevent a previously installed Chrono from hiding a broken package.
+# Use an isolated cache to prevent a previously installed Aion from hiding a broken package.
 export NUGET_PACKAGES="$work/packages"
 for example in Native Noda Combined Formulas; do
     project="$work/$example"
@@ -20,12 +20,12 @@ for example in Native Noda Combined Formulas; do
         echo '<PropertyGroup><OutputType>Exe</OutputType><ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally></PropertyGroup>'
         echo '<ItemGroup>'
         if [[ $example == Formulas ]]; then
-            echo "<PackageReference Include=\"Chrono.TimeSeries.Formulas\" Version=\"$version\" />"
+            echo "<PackageReference Include=\"Aion.Formulas\" Version=\"$version\" />"
         elif [[ $example != Noda ]]; then
-            echo "<PackageReference Include=\"Chrono.TimeSeries\" Version=\"$version\" />"
+            echo "<PackageReference Include=\"Aion\" Version=\"$version\" />"
         fi
         if [[ $example == Noda || $example == Combined ]]; then
-            echo "<PackageReference Include=\"Chrono.TimeSeries.NodaTime\" Version=\"$version\" />"
+            echo "<PackageReference Include=\"Aion.NodaTime\" Version=\"$version\" />"
         fi
         echo '</ItemGroup></Project>'
     } > "$project/$example.csproj"

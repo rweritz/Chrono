@@ -1,9 +1,9 @@
 # Named series in Core
 
-Use stable IDs and names to refer to numeric Chrono series. Reference only `Chrono.TimeSeries` and import the `Chrono` namespace. [Browse the catalog API](xref:Chrono.SeriesCatalog).
+Use stable IDs and names to refer to numeric Aion series. Reference only `Aion` and import the `Aion` namespace. [Browse the catalog API](xref:Aion.SeriesCatalog).
 
 ```csharp
-using Chrono;
+using Aion;
 
 var load = TimeSeries<decimal>.Create(Granularity.Hour);
 load[DateTimeOffset.UnixEpoch] = 4.5m;

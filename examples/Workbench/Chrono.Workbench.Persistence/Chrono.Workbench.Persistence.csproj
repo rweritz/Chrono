@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <PackageReference Include="Npgsql" />
-    <PackageReference Include="CsvHelper" />
-    <ProjectReference Include="../../../src/Chrono.TimeSeries/Chrono.TimeSeries.csproj" />
-    <ProjectReference Include="../../../src/Chrono.TimeSeries.Formulas/Chrono.TimeSeries.Formulas.csproj" />
-    <EmbeddedResource Include="Migrations/*.sql" />
-  </ItemGroup>
-</Project>

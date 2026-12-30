@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../Aion.Workbench.Persistence/Aion.Workbench.Persistence.csproj" />
+    <ProjectReference Include="../Aion.Workbench.ServiceDefaults/Aion.Workbench.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

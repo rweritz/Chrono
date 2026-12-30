@@ -1,11 +1,11 @@
-name = "chrono"
+name = "aion"
 defaultTargets = ["vectors"]
 
 [leanOptions]
 warningAsError = true
 
 [[lean_lib]]
-name = "Chrono"
+name = "Aion"
 
 [[lean_exe]]
 name = "vectors"

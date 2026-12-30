@@ -4,11 +4,10 @@
 
 ### Breaking changes
 
-* Keep the NuGet IDs and change the C# namespaces from `Chrono.TimeSeries`, `Chrono.TimeSeries.Formulas` and `Chrono.TimeSeries.NodaTime` to `Chrono`, `Chrono.Formulas` and `Chrono.NodaTime`.
-
+* Rename Chrono to Aion. Replace `Chrono.TimeSeries` with `Aion`, `Chrono.TimeSeries.NodaTime` with `Aion.NodaTime` and `Chrono.TimeSeries.Formulas` with `Aion.Formulas` in package references and imports. Rebuild consumers and update persisted type names.
 * Rename the public `Period` enum to `Granularity`, preserving all member names and values. [Rebuild callers and check persisted type names](docs/users/time-series-types.md#migrating-from-the-previous-api).
-
-* Move catalogs and streaming contracts into `Chrono.TimeSeries`. Preview users can remove the separate Named reference and use `using Chrono;`. Replace `SeriesDescriptor.Period` with `SeriesDescriptor.Granularity`. Catalog names now accept any nonblank text. Formula aliases retain their lowercase ASCII syntax.
+* Move catalogs and streaming contracts into `Aion`. Preview users can remove the separate Named reference and use `using Aion;`. Replace `SeriesDescriptor.Period` with `SeriesDescriptor.Granularity`. Catalog names now accept any nonblank text. Formula aliases retain their lowercase ASCII syntax.
+* Workbench now emits telemetry under `Aion.Workbench` with the `aion.` prefix. Update dashboards and set `AION_SCALE_DATABASE` for the scale benchmark. Existing installations keep the `chrono-workbench-data` volume.
 
 ### Shared storage
 
@@ -17,7 +16,7 @@
 ### Features
 
 * Add reusable aggregation plans, local calendar roll-ups and bounded stepwise coverage.
-* Add the optional `Chrono.TimeSeries.NodaTime` package with live views and snapshot conversions.
+* Add the optional `Aion.NodaTime` package with live views and snapshot conversions.
 
 ## [0.3.0](https://github.com/rweritz/Chrono/compare/Chrono.TimeSeries-v0.2.0...Chrono.TimeSeries-v0.3.0) (2026-05-23)
 

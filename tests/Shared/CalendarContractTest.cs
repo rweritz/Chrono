@@ -1,26 +1,26 @@
 using FluentAssertions;
-using static Chrono.Granularity;
+using static Aion.Granularity;
 #if NODATIME
-using Chrono.NodaTime;
+using Aion.NodaTime;
 using NodaTime;
 using Zone = NodaTime.DateTimeZone;
 using Stamp = NodaTime.Instant;
-using Point = Chrono.NodaTime.NodaTimeSeriesPoint<int>;
-using Series = Chrono.NodaTime.NodaTimeSeries<int>;
-using DecimalSeries = Chrono.NodaTime.NodaTimeSeries<decimal>;
-using Stepwise = Chrono.NodaTime.NodaStepwiseTimeSeries<int>;
-using MathApi = Chrono.NodaTime.NodaTimeSeriesMath;
+using Point = Aion.NodaTime.NodaTimeSeriesPoint<int>;
+using Series = Aion.NodaTime.NodaTimeSeries<int>;
+using DecimalSeries = Aion.NodaTime.NodaTimeSeries<decimal>;
+using Stepwise = Aion.NodaTime.NodaStepwiseTimeSeries<int>;
+using MathApi = Aion.NodaTime.NodaTimeSeriesMath;
 #else
 using Zone = System.TimeZoneInfo;
 using Stamp = System.DateTimeOffset;
-using Point = Chrono.TimeSeriesPoint<int>;
-using Series = Chrono.TimeSeries<int>;
-using DecimalSeries = Chrono.TimeSeries<decimal>;
-using Stepwise = Chrono.StepwiseTimeSeries<int>;
-using MathApi = Chrono.TimeSeriesMath;
+using Point = Aion.TimeSeriesPoint<int>;
+using Series = Aion.TimeSeries<int>;
+using DecimalSeries = Aion.TimeSeries<decimal>;
+using Stepwise = Aion.StepwiseTimeSeries<int>;
+using MathApi = Aion.TimeSeriesMath;
 #endif
 
-namespace Chrono.Contracts;
+namespace Aion.Contracts;
 
 // Compile the same consumer scenarios against each public API. Only fixture
 // construction depends on a provider. Expectations use explicit UTC offsets.

@@ -5,9 +5,9 @@
         {
           "src": "../src",
           "files": [
-            "Chrono.TimeSeries/Chrono.TimeSeries.csproj",
-            "Chrono.TimeSeries.NodaTime/Chrono.TimeSeries.NodaTime.csproj",
-            "Chrono.TimeSeries.Formulas/Chrono.TimeSeries.Formulas.csproj"
+            "Aion/Aion.csproj",
+            "Aion.NodaTime/Aion.NodaTime.csproj",
+            "Aion.Formulas/Aion.Formulas.csproj"
           ]
         }
       ],
@@ -47,17 +47,17 @@
     "template": [
       "default",
       "modern",
-      "templates/chrono"
+      "templates/aion"
     ],
     "disableGitFeatures": true,
     "globalMetadata": {
-      "_appTitle": "Chrono",
-      "_appName": "Chrono · Unreleased",
+      "_appTitle": "Aion",
+      "_appName": "Aion · Unreleased",
       "_appLogoPath": "media/mark.svg",
       "_appFaviconPath": "media/mark.svg",
       "_enableSearch": true,
       "_disableContribution": true,
-      "_appFooter": "Chrono · MIT &nbsp; / &nbsp; <a href=\"https://excribe.dev/\">Excribe</a> &nbsp; / &nbsp; <a href=\"https://github.com/rweritz/Chrono/releases\">Releases</a>"
+      "_appFooter": "Aion · MIT &nbsp; / &nbsp; <a href=\"https://excribe.dev/\">Excribe</a> &nbsp; / &nbsp; <a href=\"https://github.com/rweritz/Chrono/releases\">Releases</a>"
     }
   }
 }

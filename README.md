@@ -1,8 +1,8 @@
-# Chrono
+# Aion
 
-A high-performance time series library for .NET, built on .NET 10 and `System.Numerics.INumber<T>` for full generic math support. Chrono provides efficient storage, arithmetic, and aggregation of time-aligned numeric data.
+A high-performance time series library for .NET, built on .NET 10 and `System.Numerics.INumber<T>` for full generic math support. Aion provides efficient storage, arithmetic, and aggregation of time-aligned numeric data.
 
-[Run Chrono Workbench locally](docs/users/workbench.md) to import CSV data, calculate formulas and compare versions on saved sheets. See the [release checks and scale measurements](docs/validation/README.md) for reproducible validation.
+[Run Aion Workbench locally](docs/users/workbench.md) to import CSV data, calculate formulas and compare versions on saved sheets. See the [release checks and scale measurements](docs/validation/README.md) for reproducible validation.
 
 ## Features
 
@@ -15,6 +15,10 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 - **SIMD-accelerated math** — vectorized fast paths for `double` and `int` operations
 - **Flexible aggregation** — Sum, Average, Min, Max, Count across time buckets (fixed and calendar-based)
 - **Missing value policies** — Intersection, UnionWithZero, or Throw when combining series with mismatched timestamps
+
+## Moving from Chrono
+
+Aion is the new name for Chrono. The published 0.x packages and their documentation still use the Chrono name. For the upcoming release, see the [migration guide](docs/users/time-series-types.md#migrating-from-the-previous-api) and the [package and namespace list](#packages).
 
 ## Quick Start
 
@@ -30,11 +34,11 @@ These examples target main. From a clone, create a console project and replace i
 
 ```bash
 dotnet new console -o Quickstart
-dotnet add Quickstart reference src/Chrono.TimeSeries/Chrono.TimeSeries.csproj
+dotnet add Quickstart reference src/Aion/Aion.csproj
 ```
 
 ```csharp
-using Chrono;
+using Aion;
 
 // Create a 5-minute interval time series
 var series = TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
@@ -88,10 +92,10 @@ See the [migration guide](docs/users/time-series-types.md#migrating-from-the-pre
 
 ## Application metadata
 
-With just Chrono.TimeSeries, attach your own properties and index the views using application keys.
+With just Aion, attach your own properties and index the views using application keys.
 
 ```csharp
-using Chrono;
+using Aion;
 
 var at = DateTimeOffset.UnixEpoch;
 var a = TimeSeries<double>.Create(Granularity.Hour);
@@ -115,10 +119,10 @@ public record Sensor(string DeviceId, string[] Tags);
 
 A view retains the source and observes later writes. Arithmetic returns plain data so you choose the result metadata. See [metadata lifetime](docs/users/time-series-types.md#application-metadata).
 
-With Chrono.TimeSeries.Formulas, add the following statements before the record declaration. The aliases are independent of device IDs.
+With Aion.Formulas, add the following statements before the record declaration. The aliases are independent of device IDs.
 
 ```csharp
-var engine = new Chrono.Formulas.FormulaEngine();
+var engine = new Aion.Formulas.FormulaEngine();
 engine.Register("load", load);
 engine.Register("solar", solar);
 Console.WriteLine(engine.Evaluate("load - solar")[at]); // 5
@@ -130,9 +134,9 @@ Generated IDs last for one registration. Supply persistent IDs when reusing plan
 
 | NuGet package | C# namespace | Use it for |
 | --- | --- | --- |
-| [Chrono.TimeSeries](docs/users/named.md) | `Chrono` | Store, combine and aggregate observations. Organize series in catalogs with stable IDs, names and units. |
-| [Chrono.TimeSeries.NodaTime](src/Chrono.TimeSeries.NodaTime/README.md) | `Chrono.NodaTime` | Create and aggregate series with `Instant` and `DateTimeZone`. Share live views or copy snapshots. |
-| [Chrono.TimeSeries.Formulas](src/Chrono.TimeSeries.Formulas/README.md) | `Chrono.Formulas` | Compile and evaluate double-valued formulas, stream rollups and plan dependent calculations. |
+| [Aion](docs/users/named.md) | `Aion` | Store, combine and aggregate observations. Organize series in catalogs with stable IDs, names and units. |
+| [Aion.NodaTime](src/Aion.NodaTime/README.md) | `Aion.NodaTime` | Create and aggregate series with `Instant` and `DateTimeZone`. Share live views or copy snapshots. |
+| [Aion.Formulas](src/Aion.Formulas/README.md) | `Aion.Formulas` | Compile and evaluate double-valued formulas, stream rollups and plan dependent calculations. |
 
 Formulas depends on Core and Parlot. [Workbench](examples/Workbench) shows how to use both extensions with PostgreSQL, a background worker and an Angular client.
 
@@ -153,19 +157,19 @@ For detailed guides and API explanations, see the [**full documentation**](docs/
 
 [Native and NodaTime comparison](docs/engineering/timestamp-benchmarks.md) includes plan creation, execution and interoperability.
 
-See the [profile comparison](benchmarks/Chrono.TimeSeries.Benchmark/ProfileResults.md) for timings and memory across dense, gapped, repeated, calendar and irregular data. The [benchmark guide](docs/users/benchmarks.md) explains how to rerun the matrix and filter BenchmarkDotNet scenarios.
+See the [profile comparison](benchmarks/Aion.Benchmark/ProfileResults.md) for timings and memory across dense, gapped, repeated, calendar and irregular data. The [benchmark guide](docs/users/benchmarks.md) explains how to rerun the matrix and filter BenchmarkDotNet scenarios.
 
 Run the full suite with BenchmarkDotNet.
 
 ```bash
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release
+dotnet run --project benchmarks/Aion.Benchmark/Aion.Benchmark.csproj -c Release
 ```
 
 List or filter scenarios:
 
 ```bash
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --list flat
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release -- --filter "*DenseFixedStepBenchmarks*"
+dotnet run --project benchmarks/Aion.Benchmark/Aion.Benchmark.csproj -c Release -- --list flat
+dotnet run --project benchmarks/Aion.Benchmark/Aion.Benchmark.csproj -c Release -- --filter "*DenseFixedStepBenchmarks*"
 ```
 
 See the [full benchmark guide](docs/users/benchmarks.md) for measurement details and filter examples.
@@ -179,15 +183,15 @@ See the [full benchmark guide](docs/users/benchmarks.md) for measurement details
 
 ```bash
 # Build
-dotnet build Chrono.slnx
+dotnet build Aion.slnx
 
 # Run core and extension tests
-dotnet test tests/Chrono.TimeSeries.Test
-dotnet test tests/Chrono.TimeSeries.Named.Test
-dotnet test tests/Chrono.TimeSeries.Formulas.Test
+dotnet test tests/Aion.Test
+dotnet test tests/Aion.Named.Test
+dotnet test tests/Aion.Formulas.Test
 
 # Run benchmarks
-dotnet run --project benchmarks/Chrono.TimeSeries.Benchmark/Chrono.TimeSeries.Benchmark.csproj -c Release
+dotnet run --project benchmarks/Aion.Benchmark/Aion.Benchmark.csproj -c Release
 ```
 
 ## Contributing

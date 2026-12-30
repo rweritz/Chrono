@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../examples/Workbench/Aion.Workbench.Persistence/Aion.Workbench.Persistence.csproj" />
+  </ItemGroup>
+</Project>

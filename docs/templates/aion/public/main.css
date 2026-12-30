@@ -1,0 +1,144 @@
+/* Excribe blue palette. Keep DocFX's automatic and explicit theme selection. */
+:root, [data-bs-theme="light"] {
+  --aion-bg: #e6efff;
+  --aion-bg-rgb: 230, 239, 255;
+  --aion-surface: #ffffff;
+  --aion-surface-alt: #f3f7ff;
+  --aion-text: #101d39;
+  --aion-text-rgb: 16, 29, 57;
+  --aion-muted: #394967;
+  --aion-muted-rgb: 57, 73, 103;
+  --aion-border: #344f8a40;
+  --aion-border-rgb: 52, 79, 138;
+  --aion-accent: #2754bb;
+  --aion-accent-rgb: 39, 84, 187;
+  --aion-hover: #1556aa;
+  --aion-hover-rgb: 21, 86, 170;
+  --aion-hero: #f3f7ff;
+  --aion-hero-text: #101d39;
+  --aion-button: #3869ed;
+  --aion-button-text: #ffffff;
+  --aion-code: var(--aion-surface);
+  --aion-code-text: #1556aa;
+  --aion-keyword: #7938b3;
+  --aion-string: #006955;
+  --aion-value: #a64009;
+  --aion-comment: #536580;
+}
+
+[data-bs-theme="dark"] {
+  --aion-bg: #030612;
+  --aion-bg-rgb: 3, 6, 18;
+  --aion-surface: #0d1426;
+  --aion-surface-alt: #151f37;
+  --aion-text: #f8faff;
+  --aion-text-rgb: 248, 250, 255;
+  --aion-muted: #bac6df;
+  --aion-muted-rgb: 186, 198, 223;
+  --aion-border: #b6caff38;
+  --aion-border-rgb: 182, 202, 255;
+  --aion-accent: #8ebeff;
+  --aion-accent-rgb: 142, 190, 255;
+  --aion-hover: #b6caff;
+  --aion-hover-rgb: 182, 202, 255;
+  --aion-hero: #0e172c;
+  --aion-hero-text: #f8faff;
+  --aion-button: #3869ed;
+  --aion-button-text: #ffffff;
+  --aion-code: var(--aion-surface);
+  --aion-code-text: #91c6ff;
+  --aion-keyword: #d6afff;
+  --aion-string: #8be4c8;
+  --aion-value: #ffbf8f;
+  --aion-comment: #9aaec9;
+}
+
+:root, [data-bs-theme] {
+  --bs-body-bg: var(--aion-bg);
+  --bs-body-bg-rgb: var(--aion-bg-rgb);
+  --bs-body-color: var(--aion-text);
+  --bs-body-color-rgb: var(--aion-text-rgb);
+  --bs-emphasis-color: var(--aion-text);
+  --bs-emphasis-color-rgb: var(--aion-text-rgb);
+  --bs-secondary-color: var(--aion-muted);
+  --bs-secondary-color-rgb: var(--aion-muted-rgb);
+  --bs-secondary-bg: var(--aion-surface-alt);
+  --bs-tertiary-bg: var(--aion-surface);
+  --bs-border-color: var(--aion-border);
+  --bs-border-color-rgb: var(--aion-border-rgb);
+  --bs-link-color: var(--aion-accent);
+  --bs-link-color-rgb: var(--aion-accent-rgb);
+  --bs-link-hover-color: var(--aion-hover);
+  --bs-link-hover-color-rgb: var(--aion-hover-rgb);
+  --bs-primary: var(--aion-accent);
+  --bs-primary-rgb: var(--aion-accent-rgb);
+  --bs-focus-ring-color: rgba(var(--aion-accent-rgb), .35);
+  --bs-code-color: var(--aion-code-text);
+}
+
+#logo { width: 34px; margin-right: .4rem }
+.navbar-brand { font-weight: 650; font-size: 1rem }
+header, footer { background-color: var(--aion-surface) }
+.navbar-brand:hover, .navbar-brand:focus { color: var(--aion-accent) }
+.toc a.active, .affix a.active { color: var(--aion-accent); font-weight: 600 }
+.form-control { background-color: var(--aion-surface); color: var(--aion-text) }
+.form-control:focus {
+  background-color: var(--aion-surface);
+  color: var(--aion-text);
+  border-color: var(--aion-accent);
+  box-shadow: 0 0 0 .2rem rgba(var(--aion-accent-rgb), .25);
+}
+:focus-visible { outline-color: var(--aion-accent) }
+::selection { background: var(--aion-accent); color: var(--aion-surface) }
+
+/* Map DocFX's Highlight.js tokens to the Excribe blog's syntax palette. */
+pre, [data-bs-theme] pre code.hljs { background: var(--aion-code); color: var(--aion-text) }
+[data-bs-theme] pre code.hljs { padding: 1rem; border-radius: .65rem; border: 1px solid var(--aion-border) }
+[data-bs-theme] pre .hljs :is(.hljs-keyword, .hljs-operator, .hljs-meta) { color: var(--aion-keyword) }
+[data-bs-theme] pre .hljs :is(.hljs-string, .hljs-char, .hljs-regexp) { color: var(--aion-string) }
+[data-bs-theme] pre .hljs :is(.hljs-title, .hljs-property, .hljs-type, .hljs-built_in, .hljs-section, .hljs-attr) {
+  color: var(--aion-code-text);
+}
+[data-bs-theme] pre .hljs :is(.hljs-number, .hljs-literal, .hljs-variable, .hljs-params) { color: var(--aion-value) }
+[data-bs-theme] pre .hljs-comment { color: var(--aion-comment); font-style: italic }
+
+.hero, .sample { display: grid; align-items: center; gap: 5%; grid-template-columns: 1fr 1fr; margin: 3rem 0 }
+.hero {
+  background: var(--aion-hero);
+  color: var(--aion-hero-text);
+  border: 1px solid var(--aion-border);
+  border-radius: 1.6rem;
+  padding: 5%;
+}
+.hero img, .demo img, .demo iframe { width: 100% }
+.hero small { color: var(--aion-accent); font: bold .82rem monospace; letter-spacing: .12em }
+.hero h1 { font-size: clamp(3.6rem, 7vw, 6.6rem); font-weight: 720; letter-spacing: -.065em; margin: .4rem 0 }
+.hero p { font-size: clamp(1.05rem, 1.6vw, 1.35rem); line-height: 1.5 }
+.hero nav { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.6rem }
+.hero nav a {
+  background: var(--aion-surface);
+  color: var(--aion-text);
+  border: 1px solid var(--aion-border);
+  padding: .72rem 1rem;
+  text-decoration: none;
+  font-weight: 600;
+  border-radius: .6rem;
+}
+.hero nav a:first-child {
+  color: var(--aion-button-text);
+  background: var(--aion-button);
+  border-color: var(--aion-button);
+}
+.hero nav a:hover { text-decoration: underline }
+.sample { grid-template-columns: 35% 60%; padding: 0 4% }
+.sample > div { min-width: 0 }
+.sample pre { border-radius: 1rem; padding: 1.4rem; overflow: auto }
+.demo button { display: block; position: relative; border: 0; padding: 0; background: transparent }
+.demo span { position: absolute; inset: 45% auto auto 30%; background: var(--aion-button); color: var(--aion-button-text); padding: .8rem }
+.demo iframe { aspect-ratio: 16/9; border: none }
+@media (max-width: 900px) {
+  .hero, .sample { grid-template-columns: 100%; gap: 1.5rem; margin: 1.4rem 0 }
+  .hero { padding: 7% }
+  .hero nav a { font-size: .9rem; padding: .6rem }
+  .sample { padding: 0 }
+}

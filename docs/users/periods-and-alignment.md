@@ -2,7 +2,7 @@
 
 The `Granularity` enum defines the time granularity of a series. It controls how timestamps are validated, how slot indices are computed, and how aggregation buckets are formed.
 
-See the [Granularity reference](xref:Chrono.Granularity) for the complete list.
+See the [Granularity reference](xref:Aion.Granularity) for the complete list.
 
 The tables below describe the default UTC grid. Supply `timeZone:` to a factory or bounded constructor to use the [local calendar](aggregation.md#local-calendars-and-reusable-plans) from half-days onward. Local grids require strict alignment and reject `AlignMode.Truncate`. A Berlin daily series accepts both 2026-03-28 23:00Z and 2026-03-29 22:00Z as consecutive starts. Advance by local calendar boundaries instead of adding 24 hours.
 

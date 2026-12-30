@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../examples/Workbench/Chrono.Workbench.Persistence/Chrono.Workbench.Persistence.csproj" />
-  </ItemGroup>
-</Project>

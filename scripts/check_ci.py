@@ -68,12 +68,12 @@ def check_release(workflow):
 
 
 def check_test_projects():
-    solution = ET.parse("Chrono.slnx")
+    solution = ET.parse("Aion.slnx")
     included = {Path(p.attrib["Path"].replace("\\", "/")) for p in solution.iter("Project")}
     projects = Path("tests").rglob("*.csproj")
     missing = {p for p in projects if not {"bin", "obj"}.intersection(p.parts)} - included
     if missing:
-        raise ValueError(f"Add test projects to Chrono.slnx so CI runs them: {sorted(map(str, missing))}")
+        raise ValueError(f"Add test projects to Aion.slnx so CI runs them: {sorted(map(str, missing))}")
 
 
 if __name__ == "__main__":
