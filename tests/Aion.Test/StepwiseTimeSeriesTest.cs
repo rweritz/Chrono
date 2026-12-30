@@ -66,16 +66,16 @@ public class StepwiseTimeSeriesTest
     }
 
     [Fact]
-    public void Truncate_ShouldFloorBothBoundsAndWritesBeforeTheEpoch()
+    public void FloorTo_ShouldFloorBothBoundsAndWritesBeforeTheEpoch()
     {
-        var series = new StepwiseTimeSeries<int>(Granularity.Hour, _start.AddMinutes(-1), _start.AddMinutes(1), 3,
-            AlignMode.Truncate);
-        series[_start.AddMinutes(-65)] = 6;
-        series.SetSegment(_start.AddMinutes(65), _start.AddMinutes(130), 8);
+        var series = new StepwiseTimeSeries<int>(Granularity.Hour,
+            _start.AddMinutes(-1).FloorTo(Granularity.Hour), _start.AddMinutes(1).FloorTo(Granularity.Hour), 3);
+        series[_start.AddMinutes(-65).FloorTo(Granularity.Hour)] = 6;
+        series.SetSegment(_start.AddMinutes(65).FloorTo(Granularity.Hour), _start.AddMinutes(130).FloorTo(Granularity.Hour), 8);
         series.LogicalRangeStart.Should().Be(_start.AddHours(-2));
         series.LogicalRangeEnd.Should().Be(_start.AddHours(1));
         series.Select(p => p.Value).Should().Equal(6, 3, 3, 8);
-        series[_start.AddMinutes(-61)].Should().Be(6);
+        series[_start.AddMinutes(-61).FloorTo(Granularity.Hour)].Should().Be(6);
     }
 
     [Fact]

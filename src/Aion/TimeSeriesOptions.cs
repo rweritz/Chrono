@@ -16,8 +16,6 @@ public sealed record TimeSeriesOptions
 {
     /// <summary>The storage preference on a regular grid. Defaults to Performance.</summary>
     public TimeSeriesProfile Profile { get; init; } = TimeSeriesProfile.Performance;
-    /// <summary>Input alignment for point and segment operations. Defaults to Strict.</summary>
-    public AlignMode AlignMode { get; init; } = AlignMode.Strict;
     /// <summary>An optional, nonnegative hint for the initial storage allocation.</summary>
     public int Capacity { get; init; }
 }

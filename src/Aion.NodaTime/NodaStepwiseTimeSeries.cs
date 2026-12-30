@@ -27,17 +27,11 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
 {
     internal StepwiseTimeSeries<T> Source { get; }
 
-    /// <summary>Fills the inclusive logical range with the initial value on the specified UTC grid.</summary>
-    public NodaStepwiseTimeSeries(Granularity period, Instant logicalRangeStart, Instant logicalRangeEnd,
-        T initialValue, AlignMode alignMode = AlignMode.Strict)
-        : this(new StepwiseTimeSeries<T>(period, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd), initialValue, alignMode)) { }
-
     /// <summary>Fills the inclusive range using elapsed UTC slots through the hour and strict local boundaries thereafter.</summary>
-    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public NodaStepwiseTimeSeries(Granularity period, Instant logicalRangeStart, Instant logicalRangeEnd,
-        T initialValue, AlignMode alignMode = AlignMode.Strict, DateTimeZone? timeZone = null)
+        T initialValue, DateTimeZone? timeZone = null)
         : this(new StepwiseTimeSeries<T>(period, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd),
-            initialValue, alignMode, NodaCalendar.For(timeZone))) { }
+            initialValue, NodaCalendar.For(timeZone))) { }
 
     internal NodaStepwiseTimeSeries(StepwiseTimeSeries<T> source)
     {
@@ -55,8 +49,6 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
 
     /// <inheritdoc/>
     public Granularity Period => Source.Period;
-    /// <inheritdoc/>
-    public AlignMode AlignMode => Source.AlignMode;
     /// <inheritdoc/>
     public TimeSeriesProfile Profile => Source.Profile;
     /// <inheritdoc/>

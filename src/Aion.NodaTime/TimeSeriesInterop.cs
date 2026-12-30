@@ -54,7 +54,7 @@ public static class TimeSeriesInterop
         var zone = source.TimeZone ?? throw MissingRules();
         var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, TimeZoneInfo.Utc)
             ? null : new NativeCalendar(zone, source.CalendarVersion);
-        return new(Copy(source.Period, source.AlignMode, source.Profile, source.CalendarId, calendar,
+        return new(Copy(source.Period, source.Profile, source.CalendarId, calendar,
             source.GetUtcPoints()));
     }
 
@@ -76,7 +76,7 @@ public static class TimeSeriesInterop
         var zone = source.TimeZone ?? throw MissingRules();
         var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, DateTimeZone.Utc)
             ? null : new NodaCalendar(zone, source.CalendarVersion);
-        return Copy(source.Period, source.AlignMode, source.Profile, source.CalendarId, calendar,
+        return Copy(source.Period, source.Profile, source.CalendarId, calendar,
             source.GetPoints().Select(point =>
                 new TimeSeriesPoint<T>(InstantConversion.ToNative(point.Timestamp), point.Value)));
     }
@@ -84,21 +84,19 @@ public static class TimeSeriesInterop
     private static NotSupportedException MissingRules() =>
         new("A third-party calendar requires a typed zone matching the declared identifier.");
 
-    private static TimeSeries<T> Copy<T>(Granularity period, AlignMode alignment, TimeSeriesProfile profile,
+    private static TimeSeries<T> Copy<T>(Granularity period, TimeSeriesProfile profile,
         string? calendarId, SeriesCalendar? calendar, IEnumerable<TimeSeriesPoint<T>> points)
         where T : struct, INumber<T>
     {
         if (calendarId is not null && calendarId != calendar?.Id)
             throw MissingRules();
-        var copy = new TimeSeries<T>(period, profile, alignment, 0, calendar);
+        var copy = new TimeSeries<T>(period, profile, 0, calendar);
         DateTimeOffset? previous = null;
         foreach (var point in points)
         {
             // Set validates strict grids, including local calendar boundaries.
-            // A truncating source must still enumerate its actual aligned keys.
-            if (point.Timestamp <= previous ||
-                (alignment == AlignMode.Truncate && !PeriodGrid.IsAligned(point.Timestamp, period)))
-                throw new ArgumentException("Expected strictly ordered, aligned observations.", nameof(points));
+            if (point.Timestamp <= previous)
+                throw new ArgumentException("Expected strictly ordered observations.", nameof(points));
             copy.Set(point.Timestamp, point.Value);
             previous = point.Timestamp;
         }
@@ -112,7 +110,6 @@ public static class TimeSeriesInterop
         internal NodaTimeSeries<T> Source { get; } = source;
         public Granularity Period => Source.Period;
         public TimeSeriesProfile Profile => Source.Profile;
-        public AlignMode AlignMode => Source.AlignMode;
         public string? CalendarId => Source.CalendarId;
         public string? CalendarVersion => Source.CalendarVersion;
         public int Count => Source.Count;
@@ -133,7 +130,6 @@ public static class TimeSeriesInterop
         IReadOnlyTimeSeries<T> ISeriesView<T>.Data => Source;
         public Granularity Period => Source.Period;
         public TimeSeriesProfile Profile => Source.Profile;
-        public AlignMode AlignMode => Source.AlignMode;
         public string? CalendarId => Source.CalendarId;
         public string? CalendarVersion => Source.CalendarVersion;
         public int Count => Source.Count;

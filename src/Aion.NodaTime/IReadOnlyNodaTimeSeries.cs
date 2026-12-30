@@ -19,8 +19,6 @@ public interface IReadOnlyNodaTimeSeries<T> where T : struct, INumber<T>
     Granularity Period { get; }
     /// <summary>The requested storage profile.</summary>
     TimeSeriesProfile Profile => TimeSeriesProfile.Performance;
-    /// <summary>How input timestamps are aligned.</summary>
-    AlignMode AlignMode => AlignMode.Strict;
     /// <summary>The series zone, UTC by default, or null if the provider cannot supply a NodaTime zone.</summary>
     DateTimeZone? TimeZone => CalendarId is null ? DateTimeZone.Utc : null;
     /// <summary>Calendar identifier for zoned results, if present.</summary>
@@ -34,8 +32,10 @@ public interface IReadOnlyNodaTimeSeries<T> where T : struct, INumber<T>
     /// <summary>Latest observation. Throws InvalidOperationException if empty.</summary>
     Instant MaxDate { get; }
     /// <summary>Returns true for present observations, false and zero for gaps.</summary>
+    /// <exception cref="ArgumentException">The timestamp is off the regular grid.</exception>
     bool TryGetValue(Instant timestamp, out T value);
     /// <summary>Reads one observation. Missing timestamps throw KeyNotFoundException.</summary>
+    /// <exception cref="ArgumentException">The timestamp is off the regular grid.</exception>
     T this[Instant timestamp] { get; }
     /// <summary>Enumerates observations in ascending order, skipping gaps.</summary>
     IEnumerable<NodaTimeSeriesPoint<T>> GetPoints();

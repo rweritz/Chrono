@@ -50,7 +50,7 @@ public class StorageArithmeticTest
     [Fact]
     public void Division_ShouldPreserveGapsAndReturnIndependentStorage()
     {
-        var a = TimeSeries<int>.Create(Granularity.Hour, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
+        var a = TimeSeries<int>.Create(Granularity.Hour);
         var b = TimeSeries<int>.Create(Granularity.Hour);
         a[Hour(-2)] = 12;
         a[Hour(70)] = 27;
@@ -58,7 +58,6 @@ public class StorageArithmeticTest
         b[Hour(70)] = 3;
 
         var result = TimeSeriesMath.Divide(a, b);
-        result.AlignMode.Should().Be(AlignMode.Strict);
         result.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(Hour(-2), 6),
             new TimeSeriesPoint<int>(Hour(70), 9));

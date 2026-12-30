@@ -84,7 +84,6 @@ public static class StepwiseSeriesInterop
         internal StepwiseTimeSeries<T> Source => source;
         IReadOnlyTimeSeries<T> ISeriesView<T>.Data => source;
         public Granularity Period => source.Period;
-        public AlignMode AlignMode => source.AlignMode;
         public TimeSeriesProfile Profile => source.Profile;
         public string? CalendarId => source.CalendarId;
         public string? CalendarVersion => source.CalendarVersion;
@@ -109,7 +108,6 @@ public static class StepwiseSeriesInterop
     {
         internal NodaStepwiseTimeSeries<T> Source => source;
         public Granularity Period => source.Period;
-        public AlignMode AlignMode => source.AlignMode;
         public TimeSeriesProfile Profile => source.Profile;
         public string? CalendarId => source.CalendarId;
         public string? CalendarVersion => source.CalendarVersion;

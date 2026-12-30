@@ -29,8 +29,6 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     /// <inheritdoc/>
     public Granularity Period => Data.Period;
     /// <inheritdoc/>
-    public AlignMode AlignMode => Data.AlignMode;
-    /// <inheritdoc/>
     public TimeSeriesProfile Profile => Data.Profile;
     /// <inheritdoc/>
     public TimeZoneInfo? TimeZone => Data.TimeZone;
