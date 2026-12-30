@@ -2,6 +2,16 @@
 
 Thank you for your interest in contributing to Aion! This guide explains how to contribute effectively and how our automated release pipeline works.
 
+## Core API design
+
+Keep the public API of the `Aion` package minimal and domain-agnostic. When proposing or reviewing a public type, member or option, ask three questions.
+
+1. **What does it guarantee?** Describe the time series behavior callers can rely on across domains. Keep storage details internal.
+2. **Can callers express it clearly today?** Prefer existing operations, generic metadata and standard .NET collections when they already cover the use case.
+3. **Who owns the rules?** Keep formula syntax in `Aion.Formulas` and Workbench identity and persistence rules in Workbench. For example, adding two series should require no formula alias or Workbench ID.
+
+Apply the same questions when revisiting existing APIs. If simplifying a published contract would break callers, document the migration and plan the change for a breaking release.
+
 ## Development Setup
 
 ### Prerequisites

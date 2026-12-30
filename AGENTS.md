@@ -1,5 +1,9 @@
 # Agent Instructions
 
+## Project principle
+
+Keep the public Core API minimal and domain-agnostic. Before adding a public type, member or option to `Aion`, explain the general time series need and why existing APIs fall short. Keep application policies in the consuming app or companion package. Apply the [Core API design questions](CONTRIBUTING.md#core-api-design) during implementation and review.
+
 ## Build & Test Commands
 
 ```bash

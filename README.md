@@ -2,6 +2,8 @@
 
 A high-performance time series library for .NET, built on .NET 10 and `System.Numerics.INumber<T>` for full generic math support. Aion provides efficient storage, arithmetic, and aggregation of time-aligned numeric data.
 
+**A minimal, domain-agnostic Core API is a primary design goal.** Aion handles observations, time grids and numeric operations. Applications decide what a series represents. You can calculate with a series directly or use `WithMetadata` to attach your own identifiers, units and labels.
+
 [Run Aion Workbench locally](docs/users/workbench.md) to import CSV data, calculate formulas and compare versions on saved sheets. See the [release checks and scale measurements](docs/validation/README.md) for reproducible validation.
 
 ## Features
