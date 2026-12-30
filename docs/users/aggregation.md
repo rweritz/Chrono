@@ -28,17 +28,21 @@ A UTC offset identifies an instant. A named zone also supplies the rules for the
 
 ```csharp
 var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
-var readings = TimeSeries<decimal>.Create(Granularity.Hour);
+var readings = TimeSeries<decimal>.Create(Granularity.Hour, timeZone: berlin);
 var first = new DateTimeOffset(2026, 3, 28, 23, 0, 0, TimeSpan.Zero);
 readings.SetSegment(first, first.AddHours(23), 1m);
-var daily = readings.Sum(Granularity.Day, berlin);
-Console.WriteLine(daily[first]); // 23
+var daily = readings.Sum(Granularity.Day);
+var local = daily.GetPoints().Single();    // 2026-03-29 00:00 +01:00
+var utc = daily.GetUtcPoints().Single();   // 2026-03-28 23:00 +00:00
+Console.WriteLine(daily.GetValues().Single()); // 23
 
-var plan = readings.CreateAggregationPlan(Granularity.Day, berlin);
+var plan = readings.CreateAggregationPlan(Granularity.Day);
 var counts = readings.Count(plan);
 var means = readings.Average(plan);
 var monthly = daily.Sum(Granularity.Month);
 ```
+
+For readings created without a zone, `readings.Sum(Granularity.Day, berlin)` gives the same local result and leaves the input in UTC. Reading either projection preserves the calendar for the monthly roll-up.
 
 A plan is immutable. Reuse it across profiles, numeric types, custom aggregators and independently read series with the same `Period`, `AlignMode`, source calendar rules and inclusive `MinDate` and `MaxDate`. Empty plans require empty inputs. Values and gaps may change inside the window. Build another plan when an endpoint moves. A plan captures no values or observation indices. The caller must synchronize writes to a series or its live views.
 

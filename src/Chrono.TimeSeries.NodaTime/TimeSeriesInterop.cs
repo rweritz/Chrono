@@ -19,10 +19,9 @@ public static class TimeSeriesInterop
         where T : struct, INumber<T> => source switch
     {
         null => throw new ArgumentNullException(nameof(source)),
-        IMetadataView<T> view => view.Data.AsNodaTimeSeries(),
         IReadOnlyStepwiseTimeSeries<T> bounded => bounded.AsNodaTimeSeries(),
+        ISeriesView<T> view => view.Data.AsNodaTimeSeries(),
         TimeSeries<T> series => new ReadOnlyNodaView<T>(series.AsNodaTimeSeries()),
-        ReadOnlyNativeView<T> view => new ReadOnlyNodaView<T>(view.Source.AsNodaTimeSeries()),
         _ => throw new NotSupportedException("A live view requires Chrono storage. Use ToNodaTimeSeries to copy.")
     };
 
@@ -41,17 +40,22 @@ public static class TimeSeriesInterop
     public static NodaTimeSeries<T> ToNodaTimeSeries<T>(this IReadOnlyTimeSeries<T> source) where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(source);
-        if (source is IMetadataView<T> viewWithMetadata)
-            return viewWithMetadata.Data.ToNodaTimeSeries();
+        if (source is ISeriesView<T> nativeView)
+            return nativeView.Data.ToNodaTimeSeries();
         var owner = source switch
         {
             TimeSeries<T> series => series,
-            ReadOnlyNativeView<T> view => view.Source,
             IReadOnlyStepwiseTimeSeries<T> bounded => StepwiseSeriesInterop.TryGetStorage(bounded),
             _ => null
         };
-        return new(owner?.Snapshot() ?? Copy(source.Period, source.AlignMode, source.Profile,
-            source.CalendarId, source.GetPoints()));
+        if (owner is not null)
+            return new(owner.Snapshot());
+
+        var zone = source.TimeZone ?? throw MissingRules();
+        var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, TimeZoneInfo.Utc)
+            ? null : new NativeCalendar(zone, source.CalendarVersion);
+        return new(Copy(source.Period, source.AlignMode, source.Profile, source.CalendarId, calendar,
+            source.GetUtcPoints()));
     }
 
     /// <summary>Copies observations, grid and calendar rules into an independent native series.</summary>
@@ -66,21 +70,34 @@ public static class TimeSeriesInterop
             IReadOnlyNodaStepwiseTimeSeries<T> bounded => StepwiseSeriesInterop.TryGetStorage(bounded),
             _ => null
         };
-        return owner?.Snapshot() ?? Copy(source.Period, source.AlignMode, source.Profile,
-            source.CalendarId, source.GetPoints().Select(point =>
+        if (owner is not null)
+            return owner.Snapshot();
+
+        var zone = source.TimeZone ?? throw MissingRules();
+        var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, DateTimeZone.Utc)
+            ? null : new NodaCalendar(zone, source.CalendarVersion);
+        return Copy(source.Period, source.AlignMode, source.Profile, source.CalendarId, calendar,
+            source.GetPoints().Select(point =>
                 new TimeSeriesPoint<T>(InstantConversion.ToNative(point.Timestamp), point.Value)));
     }
 
+    private static NotSupportedException MissingRules() =>
+        new("A third-party calendar requires a typed zone matching the declared identifier.");
+
     private static TimeSeries<T> Copy<T>(Granularity period, AlignMode alignment, TimeSeriesProfile profile,
-        string? calendarId, IEnumerable<TimeSeriesPoint<T>> points) where T : struct, INumber<T>
+        string? calendarId, SeriesCalendar? calendar, IEnumerable<TimeSeriesPoint<T>> points)
+        where T : struct, INumber<T>
     {
-        if (calendarId is not null)
-            throw new NotSupportedException("Cannot reconstruct third-party calendar rules from an identifier.");
-        var copy = TimeSeries<T>.Create(period, new TimeSeriesOptions { Profile = profile, AlignMode = alignment });
+        if (calendarId is not null && calendarId != calendar?.Id)
+            throw MissingRules();
+        var copy = new TimeSeries<T>(period, profile, alignment, 0, calendar);
         DateTimeOffset? previous = null;
         foreach (var point in points)
         {
-            if (point.Timestamp <= previous || !PeriodGrid.IsAligned(point.Timestamp, period))
+            // Set validates strict grids, including local calendar boundaries.
+            // A truncating source must still enumerate its actual aligned keys.
+            if (point.Timestamp <= previous ||
+                (alignment == AlignMode.Truncate && !PeriodGrid.IsAligned(point.Timestamp, period)))
                 throw new ArgumentException("Expected strictly ordered, aligned observations.", nameof(points));
             copy.Set(point.Timestamp, point.Value);
             previous = point.Timestamp;
@@ -103,13 +120,17 @@ public static class TimeSeriesInterop
         public Instant MaxDate => Source.MaxDate;
         public T this[Instant timestamp] => Source[timestamp];
         public bool TryGetValue(Instant timestamp, out T value) => Source.TryGetValue(timestamp, out value);
+        public DateTimeZone? TimeZone => Source.TimeZone;
         public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => Source.GetPoints();
+        public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => Source.GetZonedPoints();
+        public IEnumerable<T> GetValues() => Source.GetValues();
     }
 
-    private sealed class ReadOnlyNativeView<T>(TimeSeries<T> source) : IReadOnlyTimeSeries<T>
+    private sealed class ReadOnlyNativeView<T>(TimeSeries<T> source) : IReadOnlyTimeSeries<T>, ISeriesView<T>
         where T : struct, INumber<T>
     {
-        internal TimeSeries<T> Source { get; } = source;
+        private TimeSeries<T> Source { get; } = source;
+        IReadOnlyTimeSeries<T> ISeriesView<T>.Data => Source;
         public Granularity Period => Source.Period;
         public TimeSeriesProfile Profile => Source.Profile;
         public AlignMode AlignMode => Source.AlignMode;
@@ -120,6 +141,9 @@ public static class TimeSeriesInterop
         public DateTimeOffset MaxDate => Source.MaxDate;
         public T this[DateTimeOffset timestamp] => Source[timestamp];
         public bool TryGetValue(DateTimeOffset timestamp, out T value) => Source.TryGetValue(timestamp, out value);
+        public TimeZoneInfo? TimeZone => Source.TimeZone;
         public IEnumerable<TimeSeriesPoint<T>> GetPoints() => Source.GetPoints();
+        public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => Source.GetUtcPoints();
+        public IEnumerable<T> GetValues() => Source.GetValues();
     }
 }

@@ -7,10 +7,10 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 ## Features
 
 - **Generic numeric types** — works with `int`, `double`, `decimal`, and any `INumber<T>` type
-- **Explicit observations** — create `TimeSeries<T>` for a regular UTC grid or exact irregular timestamps
+- **Explicit observations** — create `TimeSeries<T>` for a regular grid or exact irregular timestamps
 - **Three regular profiles** — use contiguous slots for speed or adaptive blocks for gaps and repeated values
 - **Segments and runs** — fill ranges, remove observations and enumerate adjacent equal values
-- **Period alignment** — one canonical UTC grid from 5 minutes to yearly, with Monday weeks and optional truncation (`AlignMode`)
+- **Period alignment** — UTC by default, with optional [local calendar boundaries](docs/users/aggregation.md#local-calendars-and-reusable-plans) from half-days onward
 - **Arithmetic operations** — element-wise Add, Subtract, Multiply, Divide between series, plus scalar operations
 - **SIMD-accelerated math** — vectorized fast paths for `double` and `int` operations
 - **Flexible aggregation** — Sum, Average, Min, Max, Count across time buckets (fixed and calendar-based)

@@ -9,7 +9,7 @@ public static class NodaTimeSeriesAggregation
     /// <summary>Resolves boundaries once for repeated aggregation on a compatible grid and window.</summary>
     public static AggregationPlan CreateAggregationPlan<T>(this NodaTimeSeries<T> source,
         Granularity targetPeriod, DateTimeZone? zone = null) where T : struct, INumber<T> =>
-        AggregationPlan.Create(source.Source, targetPeriod, zone is null ? null : new NodaCalendar(zone));
+        AggregationPlan.Create(source.Source, targetPeriod, NodaCalendar.For(zone));
 
     /// <summary>Applies an aggregator to each nonempty bucket using the series calendar.</summary>
     public static NodaTimeSeries<TOut> Aggregate<TIn, TOut, TAggregator>(

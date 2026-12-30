@@ -11,20 +11,32 @@ public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
     AlignMode AlignMode => AlignMode.Strict;
     /// <summary>Preferred storage for a copy.</summary>
     TimeSeriesProfile Profile => TimeSeriesProfile.Performance;
+    /// <summary>UTC by default. Null when the retained rules have no native zone.</summary>
+    TimeZoneInfo? TimeZone => CalendarId is null ? TimeZoneInfo.Utc : null;
     /// <summary>Retained calendar zone, or null for a canonical UTC grid.</summary>
     string? CalendarId => null;
     /// <summary>Provider rule version when available.</summary>
     string? CalendarVersion => null;
     /// <summary>The number of present observations, including zero values.</summary>
     int Count { get; }
-    /// <summary>The earliest observation. Throws InvalidOperationException if empty.</summary>
+    /// <summary>The earliest observation with the series offset at that instant.</summary>
+    /// <exception cref="InvalidOperationException">The series is empty.</exception>
+    /// <exception cref="ArgumentException">The local timestamp cannot be represented exactly.</exception>
     DateTimeOffset MinDate { get; }
-    /// <summary>The latest observation. Throws InvalidOperationException if empty.</summary>
+    /// <summary>The latest observation with the series offset at that instant.</summary>
+    /// <exception cref="InvalidOperationException">The series is empty.</exception>
+    /// <exception cref="ArgumentException">The local timestamp cannot be represented exactly.</exception>
     DateTimeOffset MaxDate { get; }
     /// <summary>Returns true for a present observation. Missing timestamps yield false and zero.</summary>
     bool TryGetValue(DateTimeOffset timestamp, out T value);
     /// <summary>Reads a single observation. Missing timestamps throw KeyNotFoundException.</summary>
     T this[DateTimeOffset timestamp] { get; }
-    /// <summary>Enumerates all observations in ascending UTC order, skipping gaps.</summary>
+    /// <summary>Enumerates observations in instant order with the series offset at each instant.
+    /// Throws ArgumentException if a local timestamp cannot be represented exactly.</summary>
     IEnumerable<TimeSeriesPoint<T>> GetPoints();
+    /// <summary>Enumerates observations with offset zero, skipping gaps.</summary>
+    IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() =>
+        GetPoints().Select(p => new TimeSeriesPoint<T>(p.Timestamp.ToUniversalTime(), p.Value));
+    /// <summary>Enumerates present values in instant order, including zeros.</summary>
+    IEnumerable<T> GetValues() => GetPoints().Select(p => p.Value);
 }

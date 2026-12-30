@@ -16,7 +16,7 @@ public static class TimeSeriesAggregation
     /// <summary>Resolves boundaries once for repeated aggregation on a compatible grid and window.</summary>
     public static AggregationPlan CreateAggregationPlan<T>(this TimeSeries<T> source,
         Granularity targetPeriod, TimeZoneInfo? zone = null) where T : struct, INumber<T> =>
-        AggregationPlan.Create(source, targetPeriod, zone is null ? null : new NativeCalendar(zone));
+        AggregationPlan.Create(source, targetPeriod, NativeCalendar.For(zone));
 
     /// <summary>Runs a custom aggregator using the requested calendar.</summary>
     public static TimeSeries<TOut> Aggregate<TIn, TOut, TAggregator>(

@@ -9,28 +9,37 @@ internal sealed class NodaCalendar : SeriesCalendar
     // return different instances, compare offsets over Chrono's entire range.
     private static readonly ZoneEqualityComparer _rules =
         ZoneEqualityComparer.ForInterval(new Interval(NodaConstants.BclEpoch, Instant.MaxValue));
-    private readonly DateTimeZone _zone;
 
-    internal NodaCalendar(DateTimeZone zone)
+    internal static DateTimeZone? ZoneFor(SeriesCalendar? calendar) =>
+        calendar is null ? DateTimeZone.Utc : (calendar as NodaCalendar)?.Zone;
+
+    internal DateTimeZone Zone { get; }
+
+    internal static NodaCalendar? For(DateTimeZone? zone) => zone is null ? null : new(zone);
+
+    internal NodaCalendar(DateTimeZone zone, string? version = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        _zone = zone;
+        Zone = zone;
+        Version = version;
         // An arbitrary provider may use exactly the same ID with different rules.
-        if (ReferenceEquals(zone, DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone.Id)))
+        if (version is null && ReferenceEquals(zone, DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone.Id)))
             Version = DateTimeZoneProviders.Tzdb.VersionId;
     }
 
-    internal override bool IsUtc => _zone.MinOffset == Offset.Zero && _zone.MaxOffset == Offset.Zero;
-    internal override string Id => _zone.Id;
+    internal override bool IsUtc => Zone.MinOffset == Offset.Zero && Zone.MaxOffset == Offset.Zero;
+    internal override string Id => Zone.Id;
     internal override string? Version { get; }
 
-    internal override DateTime ToLocal(DateTimeOffset instant) =>
-        new(instant.UtcTicks + _zone.GetUtcOffset(InstantConversion.ToInstant(instant)).Ticks,
-            DateTimeKind.Unspecified);
+    internal override TimeSpan GetOffset(DateTimeOffset instant) =>
+        Zone.GetUtcOffset(InstantConversion.FromUtcTicks(instant.UtcTicks)).ToTimeSpan();
 
-    internal override DateTimeOffset Resolve(DateTime local)
+    protected override DateTimeOffset Resolve(long wall)
     {
-        var mapping = _zone.MapLocal(LocalDateTime.FromDateTime(local));
+        if (wall < 0 || wall > DateTime.MaxValue.Ticks)
+            return base.Resolve(wall);
+
+        var mapping = Zone.MapLocal(LocalDateTime.FromDateTime(new DateTime(wall, DateTimeKind.Unspecified)));
         // AtLeniently would shift a skipped time by the duration of the gap,
         // which need not begin exactly at the requested boundary.
         if (mapping.Count == 0)
@@ -38,10 +47,10 @@ internal sealed class NodaCalendar : SeriesCalendar
 
         // EarlyInterval covers both unique and ambiguous mappings. Construct
         // UTC ticks directly to range-check a successor beyond year 9999.
-        return new DateTimeOffset(local.Ticks - mapping.EarlyInterval.WallOffset.Ticks, TimeSpan.Zero);
+        return new DateTimeOffset(wall - mapping.EarlyInterval.WallOffset.Ticks, TimeSpan.Zero);
     }
 
     internal override bool SameRules(SeriesCalendar other) =>
         other is NodaCalendar calendar &&
-        (ReferenceEquals(_zone, calendar._zone) || _rules.Equals(_zone, calendar._zone));
+        (ReferenceEquals(Zone, calendar.Zone) || _rules.Equals(Zone, calendar.Zone));
 }
