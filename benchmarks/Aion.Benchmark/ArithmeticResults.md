@@ -1,7 +1,7 @@
 # TimeSeriesMath benchmarks
 
-These historical results compare `f35702b` with [PR #106](https://github.com/rweritz/Chrono/pull/106), before slot storage was unified. Both builds ran the same
-[16 BenchmarkDotNet cases](https://github.com/rweritz/Chrono/blob/5492e09/benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticBenchmarks.cs) in Release mode on one
+These historical results compare `f35702b` with [PR #106](https://github.com/rweritz/Aion/pull/106), before slot storage was unified. Both builds ran the same
+[16 BenchmarkDotNet cases](https://github.com/rweritz/Aion/blob/5492e09/benchmarks/Chrono.TimeSeries.Benchmark/ArithmeticBenchmarks.cs) in Release mode on one
 AMD EPYC 9V74 host with .NET 10.0.4, SDK 10.0.104, 256-bit vectors and
 workstation GC. The two runs were sequential, with no concurrent builds.
 

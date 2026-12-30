@@ -22,7 +22,7 @@ Aion starts at 0.1.0 with new package IDs. The [Chrono release history](CHANGELO
 
 ## Quick Start
 
-[Stable documentation](https://rweritz.github.io/Chrono/) · [Unreleased preview](https://rweritz.github.io/Chrono/preview/)
+[Stable documentation](https://rweritz.github.io/Aion/) · [Unreleased preview](https://rweritz.github.io/Aion/preview/)
 
 To install the first Aion release in a .NET 10 project, run the first command and add either optional package as needed.
 

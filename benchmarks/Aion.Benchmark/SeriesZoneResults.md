@@ -1,6 +1,6 @@
 # Series zone projection measurements
 
-Issue [#126](https://github.com/rweritz/Chrono/issues/126) compares the implementation from [#125](https://github.com/rweritz/Chrono/pull/125) at `e858603` with the fused iterator. Both builds use .NET 10.0.4, SDK 10.0.104, Release, Linux x64, CPU 2 on a Xeon Platinum 8573C, and `DOTNET_TieredCompilation=0`.
+Issue [#126](https://github.com/rweritz/Aion/issues/126) compares the implementation from [#125](https://github.com/rweritz/Aion/pull/125) at `e858603` with the fused iterator. Both builds use .NET 10.0.4, SDK 10.0.104, Release, Linux x64, CPU 2 on a Xeon Platinum 8573C, and `DOTNET_TieredCompilation=0`.
 
 Each `SeriesZoneBenchmarks` method processes the same 8,760 readings starting at midnight UTC on January 1, 2026. Irregular readings include the original 17-tick increment. The Berlin traversals consume the offset of every returned typed point. The year includes both transitions.
 

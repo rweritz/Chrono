@@ -27,7 +27,7 @@ def release_label(key):
 
 
 STABLE = max(RELEASES, key=release_key)
-GITHUB = "https://github.com/rweritz/Chrono"
+GITHUB = "https://github.com/rweritz/Aion"
 
 
 def read(path):
@@ -68,7 +68,7 @@ def legacy_site(docs, tag, version):
     config = json.loads(read(DOCS / "docfx.json"))
     metadata = config["build"]["globalMetadata"]
     for key in ("_appTitle", "_appName", "_appFooter"):
-        metadata[key] = metadata[key].replace("Aion", "Chrono")
+        metadata[key] = metadata[key].replace("Aion", "Chrono", 1)
     config["metadata"][0]["src"][0]["files"] = ["Chrono.TimeSeries/Chrono.TimeSeries.csproj"]
     write(docs / "docfx.json", json.dumps(config))
     for folder in ("templates", "media"):
@@ -116,7 +116,7 @@ These releases predate the Lean reference checks. Results depend on hardware and
     hero = hero.replace('xref:Aion"', 'xref:Chrono.TimeSeries"')
     hero = hero.replace("using Aion;", "using Chrono.TimeSeries;")
     hero = hero.replace("TimeSeries<double>.Create", "new FixedSlotTimeSeries<double>")
-    hero = hero.replace("Aion", "Chrono")
+    hero = hero.replace("with Aion for", "with Chrono for").replace("<h1>Aion</h1>", "<h1>Chrono</h1>")
     hero = hero.replace("Granularity.", "Period.")
     write(docs / "index.md", hero + f"""## Explore Chrono.TimeSeries {version}
 

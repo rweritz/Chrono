@@ -31,7 +31,7 @@ The full build starts in fresh temporary directories. It runs the landing and ge
 [releases.json](releases.json) maps verified versions to commit IDs. Use keys such as `aion-0.1.0` for Aion. The highest Aion version supplies the root once available. Earlier numeric keys preserve the Chrono archive URLs. Every entry also builds under `versions/<version>/`. The two pre-DocFX releases use their tagged projects and guides with a shared layout, pinned installation steps and a compatible introductory example. These releases contain only Chrono.TimeSeries. The preview uses the checkout under `preview/`. On Pages that checkout is main. On a pull request it includes the proposed changes.
 
 1. Prepare version-appropriate guides, XML comments and package installation steps before tagging. For future releases, ensure the tagged DocFX content includes the release instructions. The builder rejects the current unreleased quickstart on a new tag. If a tag lacks compatible docs, keep the last verified stable site and add a reviewed adapter for that revision.
-2. After publication check [GitHub releases](https://github.com/rweritz/Chrono/releases) and NuGet for every included package. Add the release and the output of `git rev-list -1 Aion-v<version>` to the manifest in a pull request. Retain all previous entries. The workflow checks the tag commit, project versions and NuGet indexes.
+2. After publication check [GitHub releases](https://github.com/rweritz/Aion/releases) and NuGet for every included package. Add the release and the output of `git rev-list -1 Aion-v<version>` to the manifest in a pull request. Retain all previous entries. The workflow checks the tag commit, project versions and NuGet indexes.
 3. Review the artifact before merging. The deployment replaces the entire site, including archives. No publishing step creates a release or pushes packages.
 
 Keep preview and RC versions out of `releases.json`. See the [NuGet prerelease proposal](engineering/prereleases.md) for the candidate workflow and documentation policy.
@@ -42,7 +42,7 @@ The read-only `pages-configuration` job checks that the repository uses the GitH
 
 In repository **Settings → Pages**, select **GitHub Actions** as the source. Permit deployments from main in the **github-pages** environment and allow the actions used by [docs.yml](../.github/workflows/docs.yml). Merge to main or manually run **Documentation** on main. Pull requests produce a downloadable `aion-docs` artifact with read-only repository access. Only the deployment job receives Pages write and OIDC permissions.
 
-The project URL is [rweritz.github.io/Chrono](https://rweritz.github.io/Chrono/). Internal site routes use relative paths. For a future move to `aion.excribe.dev`, configure that subdomain separately in Pages, update the public links in this guide, README and standalone guides, and verify HTTPS. Leave the existing Excribe site unchanged.
+The project URL is [rweritz.github.io/Aion](https://rweritz.github.io/Aion/). Internal site routes use relative paths. For a future move to `aion.excribe.dev`, configure that subdomain separately in Pages, update the public links in this guide, README and standalone guides, and verify HTTPS. Leave the existing Excribe site unchanged.
 
 ## Enable the product demonstration
 
