@@ -1,3 +1,3 @@
 # Documentation versions
 
-This standalone build covers the unreleased source checkout. The [published site](https://rweritz.github.io/aion/) includes the stable release and archives.
+This standalone build covers the unreleased source checkout. The [published site](https://rweritz.github.io/aion/) lists available Aion versions.

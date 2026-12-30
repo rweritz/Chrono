@@ -63,4 +63,4 @@ Console.WriteLine(hourly[at]); // 12
 
 On 4,096 observations spread across 64 clusters, median hourly sums took 49 μs with Balanced and 1,456 μs with Performance. Dense data can reverse the advantage. [Reproduce the measurements](users/benchmarks.md) or [compare the C# implementation with Lean reference cases](engineering/index.md).
 
-[Previous Chrono releases on NuGet](https://www.nuget.org/packages/Chrono.TimeSeries/) · [Release history](https://github.com/rweritz/aion/releases) · [Switch versions](versions.md)
+[Aion on NuGet](https://www.nuget.org/packages/Aion/) · [Release history](https://github.com/rweritz/aion/releases) · [Switch versions](versions.md)
