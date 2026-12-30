@@ -4,7 +4,9 @@ The `Granularity` enum defines the time granularity of a series. It controls how
 
 See the [Granularity reference](xref:Aion.Granularity) for the complete list.
 
-The rules below apply to the factory and UTC operations. [Zoned roll-ups](aggregation.md#local-calendars-and-reusable-plans) use local boundaries for half-days and larger periods.
+The tables below describe the default UTC grid. Supply `timeZone:` to a factory or bounded constructor to use the [local calendar](aggregation.md#local-calendars-and-reusable-plans) from half-days onward. Local grids require strict alignment and reject `AlignMode.Truncate`. A Berlin daily series accepts both 2026-03-28 23:00Z and 2026-03-29 22:00Z as consecutive starts. Advance by local calendar boundaries instead of adding 24 hours.
+
+Through the hour, alignment and truncation always use elapsed UTC time. Even with a fractional offset, hourly slots start on the UTC hour.
 
 ## Fixed vs Calendar Periods
 
@@ -41,7 +43,7 @@ All regular profiles support calendar periods as source grids and aggregation ta
 
 ## Canonical UTC Alignment
 
-Every standard period uses the same canonical UTC grid across all profiles. Alignment is determined by the represented UTC instant, so a timestamp with a non-zero offset is accepted when its UTC instant lies on the grid. Stored and enumerated timestamps are returned in UTC.
+Without an explicit zone, every standard period uses the same canonical UTC grid across all profiles. Alignment is determined by the represented UTC instant, so a timestamp with a non-zero offset is accepted when its UTC instant lies on the grid. Use `GetUtcPoints()` for an explicit UTC projection.
 
 Fixed-length periods compute an **absolute slot index** using:
 
@@ -81,7 +83,7 @@ Pass `new TimeSeriesOptions { AlignMode = AlignMode.Truncate }` to `Create` to f
 
 `TimeSeries<double>.CreateIrregular()` is equivalent to `TimeSeries<double>.Create(Granularity.NonStandard)`. It preserves exact UTC ticks. Truncation requires a grid and is rejected for irregular data.
 
-Use `PeriodGrid.IsAligned`, `PeriodGrid.FloorToBucket` and `PeriodGrid.AddPeriods` to check boundaries and advance timestamps.
+Use `PeriodGrid.IsAligned`, `PeriodGrid.FloorToBucket` and `PeriodGrid.AddPeriods` to check boundaries and advance timestamps on canonical UTC grids.
 
 ## Bucket Flooring for Aggregation
 

@@ -5,6 +5,44 @@ namespace Aion.Test;
 public class NativeCalendarTest
 {
     [Fact]
+    public void SpringSkipsAnHourAndProjectsBothEndsOfARun()
+    {
+        var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        var start = new DateTimeOffset(2026, 3, 29, 0, 0, 0, TimeSpan.Zero);
+        var series = TimeSeries<int>.Create(Granularity.Hour, timeZone: berlin);
+        series.SetSegment(start, start.AddHours(2), 1);
+        series.Select(p => p.Timestamp.Hour).Should().Equal(1, 3);
+        series.GetUtcPoints().Select(p => p.Timestamp.Offset).Should().OnlyContain(o => o == TimeSpan.Zero);
+        var run = series.GetRuns().Single();
+        run.StartInclusive.EqualsExact(start.ToOffset(TimeSpan.FromHours(1))).Should().BeTrue();
+        run.EndExclusive!.Value.EqualsExact(start.AddHours(2).ToOffset(TimeSpan.FromHours(2))).Should().BeTrue();
+        var view = series.WithMetadata("Berlin");
+        view.TimeZone.Should().BeSameAs(berlin);
+        view.GetUtcPoints().Should().Equal(series.GetUtcPoints());
+        view.GetValues().Should().Equal(1, 1);
+    }
+
+    [Fact]
+    public void AutumnRepeatedHourHasTwoEditableInstantsAndTwoOffsets()
+    {
+        var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        var first = new DateTimeOffset(2026, 10, 25, 2, 0, 0, TimeSpan.FromHours(2));
+        var last = new DateTimeOffset(first.DateTime, TimeSpan.FromHours(1));
+        var series = new StepwiseTimeSeries<int>(Granularity.Hour, first, last, 0, timeZone: berlin);
+        IReadOnlyStepwiseTimeSeries<int> view = series;
+        series[first.ToUniversalTime()] = 3;
+        series[last] = 4;
+        view[first].Should().Be(3);
+        view[last.ToUniversalTime()].Should().Be(4);
+        view.LogicalRangeStart.EqualsExact(first).Should().BeTrue();
+        view.LogicalRangeEnd.EqualsExact(last).Should().BeTrue();
+        view.GetValues().Should().Equal(3, 4);
+        view.GetUtcPoints().Select(p => p.Timestamp.Hour).Should().Equal(0, 1);
+        view.GetChangePoints().Select(p => p.Timestamp.Hour).Should().Equal(2, 2);
+        view.GetChangePoints().Select(p => p.Timestamp.Offset).Should().Equal(first.Offset, last.Offset);
+    }
+
+    [Fact]
     public void SameNameAndWinterBoundariesCannotHideDifferentSummerRules()
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");

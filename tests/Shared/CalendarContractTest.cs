@@ -41,15 +41,36 @@ public class CalendarContractTest
     [Theory]
     [InlineData(3, 27, 23, 24)]
     [InlineData(3, 28, 23, 23)]
+    [InlineData(3, 29, 22, 24)]
     [InlineData(10, 24, 22, 25)]
+    [InlineData(10, 25, 23, 24)]
     public void CompleteBerlinDay(int month, int day, int hour, int hours)
     {
         var start = Utc(month, day, hour);
         var end = start.AddHours(hours);
         var input = Series.Create(Hour);
         input.SetSegment(At(start), At(end), 1);
-        input.Sum(Day, Berlin).GetPoints().Should().ContainSingle()
-            .Which.Should().Be(new Point(At(start), hours));
+        var explicitZone = input.Sum(Day, Berlin);
+        explicitZone.GetPoints().Should().ContainSingle().Which.Should().Be(new Point(At(start), hours));
+        var zoned = Series.Create(Hour, timeZone: Berlin);
+        zoned.SetSegment(At(start), At(end), 1);
+        var daily = zoned.Sum(Day);
+        daily.TimeZone.Should().BeSameAs(Berlin);
+        daily.GetPoints().Should().Equal(explicitZone.GetPoints());
+        zoned.Count(Day)[At(start)].Should().Be(hours);
+        input.TimeZone.Should().BeSameAs(Zone.Utc);
+        input.CalendarId.Should().BeNull();
+#if NODATIME
+        var local = daily.GetZonedPoints().Single().Timestamp.ToDateTimeOffset();
+        explicitZone.GetZonedPoints().Should().Equal(daily.GetZonedPoints());
+#else
+        var local = daily.GetPoints().Single().Timestamp;
+        explicitZone.Single().Timestamp.EqualsExact(local).Should().BeTrue();
+        daily.GetUtcPoints().Single().Timestamp.EqualsExact(start).Should().BeTrue();
+#endif
+        local.DateTime.Should().Be(start.Date.AddDays(1));
+        local.Offset.Should().Be(TimeSpan.FromHours(24 - hour));
+        local.UtcTicks.Should().Be(start.UtcTicks);
         input.Count(Day, Berlin)[At(start)].Should().Be(hours);
         input.Average(Day, Berlin)[At(start)].Should().Be(1);
 
@@ -58,6 +79,101 @@ public class CalendarContractTest
         bounded.Count(plan)[At(start)].Should().Be(hours * 4);
         bounded.Set(At(start.AddMinutes(15)), 0);
         bounded.Sum(Day, Berlin)[At(start)].Should().Be(hours * 4 - 1);
+    }
+
+    [Fact]
+    public void FirstLocalNoonCanStartAtTheUtcEpochOfYearOne()
+    {
+        var source = Series.CreateIrregular(timeZone: Find("Etc/GMT+12"));
+        var first = DateTimeOffset.MinValue;
+        source[At(first.AddMinutes(30))] = 1;
+        source[At(first.AddHours(12))] = 2;
+        var halves = source.Sum(HalfDay);
+        halves[At(first)].Should().Be(1);
+        halves[At(first.AddHours(12))].Should().Be(2);
+        halves.GetValues().Should().Equal(1, 2);
+    }
+
+    [Theory]
+    [InlineData(HalfDay)]
+    [InlineData(Day)]
+    [InlineData(Month)]
+    [InlineData(Year)]
+    public void FinalLocalMidnightStillHasAUsableUtcKey(Granularity period)
+    {
+        var zone = Find("Etc/GMT-1"); // Fixed UTC+01
+        var midnight = new DateTimeOffset(9999, 12, 31, 23, 0, 0, TimeSpan.Zero);
+        var source = Series.CreateIrregular(timeZone: zone);
+        source[At(midnight.AddMinutes(-30))] = 1;
+        source[At(midnight.AddMinutes(30))] = 2;
+        var result = source.Sum(period);
+        result.GetValues().Should().Equal(1, 2);
+        result[At(midnight)].Should().Be(2);
+        result[At(midnight)] = 3;
+        source.Remove(At(midnight.AddMinutes(-30)));
+        source.Sum(source.CreateAggregationPlan(period))[At(midnight)].Should().Be(2);
+#if NODATIME
+        result.MaxDate.Should().Be(At(midnight));
+        result.GetRuns().Last().EndExclusive.Should().BeNull();
+#else
+        result.GetUtcPoints().Last().Timestamp.EqualsExact(midnight).Should().BeTrue();
+        result.Invoking(x => x.MaxDate).Should().Throw<ArgumentException>();
+#endif
+    }
+
+    [Fact]
+    public void LocalDayWritesAndBoundedExpansionFollowRealMidnights()
+    {
+        var first = At(Utc(3, 28, 23));
+        var second = At(Utc(3, 29, 22));
+        var third = At(Utc(3, 30, 22));
+        var options = new TimeSeriesOptions { Profile = TimeSeriesProfile.Balanced, Capacity = 2 };
+        var days = Series.Create(Day, options, timeZone: Berlin);
+        days.SetSegment(first, third, 2);
+        days.GetValues().Should().Equal(2, 2);
+        days[second].Should().Be(2);
+        days.Profile.Should().Be(options.Profile);
+        days.Invoking(x => x.Set(At(Utc(3, 29)), 4)).Should().Throw<ArgumentException>();
+        days.Invoking(x => x.Remove(At(Utc(3, 29, 23)))).Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => Series.Create(Day, options with { AlignMode = AlignMode.Truncate },
+            timeZone: Berlin)).Should().Throw<ArgumentException>();
+        days.RemoveSegment(first, second);
+        days.GetPoints().Should().Equal(new Point(second, 2));
+
+        var bounded = new Stepwise(Day, first, second, 2, timeZone: Berlin);
+        bounded[third] = 4;
+        bounded.TimeZone.Should().BeSameAs(Berlin);
+        bounded.GetValues().Should().Equal(2, 2, 4);
+        bounded.Sum(Month).Single().Value.Should().Be(8);
+        bounded.Clear();
+        bounded.GetChangePoints().Should().Equal(new Point(first, 2), new Point(third, 2));
+        bounded.GetRuns().Should().ContainSingle();
+    }
+
+    [Fact]
+    public void ZonedIrregularKeysRemainExactThroughArithmeticAndClear()
+    {
+        var start = Utc(3, 28, 23);
+        var first = At(start.AddTicks(-1));
+        var last = At(start.AddTicks(3));
+        var series = Series.CreateIrregular(capacity: 3, timeZone: Berlin);
+        var values = series.GetValues();
+        series[last] = 5;
+        series[first] = 0;
+        series.TryGetValue(At(start), out _).Should().BeFalse();
+        values.Should().Equal(0, 5);
+        var sums = (series + series) * 2;
+        sums.Period.Should().Be(NonStandard);
+        sums.GetPoints().Should().Equal(new Point(first, 0), new Point(last, 20));
+        sums.TimeZone.Should().BeSameAs(Berlin);
+        sums.Sum(sums.CreateAggregationPlan(Day)).GetValues().Should().Equal(0, 20);
+        sums.Invoking(x => x.GetRuns().ToList()).Should().Throw<NotSupportedException>();
+        series.RemoveSegment(first, last);
+        values.Should().Equal(5);
+        series.Clear();
+        values.Should().BeEmpty();
+        series.TimeZone.Should().BeSameAs(Berlin);
+        series.Invoking(x => x.MinDate).Should().Throw<InvalidOperationException>();
     }
 
     [Fact]
@@ -87,6 +203,16 @@ public class CalendarContractTest
     public void MonthMatchesDailyRollupAcrossOffsetChanges(int month, int day, int hour, int hours)
     {
         var start = Utc(month, day, hour);
+        foreach (var profile in Enum.GetValues<TimeSeriesProfile>())
+        {
+            var zoned = Series.Create(Hour, profile, timeZone: Berlin);
+            zoned.SetSegment(At(start), At(start.AddHours(hours)), 1);
+            var expected = new Point(At(start), hours);
+            zoned.Sum(Month).Single().Should().Be(expected);
+            zoned.Sum(zoned.CreateAggregationPlan(Month)).Single().Should().Be(expected);
+            zoned.Sum(Day).Sum(Month).Single().Should().Be(expected);
+        }
+
         var input = Series.Create(Hour, TimeSeriesProfile.MemoryEfficient);
         input.SetSegment(At(start), At(start.AddHours(hours)), 1);
         var days = input.Sum(Day, Berlin);
@@ -172,7 +298,11 @@ public class CalendarContractTest
         series[At(start)] = 2;
         series[At(end.AddTicks(-1))] = 3;
         series[At(end)] = 5;
-        var result = series.Sum(Day, Find(id));
+        var zone = Find(id);
+        var result = series.Sum(Day, zone);
+        var direct = Series.Create(Day, timeZone: zone);
+        direct.SetSegment(At(start), At(end), 5);
+        direct.GetPoints().Should().Equal(new Point(At(start), 5));
         result.GetPoints().Select(p => p.Timestamp).Should().Equal(At(start), At(end));
         result.GetPoints().Select(p => p.Value).Should().Equal(5, 5);
         result.GetRuns().Should().ContainSingle();
@@ -191,6 +321,13 @@ public class CalendarContractTest
         series[At(Utc(3, 5, 19))] = 3;
         var zone = Find("Asia/Kathmandu");
         var result = series.Sum(Day, zone);
+#if NODATIME
+        var local = result.GetZonedPoints().First().Timestamp.ToDateTimeOffset();
+#else
+        var local = result.MinDate;
+#endif
+        local.Offset.Should().Be(TimeSpan.FromMinutes(345));
+        local.DateTime.Should().Be(new DateTime(2026, 3, 1));
         result.GetPoints().Select(p => p.Timestamp).Should().Equal(
             At(Utc(2, 28, 18, 15)), At(Utc(3, 1, 18, 15)), At(Utc(3, 5, 18, 15)));
         result.GetPoints().Select(p => p.Value).Should().Equal(1, 2, 3);

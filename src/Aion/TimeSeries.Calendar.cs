@@ -9,6 +9,19 @@ public sealed partial class TimeSeries<T>
     internal bool IsUtcRollup { get; private set; }
     internal SeriesCalendar? Calendar { get; private set; }
 
+    private bool UsesCalendarGrid => Period >= Granularity.HalfDay && Calendar is not null;
+
+    private void ValidateCalendarBoundary(long utcTicks)
+    {
+        if (UsesCalendarGrid)
+            Calendar!.Validate(new(utcTicks, TimeSpan.Zero), Period);
+    }
+
+    /// <inheritdoc/>
+    public TimeZoneInfo? TimeZone => Calendar is null ? TimeZoneInfo.Utc : (Calendar as NativeCalendar)?.Zone;
+
+    internal DateTimeOffset Project(DateTimeOffset utc) => Calendar?.Project(utc) ?? utc;
+
     /// <summary>Retained calendar zone, or null for the canonical UTC grid.</summary>
     public string? CalendarId => Calendar?.Id;
     /// <summary>Retained calendar rule version when available.</summary>
@@ -22,7 +35,7 @@ public sealed partial class TimeSeries<T>
         Profile = profile;
         _sorted = sorted;
         Calendar = calendar;
-        if (calendar is not null)
+        if (period != Granularity.NonStandard)
             _grid = new(period, AlignMode.Strict);
     }
 

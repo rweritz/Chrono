@@ -48,8 +48,8 @@ public static class StepwiseSeriesInterop
         if (Owner(source) is { } owner)
             return owner.Snapshot();
         var copy = ((IReadOnlyNodaTimeSeries<T>)source).ToDateTimeOffsetSeries();
-        if (copy.MinDate != InstantConversion.ToNative(source.LogicalRangeStart) ||
-            copy.MaxDate != InstantConversion.ToNative(source.LogicalRangeEnd) || copy.Count != source.LogicalSlotCount)
+        if (copy.MinUtcTicks != InstantConversion.ToUtcTicks(source.LogicalRangeStart) ||
+            copy.MaxUtcTicks != InstantConversion.ToUtcTicks(source.LogicalRangeEnd) || copy.Count != source.LogicalSlotCount)
             throw new InvalidOperationException("The observations do not cover the declared range.");
         return StepwiseTimeSeries<T>.FromResult(copy);
     }
@@ -78,10 +78,11 @@ public static class StepwiseSeriesInterop
         _ => null
     };
 
-    private sealed class NativeView<T>(StepwiseTimeSeries<T> source) : IReadOnlyStepwiseTimeSeries<T>
+    private sealed class NativeView<T>(StepwiseTimeSeries<T> source) : IReadOnlyStepwiseTimeSeries<T>, ISeriesView<T>
         where T : struct, INumber<T>
     {
         internal StepwiseTimeSeries<T> Source => source;
+        IReadOnlyTimeSeries<T> ISeriesView<T>.Data => source;
         public Granularity Period => source.Period;
         public AlignMode AlignMode => source.AlignMode;
         public TimeSeriesProfile Profile => source.Profile;
@@ -96,7 +97,10 @@ public static class StepwiseSeriesInterop
         public int Count => source.Count;
         public T this[DateTimeOffset timestamp] => source[timestamp];
         public bool TryGetValue(DateTimeOffset timestamp, out T value) => source.TryGetValue(timestamp, out value);
+        public TimeZoneInfo? TimeZone => source.TimeZone;
         public IEnumerable<TimeSeriesPoint<T>> GetPoints() => source.GetPoints();
+        public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => source.GetUtcPoints();
+        public IEnumerable<T> GetValues() => source.GetValues();
         public IEnumerable<TimeSeriesPoint<T>> GetChangePoints() => source.GetChangePoints();
     }
 
@@ -118,7 +122,10 @@ public static class StepwiseSeriesInterop
         public int Count => source.Count;
         public T this[Instant timestamp] => source[timestamp];
         public bool TryGetValue(Instant timestamp, out T value) => source.TryGetValue(timestamp, out value);
+        public DateTimeZone? TimeZone => source.TimeZone;
         public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => source.GetPoints();
+        public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => source.GetZonedPoints();
+        public IEnumerable<T> GetValues() => source.GetValues();
         public IEnumerable<NodaTimeSeriesPoint<T>> GetChangePoints() => source.GetChangePoints();
     }
 }

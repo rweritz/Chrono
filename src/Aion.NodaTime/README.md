@@ -11,11 +11,13 @@ var berlin = DateTimeZoneProviders.Tzdb["Europe/Berlin"];
 var start = berlin.AtStartOfDay(new LocalDate(2026, 3, 29)).ToInstant();
 var end = berlin.AtStartOfDay(new LocalDate(2026, 3, 30)).ToInstant();
 
-var readings = NodaTimeSeries<decimal>.Create(Granularity.Hour);
+var readings = NodaTimeSeries<decimal>.Create(Granularity.Hour, timeZone: berlin);
 readings.SetSegment(start, end, 1m);
-var plan = readings.CreateAggregationPlan(Granularity.Day, berlin);
+var plan = readings.CreateAggregationPlan(Granularity.Day);
 var daily = readings.Sum(plan);
-Console.WriteLine(daily[start]);           // 23
+var point = daily.GetZonedPoints().Single();
+Console.WriteLine(point.Timestamp); // 2026-03-29T00:00:00 Europe/Berlin (+01)
+Console.WriteLine(daily.GetValues().Single()); // 23
 Console.WriteLine(readings.Count(plan)[start]); // 23
 var monthly = daily.Sum(Granularity.Month); // Inherits Berlin rules
 
@@ -26,8 +28,12 @@ Console.WriteLine(nativeView.Count); // 22
 Console.WriteLine(snapshot.Count);   // 23
 ```
 
+Pass `timeZone:` to either factory or the bounded constructor. `TimeZone` defaults to `DateTimeZone.Utc`. Bounds, runs, lookups, change-points and `GetPoints()` use `Instant`. Each `GetZonedPoints()` reading carries a `ZonedDateTime` and a value. Both this enumeration and `GetValues()` are lazy.
+
+Native views of NodaTime rules expose a null `TimeZone` because a matching name cannot guarantee equivalent rules. They retain the provider, ID and version. `GetPoints()` uses the retained offset where representable. Use `GetUtcPoints()` for UTC or for historical offsets with seconds. In the other direction, a NodaTime view of native rules also exposes a null `TimeZone`. Each zoned point uses a fixed-offset zone computed from the original `TimeZoneInfo` at that instant. Read the series `CalendarId` for the provider name. Returning to the original API restores the typed zone.
+
 All storage profiles use the same tick precision as .NET. Instants outside UTC years 1 through 9999 or containing fractions of a 100-nanosecond tick are rejected even with truncating alignment. `CreateIrregular()` accepts exact instants without a grid. Use `NodaStepwiseTimeSeries<T>` for a nonempty inclusive range where every grid position has a value.
 
 Sub-day periods through the hour use elapsed UTC time. Half-days and longer periods follow the selected local calendar. A repeated boundary starts at the earlier occurrence. A missing boundary advances to the first valid instant. Skipped dates produce no bucket. Daily results keep their original zone rules and expose `CalendarId` and, for the bundled TZDB provider, `CalendarVersion`.
 
-Use `AsNodaTimeSeries()` and `AsDateTimeOffsetSeries()` for constant-time live views of Aion storage. Read-only receivers return read-only views. The owner and views have the same synchronization requirements. Use `ToNodaTimeSeries()` and `ToDateTimeOffsetSeries()` for independent copies. A third-party read contract can be copied if it supplies ordered aligned observations on a canonical UTC grid or exact irregular instants. A zone identifier alone cannot reconstruct third-party calendar rules.
+Use `AsNodaTimeSeries()` and `AsDateTimeOffsetSeries()` for constant-time live views of Aion storage. Read-only receivers return read-only views. The owner and views have the same synchronization requirements. Use `ToNodaTimeSeries()` and `ToDateTimeOffsetSeries()` for independent copies. A third-party read contract can be copied if it supplies ordered, aligned observations. For zoned data it must supply the typed zone with rules matching its calendar. An identifier alone cannot reconstruct those rules.
