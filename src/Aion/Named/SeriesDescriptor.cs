@@ -35,6 +35,6 @@ public sealed record SeriesDescriptor
     /// <summary>Granularity of the underlying data.</summary>
     public Granularity Granularity { get; }
 
-    /// <summary>UTC for standard periods and Unrestricted for NonStandard.</summary>
+    /// <summary>UTC for regular grids and Unrestricted for NonStandard.</summary>
     public string Alignment => Granularity == Granularity.NonStandard ? "Unrestricted" : "UTC";
 }

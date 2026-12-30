@@ -15,23 +15,23 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     internal TimeSeries<T> Source { get; }
 
     /// <summary>Creates a series with strict alignment. NonStandard selects irregular storage.</summary>
-    public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
-        int capacity = 0) => new(TimeSeries<T>.Create(period, profile, capacity));
+    public static NodaTimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
+        int capacity = 0) => new(TimeSeries<T>.Create(granularity, profile, capacity));
 
     /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
-    public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
+    public static NodaTimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0, DateTimeZone? timeZone = null) =>
-        new(new TimeSeries<T>(period, profile, AlignMode.Strict, capacity, NodaCalendar.For(timeZone)));
+        new(new TimeSeries<T>(granularity, profile, AlignMode.Strict, capacity, NodaCalendar.For(timeZone)));
 
     /// <summary>Creates an empty series using the supplied alignment, profile and capacity hint.</summary>
-    public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesOptions options) =>
-        new(TimeSeries<T>.Create(period, options));
+    public static NodaTimeSeries<T> Create(Granularity granularity, TimeSeriesOptions options) =>
+        new(TimeSeries<T>.Create(granularity, options));
 
     /// <summary>Creates a series with the supplied zone and options. Local calendar grids require strict alignment.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
-    public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesOptions options, DateTimeZone? timeZone) =>
-        new(TimeSeries<T>.CreateWithCalendar(period, options, NodaCalendar.For(timeZone)));
+    public static NodaTimeSeries<T> Create(Granularity granularity, TimeSeriesOptions options, DateTimeZone? timeZone) =>
+        new(TimeSeries<T>.CreateWithCalendar(granularity, options, NodaCalendar.For(timeZone)));
 
     /// <summary>Creates a series of exact instants without grid alignment.</summary>
     public static NodaTimeSeries<T> CreateIrregular(int capacity = 0) => new(TimeSeries<T>.CreateIrregular(capacity));
@@ -42,7 +42,7 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
         Create(Granularity.NonStandard, capacity: capacity, timeZone: timeZone);
 
     /// <inheritdoc/>
-    public Granularity Period => Source.Period;
+    public Granularity Granularity => Source.Granularity;
     /// <inheritdoc/>
     public AlignMode AlignMode => Source.AlignMode;
     /// <inheritdoc/>

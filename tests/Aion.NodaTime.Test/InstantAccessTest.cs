@@ -11,7 +11,7 @@ public class InstantAccessTest
     public static IEnumerable<object[]> Grids()
     {
         foreach (var profile in Enum.GetValues<TimeSeriesProfile>())
-        foreach (var (period, start, end) in new[]
+        foreach (var (granularity, start, end) in new[]
         {
             (Granularity.FiveMinutes, "1969-12-31T23:55:00Z", "1970-01-01T00:00:00Z"),
             (Granularity.QuaterHour, "1969-12-31T23:45:00Z", "1970-01-01T00:00:00Z"),
@@ -25,18 +25,18 @@ public class InstantAccessTest
             (Granularity.HalfYear, "1969-07-01T00:00:00Z", "1970-01-01T00:00:00Z"),
             (Granularity.Year, "1969-01-01T00:00:00Z", "1970-01-01T00:00:00Z")
         })
-            yield return [profile, period, start, end];
+            yield return [profile, granularity, start, end];
     }
 
     [Theory]
     [MemberData(nameof(Grids))]
-    public void KeysRespectAlignmentAndNativeViews(TimeSeriesProfile profile, Granularity period,
+    public void KeysRespectAlignmentAndNativeViews(TimeSeriesProfile profile, Granularity granularity,
         string start, string end)
     {
         var first = InstantPattern.ExtendedIso.Parse(start).Value;
         var last = InstantPattern.ExtendedIso.Parse(end).Value;
         var inside = last.PlusTicks(-1);
-        var strict = NodaTimeSeries<int>.Create(period, profile);
+        var strict = NodaTimeSeries<int>.Create(granularity, profile);
         strict[last] = 4;
         strict.SetSegment(first, last, 2);
         strict.Invoking(x => x.Set(inside, 3)).Should().Throw<ArgumentException>();
@@ -44,7 +44,7 @@ public class InstantAccessTest
         strict.Invoking(x => x.TryGetValue(inside, out _)).Should().Throw<ArgumentException>();
         strict.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(first, 2), new(last, 4));
 
-        var series = NodaTimeSeries<int>.Create(period, new TimeSeriesOptions
+        var series = NodaTimeSeries<int>.Create(granularity, new TimeSeriesOptions
             { Profile = profile, AlignMode = AlignMode.Truncate });
         var native = series.AsDateTimeOffsetSeries();
         native[last.ToDateTimeOffset().ToOffset(TimeSpan.FromHours(-7))] = 7;

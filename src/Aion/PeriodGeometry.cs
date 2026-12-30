@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace Aion;
 
 /// <summary>
-/// Defines the canonical UTC geometry shared by every standard period.
+/// Defines the canonical UTC geometry shared by every standard granularity.
 /// </summary>
 internal static class PeriodGeometry
 {
@@ -12,9 +12,9 @@ internal static class PeriodGeometry
     private static readonly long _mondayEpochUtcTicks =
         new DateTimeOffset(1970, 1, 5, 0, 0, 0, TimeSpan.Zero).UtcTicks;
 
-    public static bool TryGetFixedTicks(Granularity period, out long ticks)
+    public static bool TryGetFixedTicks(Granularity granularity, out long ticks)
     {
-        switch (period)
+        switch (granularity)
         {
             case Granularity.FiveMinutes:
                 ticks = TimeSpan.TicksPerMinute * 5;
@@ -43,19 +43,19 @@ internal static class PeriodGeometry
         }
     }
 
-    public static bool IsAligned(DateTimeOffset timestamp, Granularity period)
+    public static bool IsAligned(DateTimeOffset timestamp, Granularity granularity)
     {
-        if (period == Granularity.NonStandard)
+        if (granularity == Granularity.NonStandard)
             return true;
 
-        if (TryGetFixedTicks(period, out var ticks))
+        if (TryGetFixedTicks(granularity, out var ticks))
         {
-            var delta = timestamp.UtcTicks - GetAnchorUtcTicks(period);
+            var delta = timestamp.UtcTicks - GetAnchorUtcTicks(granularity);
             Math.DivRem(delta, ticks, out var remainder);
             return remainder == 0;
         }
 
-        if (!TryGetCalendarMonths(period, out var monthsPerSlot))
+        if (!TryGetCalendarMonths(granularity, out var monthsPerSlot))
             return false;
 
         var utc = timestamp.ToUniversalTime();
@@ -63,29 +63,29 @@ internal static class PeriodGeometry
         return utc.Day == 1 && IsMidnight(utc) && month % monthsPerSlot == 0;
     }
 
-    private static void ThrowMisaligned(long timestamp, Granularity period, string parameterName) =>
+    private static void ThrowMisaligned(long timestamp, Granularity granularity, string parameterName) =>
         throw new ArgumentException(
-            $"Timestamp {new DateTimeOffset(timestamp, TimeSpan.Zero):O} is not aligned to the canonical UTC grid for {period}.",
+            $"Timestamp {new DateTimeOffset(timestamp, TimeSpan.Zero):O} is not aligned to the canonical UTC grid for {granularity}.",
             parameterName);
 
-    /// <summary>Cached UTC addressing for a series with a single period and alignment mode.</summary>
+    /// <summary>Cached UTC addressing for a series with a single granularity and alignment mode.</summary>
     internal readonly struct SlotGrid
     {
         private readonly long _ticks;
         private readonly long _origin;
         private readonly int _months;
 
-        public SlotGrid(Granularity period, AlignMode alignMode)
+        public SlotGrid(Granularity granularity, AlignMode alignMode)
         {
-            Period = period;
+            Granularity = granularity;
             AlignMode = alignMode;
-            if (TryGetFixedTicks(period, out _ticks))
-                _origin = GetAnchorUtcTicks(period);
-            else if (!TryGetCalendarMonths(period, out _months))
-                throw new NotSupportedException($"Period {period} does not have canonical slots.");
+            if (TryGetFixedTicks(granularity, out _ticks))
+                _origin = GetAnchorUtcTicks(granularity);
+            else if (!TryGetCalendarMonths(granularity, out _months))
+                throw new NotSupportedException($"Granularity {granularity} does not have canonical slots.");
         }
 
-        public Granularity Period { get; }
+        public Granularity Granularity { get; }
         public AlignMode AlignMode { get; }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -93,46 +93,46 @@ internal static class PeriodGeometry
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public long ToSlot(long utcTicks) => _ticks != 0
-            ? FixedPeriodIndex(utcTicks, Period, AlignMode, _origin, _ticks)
-            : CalendarSlotIndex(utcTicks, Period, AlignMode, _months);
+            ? FixedPeriodIndex(utcTicks, Granularity, AlignMode, _origin, _ticks)
+            : CalendarSlotIndex(utcTicks, Granularity, AlignMode, _months);
 
         public long UtcTicksFromSlot(long slot) => _ticks != 0
             ? checked(_origin + slot * _ticks)
             : CalendarTicksFromSlot(slot, _months);
     }
 
-    public static long ToSlot(DateTimeOffset timestamp, Granularity period)
+    public static long ToSlot(DateTimeOffset timestamp, Granularity granularity)
     {
-        if (TryGetFixedTicks(period, out var ticks))
-            return FixedPeriodIndex(timestamp.UtcTicks, period, AlignMode.Strict, GetAnchorUtcTicks(period), ticks);
+        if (TryGetFixedTicks(granularity, out var ticks))
+            return FixedPeriodIndex(timestamp.UtcTicks, granularity, AlignMode.Strict, GetAnchorUtcTicks(granularity), ticks);
 
-        if (TryGetCalendarMonths(period, out var months))
-            return CalendarSlotIndex(timestamp.UtcTicks, period, AlignMode.Strict, months);
+        if (TryGetCalendarMonths(granularity, out var months))
+            return CalendarSlotIndex(timestamp.UtcTicks, granularity, AlignMode.Strict, months);
 
-        throw new NotSupportedException($"Period {period} does not have canonical slots.");
+        throw new NotSupportedException($"Granularity {granularity} does not have canonical slots.");
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static long FixedPeriodIndex(long timestamp, Granularity period, AlignMode mode, long origin, long ticks)
+    private static long FixedPeriodIndex(long timestamp, Granularity granularity, AlignMode mode, long origin, long ticks)
     {
         var slot = Math.DivRem(timestamp - origin, ticks, out var remainder);
         if (remainder == 0)
             return slot;
         if (mode != AlignMode.Truncate)
-            ThrowMisaligned(timestamp, period, nameof(timestamp));
+            ThrowMisaligned(timestamp, granularity, nameof(timestamp));
 
         // Integer division rounds toward zero. Truncation needs the earlier boundary.
         return remainder < 0 ? slot - 1 : slot;
     }
 
-    private static long CalendarSlotIndex(long timestamp, Granularity period, AlignMode mode, int months)
+    private static long CalendarSlotIndex(long timestamp, Granularity granularity, AlignMode mode, int months)
     {
         var utc = new DateTime(timestamp, DateTimeKind.Utc);
         var month = (utc.Year - _epochYear) * 12 + utc.Month - 1;
         var slot = Math.DivRem(month, months, out var remainder);
         if (mode != AlignMode.Truncate &&
             (remainder != 0 || utc.Day != 1 || utc.TimeOfDay != TimeSpan.Zero))
-            ThrowMisaligned(timestamp, period, nameof(timestamp));
+            ThrowMisaligned(timestamp, granularity, nameof(timestamp));
 
         return remainder < 0 ? slot - 1 : slot;
     }
@@ -160,19 +160,19 @@ internal static class PeriodGeometry
         return false;
     }
 
-    public static DateTimeOffset FromSlot(long slot, Granularity period)
+    public static DateTimeOffset FromSlot(long slot, Granularity granularity)
     {
-        if (period == Granularity.NonStandard)
-            throw new NotSupportedException($"Period {period} does not have canonical slots.");
+        if (granularity == Granularity.NonStandard)
+            throw new NotSupportedException($"Granularity {granularity} does not have canonical slots.");
 
-        if (TryGetFixedTicks(period, out var ticks))
+        if (TryGetFixedTicks(granularity, out var ticks))
         {
-            var utcTicks = checked(GetAnchorUtcTicks(period) + checked(slot * ticks));
+            var utcTicks = checked(GetAnchorUtcTicks(granularity) + checked(slot * ticks));
             return new DateTimeOffset(utcTicks, TimeSpan.Zero);
         }
 
-        if (!TryGetCalendarMonths(period, out var monthsPerSlot))
-            throw new NotSupportedException($"Period {period} does not have canonical slots.");
+        if (!TryGetCalendarMonths(granularity, out var monthsPerSlot))
+            throw new NotSupportedException($"Granularity {granularity} does not have canonical slots.");
 
         return new DateTimeOffset(CalendarTicksFromSlot(slot, monthsPerSlot), TimeSpan.Zero);
     }
@@ -181,34 +181,34 @@ internal static class PeriodGeometry
     public static long FloorFixedTicks(long utcTicks, long ticksPerBucket) =>
         utcTicks - utcTicks % ticksPerBucket;
 
-    public static DateTimeOffset FloorToBucket(DateTimeOffset timestamp, Granularity period)
+    public static DateTimeOffset FloorToBucket(DateTimeOffset timestamp, Granularity granularity)
     {
-        if (period == Granularity.NonStandard)
-            throw new NotSupportedException($"Period {period} does not have canonical buckets.");
+        if (granularity == Granularity.NonStandard)
+            throw new NotSupportedException($"Granularity {granularity} does not have canonical buckets.");
 
-        if (TryGetFixedTicks(period, out var ticks))
+        if (TryGetFixedTicks(granularity, out var ticks))
             return new DateTimeOffset(FloorFixedTicks(timestamp.UtcTicks, ticks), TimeSpan.Zero);
 
-        if (!TryGetCalendarMonths(period, out var monthsPerSlot))
-            throw new NotSupportedException($"Period {period} does not have canonical buckets.");
+        if (!TryGetCalendarMonths(granularity, out var monthsPerSlot))
+            throw new NotSupportedException($"Granularity {granularity} does not have canonical buckets.");
 
         var calendarMonth = MonthsSinceEpoch(timestamp.ToUniversalTime());
         var (calendarSlot, _) = DivideWithPositiveRemainder(calendarMonth, monthsPerSlot);
         return new DateTimeOffset(CalendarTicksFromSlot(calendarSlot, monthsPerSlot), TimeSpan.Zero);
     }
 
-    public static DateTimeOffset AddPeriods(DateTimeOffset timestamp, Granularity period, long count = 1)
+    public static DateTimeOffset AddPeriods(DateTimeOffset timestamp, Granularity granularity, long count = 1)
     {
-        var slot = ToSlot(timestamp, period);
-        return FromSlot(checked(slot + count), period);
+        var slot = ToSlot(timestamp, granularity);
+        return FromSlot(checked(slot + count), granularity);
     }
 
-    private static long GetAnchorUtcTicks(Granularity period) =>
-        period == Granularity.Week ? _mondayEpochUtcTicks : _unixEpochUtcTicks;
+    private static long GetAnchorUtcTicks(Granularity granularity) =>
+        granularity == Granularity.Week ? _mondayEpochUtcTicks : _unixEpochUtcTicks;
 
-    private static bool TryGetCalendarMonths(Granularity period, out int monthsPerSlot)
+    private static bool TryGetCalendarMonths(Granularity granularity, out int monthsPerSlot)
     {
-        monthsPerSlot = period switch
+        monthsPerSlot = granularity switch
         {
             Granularity.Month => 1,
             Granularity.QuaterYear => 3,

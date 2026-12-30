@@ -15,7 +15,7 @@ public sealed class TimeSeriesFluentAssertionsUsageTest
 
         series.Should()
             .HaveCount(2)
-            .And.HavePeriod(Granularity.Hour)
+            .And.HaveGranularity(Granularity.Hour)
             .And.ContainValueAt(start.AddHours(1), 2.01, tolerance: 0.05);
     }
 }

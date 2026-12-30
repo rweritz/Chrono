@@ -6,7 +6,7 @@ namespace Aion;
 public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
 {
     /// <summary>The observation grid, or NonStandard for exact irregular instants.</summary>
-    Granularity Period { get; }
+    Granularity Granularity { get; }
     /// <summary>Timestamp alignment, strict by default.</summary>
     AlignMode AlignMode => AlignMode.Strict;
     /// <summary>Preferred storage for a copy.</summary>

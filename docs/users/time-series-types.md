@@ -5,7 +5,8 @@
 ```csharp
 using Aion;
 
-var fast = TimeSeries<double>.Create(Granularity.Hour);
+var fast = TimeSeries<double>.Create(granularity: Granularity.Hour);
+Granularity grid = fast.Granularity; // Hour
 var meters = TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfile.Balanced);
 var tariff = TimeSeries<decimal>.Create(Granularity.Hour, new TimeSeriesOptions
 {
@@ -85,6 +86,21 @@ Construction uses the compressed `MemoryEfficient` profile. Operations on two bo
 
 ## Migrating from the previous API
 
+### Use Granularity throughout the preview API
+
+Upgrading from Aion 0.1.0 breaks source and binary compatibility. Update all Aion packages together and rebuild dependent libraries, applications, plugins and tests. The old members have no aliases.
+
+| Previous API | Preview API |
+| --- | --- |
+| `series.Period`, `binding.Period` | `series.Granularity`, `binding.Granularity` |
+| `plan.SourcePeriod`, `plan.TargetPeriod` | `plan.SourceGranularity`, `plan.TargetGranularity` |
+| `formula.OutputPeriod`, `FormulaRollups.TargetPeriod(...)` | `formula.OutputGranularity`, `FormulaRollups.TargetGranularity(...)` |
+| Named arguments `period:`, `targetPeriod:`, `expectedPeriod:` | `granularity:`, `targetGranularity:`, `expectedGranularity:` |
+| `WithPeriod`, `HavePeriod`, `HasPeriod` | `WithGranularity`, `HaveGranularity`, `HasGranularity` |
+| `PeriodGrid`, `PeriodGrid.AddPeriods(...)` | `GranularityGrid`, `GranularityGrid.AddIntervals(...)` |
+
+Implement `Granularity Granularity { get; }` in custom implementations and test doubles of `IReadOnlyTimeSeries<T>` and `IReadOnlyNodaTimeSeries<T>`. Return `Granularity.NonStandard` for irregular timestamps. Update reflection lookups and map any persisted `Period` fields explicitly if your serializer derives names from properties. Workbench keeps its existing field names, canonical formula JSON and revision hashes. Enum values, time zones and `NodaTime.Period` are unchanged.
+
 ### Reading zoned timestamps
 
 Native zoned results now return the local date and offset at each instant. This affects `MinDate`, `MaxDate`, `GetPoints()`, `foreach`, run endpoints, bounded logical limits and change-points. For example, a Berlin day previously displayed as March 28 at 23:00 UTC now starts at March 29 at 00:00 +01:00. The instant is unchanged. Check serializers, date grouping and code that compares clock fields.
@@ -95,7 +111,7 @@ Use `GetUtcPoints()` for the previous zero-offset timestamps or `GetValues()` to
 
 Replace the `Chrono.TimeSeries` package and its import with `Aion`. Use `Aion.NodaTime` and `Aion.Formulas` for the optional packages and their namespaces. Remove any separate Named reference. The `Aion` namespace includes series catalogs. Rebuild consumers after changing these references.
 
-Replace references to the type `Chrono.TimeSeries.Period` with `Aion.Granularity`. For example, use `TimeSeries<int>.Create(Granularity.Hour)`. The property `series.Period`, parameter names such as `targetPeriod`, and `PeriodGrid` retain their names. `NodaTime.Period` can now be used alongside Aion without an alias.
+Replace references to the type `Chrono.TimeSeries.Period` with `Aion.Granularity`. For example, use `TimeSeries<int>.Create(Granularity.Hour)`. `NodaTime.Period` can now be used alongside Aion without an alias.
 
 This is a source and binary break. Upgrade dependent Aion packages together and rebuild all callers, including plugins and test assemblies. The [member names](periods-and-alignment.md) and integer values 0 through 11 are unchanged, including `QuaterHour` and `QuaterYear`. Validate stored numeric and string enum values. Check serializers, schemas, reflection and configuration for fully qualified or assembly-qualified type names and migrate those references before reading existing data.
 
@@ -105,14 +121,14 @@ The unified factory replaces the former profile-specific constructors. Use the f
 
 | Previous use | Replacement |
 | --- | --- |
-| `new SlotTimeSeries<T>(period)` | `TimeSeries<T>.Create(period)` |
+| `new SlotTimeSeries<T>(period)` | `TimeSeries<T>.Create(granularity)` |
 | `new SortedArrayTimeSeries<T>(Granularity.NonStandard)` | `TimeSeries<T>.CreateIrregular()` |
-| Sorted arrays with an aligned period | `TimeSeries<T>.Create(period, TimeSeriesProfile.Balanced)` for a gapped grid |
-| Converting bounded stepwise coverage to editable observations | `TimeSeries<T>.Create(period, TimeSeriesProfile.MemoryEfficient)` followed by explicit segment writes |
+| Sorted arrays with an aligned period | `TimeSeries<T>.Create(granularity, TimeSeriesProfile.Balanced)` for a gapped grid |
+| Converting bounded stepwise coverage to editable observations | `TimeSeries<T>.Create(granularity, TimeSeriesProfile.MemoryEfficient)` followed by explicit segment writes |
 | `ExplicitPointCount` or `LogicalSlotCount` | `Count` for the number of observations |
 | `GetChangePoints()` | `GetRuns()` for adjacent equal values with an explicit end |
 | Mutable or family-specific interfaces | `TimeSeries<T>` for creation, editing and calculations, or `IReadOnlyTimeSeries<T>` for reading |
 | `AionSeriesShape` in test generators | [Use `WithProfile` for regular data and `Granularity.NonStandard` for irregular fixtures](testing.md) |
 | Specialized result conversion methods | [Arithmetic](arithmetic-operations.md) and [aggregation](aggregation.md) return `TimeSeries<T>` directly |
 
-To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `PeriodGrid.AddPeriods(last, period)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. To prohibit gaps, use the bounded type above. Enforce any fixed outer limits in the application.
+To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `GranularityGrid.AddIntervals(last, granularity)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. To prohibit gaps, use the bounded type above. Enforce any fixed outer limits in the application.

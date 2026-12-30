@@ -193,7 +193,7 @@ public sealed class FormulaEngineTest
     {
         var irregular = new SeriesDescriptor(_load.Id, "load_1", "Load", "kW", Granularity.NonStandard);
         var formula = new FormulaEngine(new SeriesCatalog([irregular])).Compile("load_1 + 1");
-        (formula.OutputPeriod, formula.Alignment).Should().Be((Granularity.NonStandard, "Unrestricted"));
+        (formula.OutputGranularity, formula.Alignment).Should().Be((Granularity.NonStandard, "Unrestricted"));
 
         var time = DateTimeOffset.UnixEpoch.AddTicks(3).ToOffset(TimeSpan.FromHours(5));
         var result = Evaluate(formula, [new(time, 3)]).Single();

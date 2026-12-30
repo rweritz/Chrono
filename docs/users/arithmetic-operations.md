@@ -1,6 +1,6 @@
 # Arithmetic operations
 
-Use `+`, `-`, `*` and `/` on two series with the same period and numeric type, or with a scalar of that type on the right. Every operation returns an independent `TimeSeries<T>`. Calculations can be chained across profiles.
+Use `+`, `-`, `*` and `/` on two series with the same granularity and numeric type, or with a scalar of that type on the right. Every operation returns an independent `TimeSeries<T>`. Calculations can be chained across profiles.
 
 ```csharp
 using Aion;
@@ -20,7 +20,7 @@ Console.WriteLine(net[start.AddHours(1)]); // 8
 
 ## Arithmetic with metadata
 
-Two [views](time-series-types.md#application-metadata) with the same numeric and metadata types support `+`, `-`, `*` and `/`. They require matching periods and intersect present timestamps. Custom read-only sources must enumerate observations in timestamp order. Results are plain series. Assign properties explicitly with `(load - solar).WithMetadata(new { Label = "Net" })`.
+Two [views](time-series-types.md#application-metadata) with the same numeric and metadata types support `+`, `-`, `*` and `/`. They require matching granularities and intersect present timestamps. Custom read-only sources must enumerate observations in timestamp order. Results are plain series. Assign properties explicitly with `(load - solar).WithMetadata(new { Label = "Net" })`.
 
 ## Missing values
 
@@ -32,7 +32,7 @@ Two [views](time-series-types.md#application-metadata) with the same numeric and
 | `UnionWithZero` | Present on either side, with a missing operand replaced by zero |
 | `Throw` | Both timestamp sets must match or the operation throws `InvalidOperationException` |
 
-Both inputs can be irregular. In that case timestamps match to the UTC tick. Combining different periods, including an irregular series with a regular grid, throws `InvalidOperationException`. [Resample or aggregate](aggregation.md) explicitly first.
+Both inputs can be irregular. In that case timestamps match to the UTC tick. Combining different granularities, including an irregular series with a regular grid, throws `InvalidOperationException`. [Resample or aggregate](aggregation.md) explicitly first.
 
 Arithmetic uses the operations of `T`. For example, union division can introduce a zero denominator. Integer division by zero throws, while floating-point division can produce infinity or NaN. Gaps on both sides never participate.
 

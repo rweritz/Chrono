@@ -36,7 +36,7 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
         var series = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(1.0, 1.0)
@@ -44,7 +44,7 @@ public sealed class TimeSeriesFluentAssertionsTest
 
         series.Should()
             .HaveCount(3)
-            .And.HavePeriod(Granularity.Hour)
+            .And.HaveGranularity(Granularity.Hour)
             .And.HaveMinDate(start)
             .And.HaveMaxDate(start.AddHours(2));
 
@@ -59,7 +59,7 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 2, 0, 0, 0, TimeSpan.Zero);
         var series = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(10.0, 0.25)
@@ -80,21 +80,21 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 3, 0, 0, 0, TimeSpan.Zero);
         var expected = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(5.0, 1.0)
             .Build();
         var equivalent = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(5.02, 1.0)
             .Build();
         var different = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(5.2, 1.0)
@@ -112,21 +112,21 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 3, 0, 0, 0, TimeSpan.Zero);
         var expected = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(5.0, 0.5)
             .Build();
         var equivalent = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(5.02, 0.5)
             .Build();
         var lowerBoundViolation = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(5.0, 0.5)
@@ -148,7 +148,7 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 4, 0, 0, 0, TimeSpan.Zero);
         var contiguous = AionTimeSeriesGenerator
             .For<int>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(1, 1)
@@ -169,7 +169,7 @@ public sealed class TimeSeriesFluentAssertionsTest
         var start = new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero);
         var series = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(1.0, 0.5)

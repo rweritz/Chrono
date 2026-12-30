@@ -1,6 +1,6 @@
 # Periods & Alignment
 
-The `Granularity` enum defines the time granularity of a series. It controls how timestamps are validated, how slot indices are computed, and how aggregation buckets are formed.
+Read `series.Granularity` to identify the observation grid in both timestamp APIs. The granularity controls how timestamps are validated, how slot indices are computed, and how aggregation buckets are formed.
 
 See the [Granularity reference](xref:Aion.Granularity) for the complete list.
 
@@ -83,7 +83,7 @@ Pass `new TimeSeriesOptions { AlignMode = AlignMode.Truncate }` to `Create` to f
 
 `TimeSeries<double>.CreateIrregular()` is equivalent to `TimeSeries<double>.Create(Granularity.NonStandard)`. It preserves exact UTC ticks. Truncation requires a grid and is rejected for irregular data.
 
-Use `PeriodGrid.IsAligned`, `PeriodGrid.FloorToBucket` and `PeriodGrid.AddPeriods` to check boundaries and advance timestamps on canonical UTC grids.
+Use `GranularityGrid.IsAligned`, `GranularityGrid.FloorToBucket` and `GranularityGrid.AddIntervals` to check boundaries and advance timestamps on canonical UTC grids.
 
 ## Bucket Flooring for Aggregation
 

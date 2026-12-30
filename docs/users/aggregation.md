@@ -1,6 +1,6 @@
 # Aggregation
 
-The `TimeSeriesAggregation` static class rolls up time series data from a finer period to a coarser period. For example, aggregating 5-minute readings into hourly sums, or daily data into monthly averages.
+The `TimeSeriesAggregation` static class rolls up time series data from a finer grid to a coarser one. For example, it can aggregate 5-minute readings into hourly sums or daily data into monthly averages.
 
 ## Quick Example
 
@@ -36,7 +36,9 @@ var local = daily.GetPoints().Single();    // 2026-03-29 00:00 +01:00
 var utc = daily.GetUtcPoints().Single();   // 2026-03-28 23:00 +00:00
 Console.WriteLine(daily.GetValues().Single()); // 23
 
-var plan = readings.CreateAggregationPlan(Granularity.Day);
+var plan = readings.CreateAggregationPlan(targetGranularity: Granularity.Day);
+Console.WriteLine(plan.SourceGranularity); // Hour
+Console.WriteLine(plan.TargetGranularity); // Day
 var counts = readings.Count(plan);
 var means = readings.Average(plan);
 var monthly = daily.Sum(Granularity.Month);
@@ -44,7 +46,7 @@ var monthly = daily.Sum(Granularity.Month);
 
 For readings created without a zone, `readings.Sum(Granularity.Day, berlin)` gives the same local result and leaves the input in UTC. Reading either projection preserves the calendar for the monthly roll-up.
 
-A plan is immutable. Reuse it across profiles, numeric types, custom aggregators and independently read series with the same `Period`, `AlignMode`, source calendar rules and inclusive `MinDate` and `MaxDate`. Empty plans require empty inputs. Values and gaps may change inside the window. Build another plan when an endpoint moves. A plan captures no values or observation indices. The caller must synchronize writes to a series or its live views.
+A plan is immutable. Reuse it across profiles, numeric types, custom aggregators and independently read series with the same `Granularity`, `AlignMode`, source calendar rules and inclusive `MinDate` and `MaxDate`. Empty plans require empty inputs. Values and gaps may change inside the window. Build another plan when an endpoint moves. A plan captures no values or observation indices. The caller must synchronize writes to a series or its live views.
 
 | Target | Boundary |
 | --- | --- |
@@ -55,7 +57,7 @@ A plan is immutable. Reuse it across profiles, numeric types, custom aggregators
 
 Buckets include their start and exclude the next boundary. An ambiguous boundary uses its first occurrence. A missing boundary advances to the first valid instant. A skipped date contributes no bucket. Partial buckets are included and empty buckets are omitted. Each observation has equal weight, including each covered logical slot in a bounded series. Gaps contribute nothing.
 
-New series use UTC by default. A zoned result retains its provider, `CalendarId` and, when available, `CalendarVersion`. Calendar results store actual UTC boundary instants in sorted order. Reads, writes, segments and runs use the retained calendar. A strict daily lookup needs the instant of local day start. `PeriodGrid` describes canonical UTC grids only.
+New series use UTC by default. A zoned result retains its provider, `CalendarId` and, when available, `CalendarVersion`. Calendar results store actual UTC boundary instants in sorted order. Reads, writes, segments and runs use the retained calendar. A strict daily lookup needs the instant of local day start. `GranularityGrid` describes canonical UTC grids only.
 
 Use a common provider and rule set for arithmetic or planned reuse. A zone name alone cannot establish compatibility. The native provider compares `TimeZoneInfo.HasSameRules`. The [NodaTime companion](nodatime.md) compares the retained `DateTimeZone` instances and their offset rules across the supported range. Views and snapshots keep the original provider. To change rules or split a calendar bucket, aggregate the original readings again. This also applies to moving a UTC daily total into a different zone. For example, daily totals can roll up to months in their retained calendar, while weeks may span two months. Summing daily averages does not compute a monthly average.
 
@@ -65,11 +67,11 @@ Five built-in aggregation kinds are available, each with a convenience method:
 
 | Method | Description | Output Type |
 |---|---|---|
-| `TimeSeriesAggregation.Sum(source, targetPeriod)` | Sum of all values in each bucket | Same as input |
-| `TimeSeriesAggregation.Average(source, targetPeriod)` | Arithmetic mean of values in each bucket | Same as input |
-| `TimeSeriesAggregation.Min(source, targetPeriod)` | Minimum value in each bucket | Same as input |
-| `TimeSeriesAggregation.Max(source, targetPeriod)` | Maximum value in each bucket | Same as input |
-| `TimeSeriesAggregation.Count(source, targetPeriod)` | Number of present observations in each bucket | `int` |
+| `TimeSeriesAggregation.Sum(source, targetGranularity)` | Sum of all values in each bucket | Same as input |
+| `TimeSeriesAggregation.Average(source, targetGranularity)` | Arithmetic mean of values in each bucket | Same as input |
+| `TimeSeriesAggregation.Min(source, targetGranularity)` | Minimum value in each bucket | Same as input |
+| `TimeSeriesAggregation.Max(source, targetGranularity)` | Maximum value in each bucket | Same as input |
+| `TimeSeriesAggregation.Count(source, targetGranularity)` | Number of present observations in each bucket | `int` |
 
 ### Min and Max
 
@@ -176,7 +178,7 @@ var hourly = events.Sum(Granularity.Hour);
 
 ### Explicit resampling
 
-`source.Resample(targetPeriod)` floors each timestamp to its target bucket. Empty buckets remain absent. A second observation in a bucket throws `InvalidOperationException`. Choose an aggregation function when multiple values can land together.
+`source.Resample(targetGranularity)` floors each timestamp to its target bucket. Empty buckets remain absent. A second observation in a bucket throws `InvalidOperationException`. Choose an aggregation function when multiple values can land together.
 
 ## Empty Series
 

@@ -18,13 +18,13 @@ public class SeriesZoneBenchmarks
     private NodaTimeSeries<double> _noda = null!;
     private TimeSeries<double> _nativeBerlin = null!;
     private NodaTimeSeries<double> _nodaBerlin = null!;
-    private Granularity _period;
+    private Granularity _granularity;
     private TimeSeriesProfile _profile;
 
     [GlobalSetup]
     public void Setup()
     {
-        _period = Storage == Layout.Irregular ? Granularity.NonStandard : Granularity.Hour;
+        _granularity = Storage == Layout.Irregular ? Granularity.NonStandard : Granularity.Hour;
         _profile = Storage == Layout.Irregular ? TimeSeriesProfile.Performance : Enum.Parse<TimeSeriesProfile>(Storage.ToString());
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
         _dates = Enumerable.Range(0, 8760)
@@ -32,8 +32,8 @@ public class SeriesZoneBenchmarks
         _instants = _dates.Select(Instant.FromDateTimeOffset).ToArray();
         _native = NativeInsert();
         _noda = NodaInsert();
-        _nativeBerlin = TimeSeries<double>.Create(_period, _profile, timeZone: TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
-        _nodaBerlin = NodaTimeSeries<double>.Create(_period, _profile, timeZone: DateTimeZoneProviders.Tzdb["Europe/Berlin"]);
+        _nativeBerlin = TimeSeries<double>.Create(_granularity, _profile, timeZone: TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
+        _nodaBerlin = NodaTimeSeries<double>.Create(_granularity, _profile, timeZone: DateTimeZoneProviders.Tzdb["Europe/Berlin"]);
         for (int i = 0; i < _dates.Length; i++)
         {
             _nativeBerlin[_dates[i]] = i;
@@ -44,7 +44,7 @@ public class SeriesZoneBenchmarks
     [Benchmark]
     public TimeSeries<double> NativeInsert()
     {
-        var series = TimeSeries<double>.Create(_period, _profile);
+        var series = TimeSeries<double>.Create(_granularity, _profile);
         for (int i = 0; i < _dates.Length; i++)
             series[_dates[i]] = i;
         return series;
@@ -53,7 +53,7 @@ public class SeriesZoneBenchmarks
     [Benchmark]
     public NodaTimeSeries<double> NodaInsert()
     {
-        var series = NodaTimeSeries<double>.Create(_period, _profile);
+        var series = NodaTimeSeries<double>.Create(_granularity, _profile);
         for (int i = 0; i < _instants.Length; i++)
             series[_instants[i]] = i;
         return series;

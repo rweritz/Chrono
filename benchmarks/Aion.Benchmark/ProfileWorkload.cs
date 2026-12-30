@@ -3,7 +3,7 @@ using Operation = Aion.Benchmark.ProfileMatrix.Operation;
 namespace Aion.Benchmark;
 
 internal sealed record ProfileShape(string Name, int Span = 4096, double Occupancy = 1, int Run = 1, int Palette = 0,
-    Granularity Period = Granularity.QuaterHour, bool Clustered = false)
+    Granularity Granularity = Granularity.QuaterHour, bool Clustered = false)
 {
     // A null profile uses the irregular factory with exactly the same instants.
     // Truly off-grid events are a separate case with no regular counterpart.
@@ -11,7 +11,7 @@ internal sealed record ProfileShape(string Name, int Span = 4096, double Occupan
     {
         get
         {
-            if (Period != Granularity.NonStandard)
+            if (Granularity != Granularity.NonStandard)
                 foreach (var profile in Enum.GetValues<TimeSeriesProfile>())
                     yield return profile;
             yield return null;
@@ -38,11 +38,11 @@ internal sealed class ProfileWorkload
         new("Gaps50Runs", Occupancy: 0.5, Run: 97),
         new("Wide", Span: 65536, Occupancy: 1d / 1024),
         new("Clusters", Span: 1 << 20, Occupancy: 1d / 256, Clustered: true),
-        new("Monthly", Span: 1024, Run: 6, Period: Granularity.Month),
+        new("Monthly", Span: 1024, Run: 6, Granularity: Granularity.Month),
         new("LargeRuns", Span: 65536, Run: 97),
         new("LargeGaps", Span: 65536, Occupancy: 0.1, Run: 97),
         new("LargeVarying", Span: 65536),
-        new("OffGrid", Occupancy: 0.5, Period: Granularity.NonStandard)
+        new("OffGrid", Occupancy: 0.5, Granularity: Granularity.NonStandard)
     ];
 
     private readonly TimeSeriesProfile? _profile;
@@ -107,7 +107,7 @@ internal sealed class ProfileWorkload
         }
     }
 
-    private DateTimeOffset Time(int i) => Shape.Period switch
+    private DateTimeOffset Time(int i) => Shape.Granularity switch
     {
         Granularity.Month => DateTimeOffset.UnixEpoch.AddMonths(i),
         // Vary the offset inside the first five minutes. Each event still has
@@ -149,8 +149,8 @@ internal sealed class ProfileWorkload
     private TimeSeries<double> Empty(bool truncate = false)
     {
         if (_profile is null) return TimeSeries<double>.CreateIrregular(Points);
-        if (!truncate) return TimeSeries<double>.Create(Shape.Period, _profile.Value, Shape.Span);
-        return TimeSeries<double>.Create(Shape.Period, new TimeSeriesOptions
+        if (!truncate) return TimeSeries<double>.Create(Shape.Granularity, _profile.Value, Shape.Span);
+        return TimeSeries<double>.Create(Shape.Granularity, new TimeSeriesOptions
         {
             Profile = _profile.Value, AlignMode = AlignMode.Truncate, Capacity = Shape.Span
         });
@@ -167,7 +167,7 @@ internal sealed class ProfileWorkload
 
     internal TimeSeries<double> BuildRight(TimeSeriesProfile profile, bool differentMask = false)
     {
-        var series = TimeSeries<double>.Create(Shape.Period, profile, Shape.Span);
+        var series = TimeSeries<double>.Create(Shape.Granularity, profile, Shape.Span);
         var indices = differentMask ? PresentIndices(718) : _hits;
         foreach (var i in indices)
             series.Set(_times[i], Value(i, true));
@@ -268,7 +268,7 @@ internal sealed class ProfileWorkload
 
         yield return new("Bounds", 2, () => _range = Source.MaxDate - Source.MinDate);
         yield return new("GetStatistics", Points, () => _statistics = Source.GetStatistics());
-        if (Shape.Period == Granularity.Month && _profile.HasValue)
+        if (Shape.Granularity == Granularity.Month && _profile.HasValue)
         {
             var offGrid = _times.Select(t => t.AddDays(10)).ToArray();
             var truncate = Build(_hits, offGrid: offGrid);
@@ -282,8 +282,8 @@ internal sealed class ProfileWorkload
 
     private IEnumerable<Operation> Calculations()
     {
-        var target = Shape.Period == Granularity.Month ? Granularity.Year : Granularity.Hour;
-        var finer = Shape.Period == Granularity.Month ? Granularity.Day : Granularity.FiveMinutes;
+        var target = Shape.Granularity == Granularity.Month ? Granularity.Year : Granularity.Hour;
+        var finer = Shape.Granularity == Granularity.Month ? Granularity.Day : Granularity.FiveMinutes;
         yield return new("ScalarAdd", Points, () => TimeSeriesMath.Add(Source, 2d));
         yield return new("ScalarSubtract", Points, () => TimeSeriesMath.Subtract(Source, 2d));
         yield return new("ScalarMultiply", Points, () => TimeSeriesMath.Multiply(Source, 1.5d));

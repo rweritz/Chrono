@@ -71,7 +71,7 @@ public class TimeSeriesMetadataTest
     private sealed class OrderedSource(TimeSeries<decimal> data) : IReadOnlyTimeSeries<decimal>
     {
         public int Reads { get; private set; }
-        public Granularity Period => data.Period;
+        public Granularity Granularity => data.Granularity;
         public int Count => throw new NotSupportedException();
         public DateTimeOffset MinDate => throw new NotSupportedException();
         public DateTimeOffset MaxDate => throw new NotSupportedException();

@@ -199,7 +199,7 @@ public sealed partial class CalculationRunner(NpgsqlDataSource database, ILogger
         {
             var at = point.Timestamp.UtcDateTime;
             if (!double.IsFinite(point.Value) || at.Ticks % TimeSpan.TicksPerMicrosecond != 0 ||
-                !PeriodGrid.IsAligned(at, claim.Period) || (count > 0 && at <= previous))
+                !GranularityGrid.IsAligned(at, claim.Period) || (count > 0 && at <= previous))
                 throw new FormulaException(new("Invalid calculated point.", 0, 0, at));
 
             previous = at;

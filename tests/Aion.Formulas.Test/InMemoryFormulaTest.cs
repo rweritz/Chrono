@@ -44,7 +44,7 @@ public sealed class InMemoryFormulaTest
 
         var result = new FormulaEngine(catalog).Evaluate("load * 2 + 1");
 
-        result.Period.Should().Be(Granularity.NonStandard);
+        result.Granularity.Should().Be(Granularity.NonStandard);
         result.Count.Should().Be(load.Count);
         result.GetPoints().Should().Equal(load.GetPoints().Select(point =>
             new TimeSeriesPoint<double>(point.Timestamp, point.Value * 2 + 1)));
@@ -66,7 +66,7 @@ public sealed class InMemoryFormulaTest
             return data;
         });
 
-        result.Period.Should().Be(Granularity.Year);
+        result.Granularity.Should().Be(Granularity.Year);
         result[_start].Should().Be(30);
         result[_start.AddYears(1)].Should().Be(40);
     }

@@ -32,17 +32,17 @@ internal abstract class SeriesCalendar
     // have valid UTC keys, even when the local projection would overflow.
     private static readonly long _year10000 = DateTime.MaxValue.Ticks + 1;
 
-    private long NominalStart(DateTimeOffset instant, Granularity period)
+    private long NominalStart(DateTimeOffset instant, Granularity granularity)
     {
         long wall = instant.UtcTicks + GetOffset(instant).Ticks;
-        if (PeriodGeometry.TryGetFixedTicks(period, out long ticks))
+        if (PeriodGeometry.TryGetFixedTicks(granularity, out long ticks))
         {
             // A western offset can place local noon before year 1. Floor
             // towards negative infinity so the UTC start stays exact.
             long remainder = wall % ticks;
             return wall - (remainder < 0 ? remainder + ticks : remainder);
         }
-        return wall >= _year10000 ? _year10000 : PeriodGeometry.FloorToBucket(new(wall, TimeSpan.Zero), period).Ticks;
+        return wall >= _year10000 ? _year10000 : PeriodGeometry.FloorToBucket(new(wall, TimeSpan.Zero), granularity).Ticks;
     }
 
     // ToOffset rejects sub-minute offsets, offsets outside ±14 hours and local
@@ -54,11 +54,11 @@ internal abstract class SeriesCalendar
 
     // Use the canonical grid on wall clock fields only. Advance the nominal
     // boundary, never the resolved instant (a missing midnight may resolve to 01:00).
-    internal IEnumerable<DateTimeOffset> Boundaries(DateTimeOffset first, Granularity period)
+    internal IEnumerable<DateTimeOffset> Boundaries(DateTimeOffset first, Granularity granularity)
     {
-        var nominal = NominalStart(first, period);
-        bool fixedLength = PeriodGeometry.TryGetFixedTicks(period, out long step);
-        long last = PeriodGeometry.FloorToBucket(DateTimeOffset.MaxValue, period).Ticks;
+        var nominal = NominalStart(first, granularity);
+        bool fixedLength = PeriodGeometry.TryGetFixedTicks(granularity, out long step);
+        long last = PeriodGeometry.FloorToBucket(DateTimeOffset.MaxValue, granularity).Ticks;
         DateTimeOffset? previous = null;
         while (nominal < _year10000 + TimeSpan.TicksPerDay)
         {
@@ -81,7 +81,7 @@ internal abstract class SeriesCalendar
             if (fixedLength)
                 nominal += step;
             else if (nominal < last)
-                nominal = PeriodGeometry.AddPeriods(new(nominal, TimeSpan.Zero), period).Ticks;
+                nominal = PeriodGeometry.AddPeriods(new(nominal, TimeSpan.Zero), granularity).Ticks;
             else if (nominal == last)
                 nominal = _year10000;
             else
@@ -89,10 +89,10 @@ internal abstract class SeriesCalendar
         }
     }
 
-    internal void Validate(DateTimeOffset timestamp, Granularity period)
+    internal void Validate(DateTimeOffset timestamp, Granularity granularity)
     {
-        if (Resolve(NominalStart(timestamp, period)) != timestamp)
-            throw new ArgumentException($"Expected a {period} boundary in {Id}.", nameof(timestamp));
+        if (Resolve(NominalStart(timestamp, granularity)) != timestamp)
+            throw new ArgumentException($"Expected a {granularity} boundary in {Id}.", nameof(timestamp));
     }
 
     // Providers with a local mapping API can use it within their local date

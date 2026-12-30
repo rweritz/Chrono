@@ -9,12 +9,12 @@ public sealed partial class TimeSeries<T>
     internal bool IsUtcRollup { get; private set; }
     internal SeriesCalendar? Calendar { get; private set; }
 
-    private bool UsesCalendarGrid => Period >= Granularity.HalfDay && Calendar is not null;
+    private bool UsesCalendarGrid => Granularity >= Granularity.HalfDay && Calendar is not null;
 
     private void ValidateCalendarBoundary(long utcTicks)
     {
         if (UsesCalendarGrid)
-            Calendar!.Validate(new(utcTicks, TimeSpan.Zero), Period);
+            Calendar!.Validate(new(utcTicks, TimeSpan.Zero), Granularity);
     }
 
     /// <inheritdoc/>
@@ -29,14 +29,14 @@ public sealed partial class TimeSeries<T>
 
     // Local calendar slots are indexed by their actual UTC starts. A fixed
     // duration cannot represent 23/25-hour days or wholly skipped dates.
-    private TimeSeries(Granularity period, TimeSeriesProfile profile, SortedArrayStorage<T> sorted,
+    private TimeSeries(Granularity granularity, TimeSeriesProfile profile, SortedArrayStorage<T> sorted,
         SeriesCalendar? calendar)
     {
         Profile = profile;
         _sorted = sorted;
         Calendar = calendar;
-        if (period != Granularity.NonStandard)
-            _grid = new(period, AlignMode.Strict);
+        if (granularity != Granularity.NonStandard)
+            _grid = new(granularity, AlignMode.Strict);
     }
 
     private TimeSeries(TimeSeries<T> source)
@@ -58,7 +58,7 @@ public sealed partial class TimeSeries<T>
 
     private DateTimeOffset? NextBoundary(DateTimeOffset aligned)
     {
-        foreach (var next in Calendar!.Boundaries(aligned, Period))
+        foreach (var next in Calendar!.Boundaries(aligned, Granularity))
             if (next > aligned)
                 return next;
         return null;
@@ -66,9 +66,9 @@ public sealed partial class TimeSeries<T>
 
     private void SetCalendarSegment(DateTimeOffset start, DateTimeOffset end, T value)
     {
-        Calendar!.Validate(start, Period);
-        Calendar.Validate(end, Period);
-        foreach (var at in Calendar.Boundaries(start, Period))
+        Calendar!.Validate(start, Granularity);
+        Calendar.Validate(end, Granularity);
+        foreach (var at in Calendar.Boundaries(start, Granularity))
         {
             if (at >= end)
                 break;
@@ -101,9 +101,9 @@ public sealed partial class TimeSeries<T>
     {
         ArgumentNullException.ThrowIfNull(plan);
         plan.Validate(this);
-        if (plan.Calendar is null || plan.TargetPeriod <= Granularity.Hour)
+        if (plan.Calendar is null || plan.TargetGranularity <= Granularity.Hour)
         {
-            var elapsed = AggregateUtc<TOut, TAggregator>(plan.TargetPeriod, aggregator);
+            var elapsed = AggregateUtc<TOut, TAggregator>(plan.TargetGranularity, aggregator);
             elapsed.Calendar = plan.Calendar;
             return elapsed;
         }
@@ -126,7 +126,7 @@ public sealed partial class TimeSeries<T>
 
         if (count != 0)
             output.Set(buckets[index].Start, aggregator.Complete(count));
-        return new(plan.TargetPeriod, Period == Granularity.NonStandard ? TimeSeriesProfile.Balanced : Profile,
+        return new(plan.TargetGranularity, Granularity == Granularity.NonStandard ? TimeSeriesProfile.Balanced : Profile,
             output, plan.Calendar);
 
         // Only numeric keys enter the loop. Each input supplies its own presence

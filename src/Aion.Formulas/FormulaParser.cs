@@ -4,7 +4,7 @@ using Parlot.Fluent;
 
 namespace Aion.Formulas;
 
-internal sealed record FormulaShape(string Unit, Granularity Period, string Alignment);
+internal sealed record FormulaShape(string Unit, Granularity Granularity, string Alignment);
 
 // An iterative precedence parser over Parlot's scanner. Explicit stacks keep
 // even thousands of unclosed parentheses or unary signs off the call stack.
@@ -56,7 +56,7 @@ internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> r
                 {
                     if (c != ',')
                         throw Error("Expected a comma and target period.", start);
-                    ReadPeriod(scanner, open.Function, open.Offset);
+                    ReadGranularity(scanner, open.Function, open.Offset);
                 }
             }
             else if (scanner.ReadChar('+') || scanner.ReadChar('-') || scanner.ReadChar('*') || scanner.ReadChar('/'))
@@ -115,7 +115,7 @@ internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> r
                 throw Error("Unknown formula name.", start, name.Length);
             if (_dependencies.Add(series.Id) && _dependencies.Count > FormulaTree.MaxDependencies)
                 throw Error("Limit the formula to 100 distinct series.", start, name.Length);
-            Push(new Reference(series.Id), start, new FormulaShape(series.Unit ?? "", series.Period, series.Alignment), 1);
+            Push(new Reference(series.Id), start, new FormulaShape(series.Unit ?? "", series.Granularity, series.Alignment), 1);
             return true;
         }
 
@@ -129,13 +129,13 @@ internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> r
         return true;
     }
 
-    private void ReadPeriod(Scanner scanner, string function, int offset)
+    private void ReadGranularity(Scanner scanner, string function, int offset)
     {
         scanner.SkipWhiteSpaceOrNewLine();
         int start = scanner.Cursor.Offset;
         Token(start);
         scanner.ReadWhile(char.IsAsciiLetterOrDigit, out var literal);
-        var target = FormulaRollups.TargetPeriod(literal.ToString());
+        var target = FormulaRollups.TargetGranularity(literal.ToString());
         if (target == Granularity.NonStandard)
             throw Error("Expected a supported target period, such as 1h or 1mo.", start, literal.Length);
         scanner.SkipWhiteSpaceOrNewLine();
@@ -146,9 +146,9 @@ internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> r
         var input = _terms.Pop();
         if (input.Shape is not { } shape)
             throw Error("A roll-up requires a time series.", offset, function.Length);
-        if (!FormulaRollups.Supports(shape.Period, target))
+        if (!FormulaRollups.Supports(shape.Granularity, target))
             throw Error("Choose a strictly coarser period on the same UTC grid.", start, literal.Length);
-        var result = shape with { Period = target, Unit = function == "count" ? "count" : shape.Unit };
+        var result = shape with { Granularity = target, Unit = function == "count" ? "count" : shape.Unit };
         Push(new Rollup(function, input.Index, target), offset, result, input.Depth + 1);
     }
 
@@ -176,7 +176,7 @@ internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> r
                 throw Error("A scalar cannot subtract or divide a series.", op.Offset);
             return right;
         }
-        if (left.Period != right.Period || left.Alignment != right.Alignment)
+        if (left.Granularity != right.Granularity || left.Alignment != right.Alignment)
             throw Error("Series must have the same period and alignment.", op.Offset);
         if (!checkUnits)
             return left;

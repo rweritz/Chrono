@@ -14,7 +14,7 @@ internal sealed class FormulaEvaluator
     {
         public readonly List<int> Nodes = [];
         public readonly RollupAccumulator? Destination = destination;
-        public Granularity? Period;
+        public Granularity? Granularity;
         public DateTime? At;
         public Series? Results;
         public int Position;
@@ -45,7 +45,7 @@ internal sealed class FormulaEvaluator
         _cursors = _inputs.Values.ToArray();
         _batch = new FormulaBatch(tree, _policy, _series,
             _inputs.ToDictionary(p => p.Key, p => p.Value.Column),
-            _frames.Where(f => f.Period == null).Select(f => f.Nodes));
+            _frames.Where(f => f.Granularity == null).Select(f => f.Nodes));
     }
 
     private void Compile(int index, Frame frame)
@@ -73,7 +73,7 @@ internal sealed class FormulaEvaluator
                 _frames.Add(child);
                 _buckets[index] = bucket;
                 _series[index] = true;
-                frame.Period = rollup.Target;
+                frame.Granularity = rollup.Target;
                 break;
         }
         frame.Nodes.Add(index);
@@ -101,7 +101,7 @@ internal sealed class FormulaEvaluator
                 foreach (var frame in _frames)
                 {
                     frame.Position = 0;
-                    frame.Results = frame.Period == null && capacity > 1
+                    frame.Results = frame.Granularity == null && capacity > 1
                         ? _batch.Evaluate(frame.Nodes, token) : null;
                 }
 
@@ -188,9 +188,9 @@ internal sealed class FormulaEvaluator
             if (_tree.Nodes[i] is Reference reference)
                 _values[i] = _inputs[reference.SeriesId].ValueAt(at);
 
-        if (frame.Period is not { } period)
+        if (frame.Granularity is not { } granularity)
             return Calculate(frame, at);
-        frame.At = PeriodGrid.FloorToBucket(at, period).UtcDateTime;
+        frame.At = GranularityGrid.FloorToBucket(at, granularity).UtcDateTime;
         return null;
     }
 
@@ -201,7 +201,7 @@ internal sealed class FormulaEvaluator
         foreach (var frame in _frames)
         {
             if (frame.At is not DateTime at || (next.HasValue &&
-                PeriodGrid.FloorToBucket(next.Value, frame.Period!.Value).UtcDateTime == at))
+                GranularityGrid.FloorToBucket(next.Value, frame.Granularity!.Value).UtcDateTime == at))
                 continue;
             frame.At = null;
             if (Calculate(frame, at) is { } result)
@@ -261,7 +261,7 @@ internal sealed class FormulaEvaluator
     private sealed class Cursor : IDisposable
     {
         // Bind already checked the grid. Batch keys are exact UTC ticks, including
-        // irregular timestamps, and are never rounded to a storage period.
+        // irregular timestamps, and are never rounded to a storage granularity.
         public readonly Series Column = new();
         private IEnumerator<Point>? _source;
         private Point? _point;

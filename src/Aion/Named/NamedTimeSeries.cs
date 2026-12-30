@@ -5,13 +5,13 @@ namespace Aion;
 /// <summary>Pairs a descriptor with a read-only view of its data without copying points.</summary>
 public sealed record NamedTimeSeries<T> where T : struct, INumber<T>
 {
-    /// <summary>Requires the descriptor and data to have the same period.</summary>
+    /// <summary>Requires the descriptor and data to have the same granularity.</summary>
     public NamedTimeSeries(SeriesDescriptor Descriptor, IReadOnlyTimeSeries<T> Data)
     {
         ArgumentNullException.ThrowIfNull(Descriptor);
         ArgumentNullException.ThrowIfNull(Data);
-        if (Descriptor.Granularity != Data.Period)
-            throw new ArgumentException("The data period must match the descriptor period.", nameof(Data));
+        if (Descriptor.Granularity != Data.Granularity)
+            throw new ArgumentException("The data granularity must match the descriptor granularity.", nameof(Data));
 
         this.Descriptor = Descriptor;
         this.Data = Data;

@@ -91,7 +91,7 @@ public sealed partial class FormulaEngine
         byte[] hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
             tree.LanguageVersion, tree.Nodes, policy = policy.ToString(),
-            output.Unit, Period = output.Period.ToString(), output.Alignment
+            output.Unit, Period = output.Granularity.ToString(), output.Alignment
         }));
         return new CompiledFormula(tree, dependencies, policy, output, hash);
     }

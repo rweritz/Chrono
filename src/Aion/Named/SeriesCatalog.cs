@@ -68,11 +68,11 @@ public sealed class SeriesCatalog<T>() : SeriesCatalog([]), ISeriesDataLookup<T>
 {
     private readonly Dictionary<Guid, IReadOnlyTimeSeries<T>> _data = new();
 
-    /// <summary>Registers a series with a new ID and the period of the supplied data.</summary>
+    /// <summary>Registers a series with a new ID and the granularity of the supplied data.</summary>
     public SeriesDescriptor Add(string name, string displayName, string unit, IReadOnlyTimeSeries<T> data)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var descriptor = new SeriesDescriptor(Guid.NewGuid(), name, displayName, unit, data.Period);
+        var descriptor = new SeriesDescriptor(Guid.NewGuid(), name, displayName, unit, data.Granularity);
         Add(new NamedTimeSeries<T>(descriptor, data));
         return descriptor;
     }

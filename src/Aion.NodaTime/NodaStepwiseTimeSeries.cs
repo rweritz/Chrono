@@ -28,15 +28,15 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     internal StepwiseTimeSeries<T> Source { get; }
 
     /// <summary>Fills the inclusive logical range with the initial value on the specified UTC grid.</summary>
-    public NodaStepwiseTimeSeries(Granularity period, Instant logicalRangeStart, Instant logicalRangeEnd,
+    public NodaStepwiseTimeSeries(Granularity granularity, Instant logicalRangeStart, Instant logicalRangeEnd,
         T initialValue, AlignMode alignMode = AlignMode.Strict)
-        : this(new StepwiseTimeSeries<T>(period, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd), initialValue, alignMode)) { }
+        : this(new StepwiseTimeSeries<T>(granularity, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd), initialValue, alignMode)) { }
 
     /// <summary>Fills the inclusive range using elapsed UTC slots through the hour and strict local boundaries thereafter.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
-    public NodaStepwiseTimeSeries(Granularity period, Instant logicalRangeStart, Instant logicalRangeEnd,
+    public NodaStepwiseTimeSeries(Granularity granularity, Instant logicalRangeStart, Instant logicalRangeEnd,
         T initialValue, AlignMode alignMode = AlignMode.Strict, DateTimeZone? timeZone = null)
-        : this(new StepwiseTimeSeries<T>(period, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd),
+        : this(new StepwiseTimeSeries<T>(granularity, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd),
             initialValue, alignMode, NodaCalendar.For(timeZone))) { }
 
     internal NodaStepwiseTimeSeries(StepwiseTimeSeries<T> source)
@@ -54,7 +54,7 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     }
 
     /// <inheritdoc/>
-    public Granularity Period => Source.Period;
+    public Granularity Granularity => Source.Granularity;
     /// <inheritdoc/>
     public AlignMode AlignMode => Source.AlignMode;
     /// <inheritdoc/>

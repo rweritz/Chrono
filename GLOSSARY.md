@@ -16,4 +16,4 @@ A **bounded stepwise series** covers every slot between two inclusive limits. It
 
 An **aggregation plan** binds a source grid and observation window to a target grid and its calendar rules.
 
-**Explicit resampling** maps observations to a requested target grid. It rejects multiple observations in one bucket. **Aggregation** combines observations in each nonempty bucket using a specified function. Arithmetic requires matching periods.
+**Explicit resampling** maps observations to a requested target grid. It rejects multiple observations in one bucket. **Aggregation** combines observations in each nonempty bucket using a specified function. Arithmetic requires matching granularities.

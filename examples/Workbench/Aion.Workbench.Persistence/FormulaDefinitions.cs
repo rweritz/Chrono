@@ -66,9 +66,9 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         var options = new FormulaOptions(FormulaData.ParsePolicy(draft.MissingValuePolicy));
         var bound = FormulaEngine.FromBindings(active).Compile(draft.Expression, options);
 
-        if ((draft.Period is not null && draft.Period != bound.OutputPeriod.ToString())
+        if ((draft.Period is not null && draft.Period != bound.OutputGranularity.ToString())
             || (draft.Alignment is not null && draft.Alignment != bound.Alignment)
-            || (identity is not null && (identity.Period != bound.OutputPeriod
+            || (identity is not null && (identity.Granularity != bound.OutputGranularity
                 || identity.Alignment != bound.Alignment)))
             throw Invalid(draft, "The result must match the series period and alignment.");
 
@@ -98,7 +98,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
         {
             bound = Bind(draft, catalog, target);
             if (from is null || to is null)
-                return new FormulaPreview([], [], [], bound.OutputPeriod.ToString(), bound.Alignment);
+                return new FormulaPreview([], [], [], bound.OutputGranularity.ToString(), bound.Alignment);
 
             inputs = bound.Dependencies.Select(inputId =>
             {
@@ -110,7 +110,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
 
             var points = new List<FormulaPoint>();
             var versions = inputs.ToDictionary(i => i.SeriesId, i => i.VersionId);
-            var period = bound.OutputPeriod;
+            var period = bound.OutputGranularity;
             if (FormulaRollups.Boundary(from, period) is { } start)
             {
                 var stop = FormulaRollups.Boundary(to, period);
@@ -122,11 +122,11 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
                         break;
                 }
             }
-            return new FormulaPreview([], points, inputs, bound.OutputPeriod.ToString(), bound.Alignment);
+            return new FormulaPreview([], points, inputs, bound.OutputGranularity.ToString(), bound.Alignment);
         }
         catch (FormulaException error)
         {
-            return new FormulaPreview([error.Diagnostic], [], inputs, bound?.OutputPeriod.ToString(), bound?.Alignment);
+            return new FormulaPreview([error.Diagnostic], [], inputs, bound?.OutputGranularity.ToString(), bound?.Alignment);
         }
     }
 
@@ -232,7 +232,7 @@ public sealed class FormulaDefinitions(NpgsqlDataSource database, ILogger<Formul
             """, connection);
         create.Parameters.AddWithValue(seriesId);
         create.Parameters.AddWithValue(creation.DisplayName);
-        create.Parameters.AddWithValue(bound.OutputPeriod.ToString());
+        create.Parameters.AddWithValue(bound.OutputGranularity.ToString());
         create.Parameters.AddWithValue(bound.Alignment);
         if (await create.ExecuteNonQueryAsync(token) == 0)
             return new FormulaSave(FormulaSaveOutcome.NameConflict);

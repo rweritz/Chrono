@@ -5,13 +5,13 @@ cd "$(dirname "$0")/.."
 mkdir -p artifacts
 work=$(mktemp -d "$PWD/artifacts/package-check.XXXXXXXX")
 version=0.0.0-contract
-for package in Aion Aion.NodaTime Aion.Formulas; do
+for package in Aion Aion.NodaTime Aion.Formulas Aion.Testing; do
     dotnet pack "src/$package" -c Release --artifacts-path "$work/build" -o "$work/feed" -p:Version="$version"
 done
 
 # Use an isolated cache to prevent a previously installed Aion from hiding a broken package.
 export NUGET_PACKAGES="$work/packages"
-for example in Native Noda Combined Formulas; do
+for example in Native Noda Combined Formulas Testing; do
     project="$work/$example"
     mkdir "$project"
     cp "examples/PackageContracts/$example.cs" "$project/Program.cs"
@@ -19,8 +19,8 @@ for example in Native Noda Combined Formulas; do
         echo '<Project Sdk="Microsoft.NET.Sdk">'
         echo '<PropertyGroup><OutputType>Exe</OutputType><ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally></PropertyGroup>'
         echo '<ItemGroup>'
-        if [[ $example == Formulas ]]; then
-            echo "<PackageReference Include=\"Aion.Formulas\" Version=\"$version\" />"
+        if [[ $example == Formulas || $example == Testing ]]; then
+            echo "<PackageReference Include=\"Aion.$example\" Version=\"$version\" />"
         elif [[ $example != Noda ]]; then
             echo "<PackageReference Include=\"Aion\" Version=\"$version\" />"
         fi

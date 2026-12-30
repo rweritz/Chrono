@@ -27,7 +27,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     public TMetadata Metadata { get; } = metadata;
 
     /// <inheritdoc/>
-    public Granularity Period => Data.Period;
+    public Granularity Granularity => Data.Granularity;
     /// <inheritdoc/>
     public AlignMode AlignMode => Data.AlignMode;
     /// <inheritdoc/>
@@ -83,14 +83,14 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
 
         if (Storage(Data) is { } left && Storage(other.Data) is { } right)
             return left.Combine(right, MissingValuePolicy.Intersection, op);
-        if (Period != other.Period)
-            throw new InvalidOperationException("Periods must match.");
+        if (Granularity != other.Granularity)
+            throw new InvalidOperationException("Granularities must match.");
 
         if (CalendarId is not null || other.CalendarId is not null)
             throw new InvalidOperationException("Calendar rules must be available to combine zoned observations.");
-        var result = Period == Granularity.NonStandard
+        var result = Granularity == Granularity.NonStandard
             ? TimeSeries<T>.CreateIrregular()
-            : TimeSeries<T>.Create(Period, TimeSeriesProfile.Balanced);
+            : TimeSeries<T>.Create(Granularity, TimeSeriesProfile.Balanced);
         using var a = GetPoints().GetEnumerator();
         using var b = other.GetPoints().GetEnumerator();
         bool hasLeft = a.MoveNext(), hasRight = b.MoveNext();

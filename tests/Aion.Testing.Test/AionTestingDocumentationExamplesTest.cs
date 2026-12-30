@@ -30,7 +30,7 @@ public sealed class AionTestingDocumentationExamplesTest
             .WithGapProbability(0.25)
             .Build();
 
-        TimeSeriesAssert.HasPeriod(series, Granularity.Hour);
+        TimeSeriesAssert.HasGranularity(series, Granularity.Hour);
         TimeSeriesAssert.AllValuesInRange(series, min: 10.0, max: 14.0);
         Assert.True(series.Count is > 0 and < 5);
         Assert.False(series.TryGetValue(start.AddHours(2), out _));
@@ -43,7 +43,7 @@ public sealed class AionTestingDocumentationExamplesTest
 
         var expected = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .StartingAt(start)
             .WithCount(3)
             .LinearTrend(initialValue: 5.0, step: 1.5)
@@ -51,7 +51,7 @@ public sealed class AionTestingDocumentationExamplesTest
 
         var actual = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .StartingAt(start)
             .WithCount(3)
             .LinearTrend(initialValue: 5.01, step: 1.5)
@@ -61,7 +61,7 @@ public sealed class AionTestingDocumentationExamplesTest
         TimeSeriesAssert.ValueAtCloseTo(actual, start.AddHours(1), expectedValue: 6.5, tolerance: 0.05);
 
         actual.Should()
-            .HavePeriod(Granularity.Hour)
+            .HaveGranularity(Granularity.Hour)
             .And.HaveCount(3)
             .And.ContainValueAt(start.AddHours(2), expectedValue: 8.0, tolerance: 0.05)
             .And.BeEquivalentTo(expected, tolerance: 0.05)

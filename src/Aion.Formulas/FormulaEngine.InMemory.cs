@@ -8,7 +8,7 @@ public sealed partial class FormulaEngine
         ArgumentNullException.ThrowIfNull(data);
         if (_registered is null)
             throw new InvalidOperationException("Register inputs on a parameterless FormulaEngine.");
-        var binding = new FormulaBinding(id ?? Guid.NewGuid(), alias, data.Period);
+        var binding = new FormulaBinding(id ?? Guid.NewGuid(), alias, data.Granularity);
         ((FormulaRegistry)Resolver).Add(binding);
         _registered.Add(binding.Id, data);
         return binding.Id;
@@ -36,9 +36,9 @@ public sealed partial class FormulaEngine
         var inputs = formula.Dependencies.ToDictionary(id => id, id => resolve(id).GetPoints());
         // Results arrive in order, sometimes with large gaps. Balanced storage
         // allocates populated pages and compacts completed blocks during the load.
-        var result = formula.OutputPeriod == Granularity.NonStandard
+        var result = formula.OutputGranularity == Granularity.NonStandard
             ? TimeSeries<double>.CreateIrregular()
-            : TimeSeries<double>.Create(formula.OutputPeriod, TimeSeriesProfile.Balanced);
+            : TimeSeries<double>.Create(formula.OutputGranularity, TimeSeriesProfile.Balanced);
         var evaluator = new FormulaEvaluator(formula.Tree, formula.MissingValuePolicy);
         foreach (var point in evaluator.Run(inputs, cancellationToken, final: true, inMemory: true))
             result.Set(point.Timestamp, point.Value);

@@ -94,7 +94,7 @@ var events = TimeSeries<double>.CreateIrregular();
 events[hour.AddSeconds(17)] = 4;
 ```
 
-Operators `+`, `-`, `*` and `/` accept another series with the same period and numeric type or a scalar on the right. They return a new series. Pairs use the intersection of timestamps. Use `TimeSeriesMath.Subtract(load, solar, MissingValuePolicy.UnionWithZero)` to include timestamps present on only one side.
+Operators `+`, `-`, `*` and `/` accept another series with the same granularity and numeric type or a scalar on the right. They return a new series. Pairs use the intersection of timestamps. Use `TimeSeriesMath.Subtract(load, solar, MissingValuePolicy.UnionWithZero)` to include timestamps present on only one side.
 
 See the [migration guide](docs/users/time-series-types.md#migrating-from-the-previous-api) for the breaking rename from `Period` to `Granularity` and earlier API changes.
 
@@ -156,7 +156,7 @@ For detailed guides and API explanations, see the [**full documentation**](docs/
 
 - [Getting Started](docs/users/getting-started.md) — installation & first time series
 - [Time Series Types](docs/users/time-series-types.md) — factories, profiles and migration
-- [Periods & Alignment](docs/users/periods-and-alignment.md) — period enum, validation, and slot math
+- [Periods & Alignment](docs/users/periods-and-alignment.md) — granularity enum, validation, and slot math
 - [Arithmetic Operations](docs/users/arithmetic-operations.md) — binary & scalar math, missing value policies
 - [Aggregation](docs/users/aggregation.md) — Sum, Average, Min, Max, Count across time buckets
 - [Benchmarks](docs/users/benchmarks.md) — performance characteristics and results
