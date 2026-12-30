@@ -3,7 +3,7 @@
     <PropertyGroup>
         <RootNamespace>Aion.NodaTime</RootNamespace>
         <PackageId>Aion.NodaTime</PackageId>
-        <Version>0.3.0</Version>
+        <Version>0.4.0</Version>
         <Authors>rweritz</Authors>
         <Description>Aion numeric time series with NodaTime instants, zoned aggregation and native series interoperability.</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -16,9 +16,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../Aion/Aion.csproj" />
-        <PackageReference Include="NodaTime" />
-        <None Update="README.md" Pack="true" PackagePath="/" />
+        <ProjectReference Include="../Aion/Aion.csproj"/>
+        <PackageReference Include="NodaTime"/>
+        <None Update="README.md" Pack="true" PackagePath="/"/>
     </ItemGroup>
 
 </Project>
