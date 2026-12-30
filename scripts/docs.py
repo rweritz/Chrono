@@ -16,7 +16,17 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 WORK = ROOT / ".docfx"
 RELEASES = json.loads((DOCS / "releases.json").read_text())
-STABLE = max(RELEASES, key=lambda v: tuple(map(int, v.split("."))))
+
+
+def release_key(key):
+    return key.startswith("aion-"), tuple(map(int, key.removeprefix("aion-").split(".")))
+
+
+def release_label(key):
+    return "Aion " + key[5:] if key.startswith("aion-") else "Chrono " + key
+
+
+STABLE = max(RELEASES, key=release_key)
 GITHUB = "https://github.com/rweritz/Chrono"
 
 
@@ -28,11 +38,12 @@ def write(path, text):
     path.write_text(text, encoding="utf-8")
 
 
-def extract_release(root, version):
-    package = "Chrono.TimeSeries" if version in ("0.2.0", "0.3.0") else "Aion"
+def extract_release(root, key):
+    version = key.removeprefix("aion-")
+    package = "Aion" if key.startswith("aion-") else "Chrono.TimeSeries"
     tag = f"{package}-v{version}"
     revision = subprocess.check_output(["git", "rev-list", "-1", tag], cwd=ROOT, text=True).strip()
-    if revision != RELEASES[version]:
+    if revision != RELEASES[key]:
         raise ValueError(f"Unexpected commit for {tag}")
     archive = root / "release.zip"
     subprocess.run(["git", "archive", "--format=zip", "-o", archive, tag, "src", "docs",
@@ -41,7 +52,7 @@ def extract_release(root, version):
     with zipfile.ZipFile(archive) as source:
         source.extractall(root)
     docs = root / "docs"
-    if version in ("0.2.0", "0.3.0"):
+    if package == "Chrono.TimeSeries":
         legacy_site(docs, tag, version)
     elif not (docs / "docfx.json").exists() or "unreleased APIs" in read(docs / "users/getting-started.md"):
         raise ValueError(f"{tag} needs a compatible release guide with pinned installation steps")
@@ -206,14 +217,15 @@ def build(root, version, verify):
     sources = json.loads(read(docs / "docfx.json"))["metadata"][0]["src"][0]
     projects = [(docs / sources["src"] / path).resolve() for path in sources["files"]]
     if version:
+        number = version.removeprefix("aion-")
         for project in projects:
-            if ElementTree.parse(project).findtext(".//Version") != version:
+            if ElementTree.parse(project).findtext(".//Version") != number:
                 raise ValueError(f"Version mismatch in {project}")
             if verify:
                 package = project.stem.lower()
                 with urlopen(f"https://api.nuget.org/v3-flatcontainer/{package}/index.json", timeout=30) as response:
-                    if version not in json.load(response)["versions"]:
-                        raise ValueError(f"{project.stem} {version} is unavailable on NuGet")
+                    if number not in json.load(response)["versions"]:
+                        raise ValueError(f"{project.stem} {number} is unavailable on NuGet")
     tutorials(root, projects)
     add_video(docs)
     config = json.loads(read(docs / "docfx.json"))
@@ -233,8 +245,8 @@ def build(root, version, verify):
 
 def navigation(site, prefix, label):
     page = site / "versions.html"
-    links = {"index.html": f"Stable {STABLE}", "preview/index.html": "Preview (unreleased)"}
-    links.update({f"versions/{v}/index.html": f"Release {v}" for v in RELEASES})
+    links = {"index.html": f"Stable {release_label(STABLE)}", "preview/index.html": "Preview (unreleased)"}
+    links.update({f"versions/{v}/index.html": release_label(v) for v in RELEASES})
     menu = "".join(f'<li><a href="{prefix}{path}">{name}</a></li>' for path, name in links.items())
     write(page, read(page).replace("<!-- versions -->", f"<p>Reading {label}</p><ul>{menu}</ul>"))
 

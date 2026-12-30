@@ -7,14 +7,16 @@
 
 ## Installation
 
-This guide uses unreleased APIs. For NuGet installation, use the [stable guide](https://rweritz.github.io/Chrono/users/getting-started.html). For preview, run these commands from a clone of main.
+Create a console project and install Aion from NuGet.
 
 ```sh
 dotnet new console -o Quickstart
-dotnet add Quickstart reference src/Aion/Aion.csproj
+dotnet add Quickstart package Aion --version 0.1.0
 ```
 
-Replace Quickstart/Program.cs with the C# blocks below, in order. Run `dotnet run --project Quickstart` from the repository root. See [the series API](xref:Aion.TimeSeries%601) for more operations.
+For a source build, replace the package command with `dotnet add Quickstart reference src/Aion/Aion.csproj` from the repository root.
+
+Replace Quickstart/Program.cs with the C# blocks below, in order. Run `dotnet run --project Quickstart` from the directory containing Quickstart. See [the series API](xref:Aion.TimeSeries%601) for more operations.
 
 ```csharp
 using Aion;
