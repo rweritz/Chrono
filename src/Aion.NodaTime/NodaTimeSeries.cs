@@ -18,7 +18,8 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     public static NodaTimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0) => new(TimeSeries<T>.Create(granularity, profile, capacity));
 
-    /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.</summary>
+    /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.
+    /// A null zone or a zone with UTC rules uses the canonical UTC grid.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public static NodaTimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0, DateTimeZone? timeZone = null) =>
@@ -48,7 +49,7 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     /// <inheritdoc/>
     public DateTimeZone? TimeZone => NodaCalendar.ZoneFor(Source.Calendar);
     /// <inheritdoc/>
-    public string? CalendarId => Source.CalendarId;
+    public string CalendarId => Source.CalendarId;
     /// <inheritdoc/>
     public string? CalendarVersion => Source.CalendarVersion;
     /// <inheritdoc/>

@@ -348,10 +348,11 @@ public sealed class StaticComparisonContractTest
         utc[At(0)] = 1;
         otherBerlin[At(3)] = 9;
 
-        SeriesAssert.CalendarEqual(utc, Create<int>(Granularity.Day));
+        SeriesAssert.CalendarEqual(utc, Create<int>(Granularity.Day, zone: Zone.Utc));
+        Create<int>(zone: Zone.Utc).Should().HaveSameCalendarAs(utc);
         SeriesAssert.CalendarEqual(berlin, new ReadOnlyProjection<int>(otherBerlin, forbidReads: true));
         Fails(() => SeriesAssert.CalendarEqual(utc, berlin), "Time series calendar mismatch",
-            "Expected canonical UTC", "Actual Europe/Berlin");
+            "Expected UTC", "Actual Europe/Berlin");
         var otherVersion = new ReadOnlyProjection<int>(otherBerlin, version: "{context}", forbidReads: true);
         var failure = Fails(() => SeriesAssert.CalendarEqual(berlin, otherVersion),
             "Time series calendar mismatch", "version {context}");
@@ -387,7 +388,7 @@ public sealed class StaticComparisonContractTest
         public Granularity Granularity => series.Granularity;
         public TimeSeriesProfile Profile => series.Profile;
         public Zone? TimeZone => zoneHidden ? null : series.TimeZone;
-        public string? CalendarId => series.CalendarId;
+        public string CalendarId => series.CalendarId;
         public string? CalendarVersion => version ?? series.CalendarVersion;
         public int Count => series.Count;
         public Stamp MinDate => series.MinDate;

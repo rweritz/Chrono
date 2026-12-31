@@ -403,7 +403,7 @@ public sealed class GapAssertionContractTest
     {
         public Granularity Granularity => series.Granularity;
         public DateTimeZone? TimeZone => series.TimeZone;
-        public string? CalendarId => series.CalendarId;
+        public string CalendarId => series.CalendarId;
         public int Count => series.Count;
         public Stamp MinDate => series.MinDate;
         public Stamp MaxDate => series.MaxDate;
@@ -419,7 +419,7 @@ public sealed class GapAssertionContractTest
     {
         public Granularity Granularity => series.Granularity;
         public TimeZoneInfo? TimeZone => series.TimeZone;
-        public string? CalendarId => series.CalendarId;
+        public string CalendarId => series.CalendarId;
         public int Count => series.Count;
         public Stamp MinDate => series.MinDate;
         public Stamp MaxDate => series.MaxDate;

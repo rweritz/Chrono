@@ -10,9 +10,9 @@ public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
     /// <summary>Preferred storage for a copy.</summary>
     TimeSeriesProfile Profile => TimeSeriesProfile.Performance;
     /// <summary>UTC by default. Null when the retained rules have no native zone.</summary>
-    TimeZoneInfo? TimeZone => CalendarId is null ? TimeZoneInfo.Utc : null;
-    /// <summary>Retained calendar zone, or null for a canonical UTC grid.</summary>
-    string? CalendarId => null;
+    TimeZoneInfo? TimeZone => CalendarId == "UTC" ? TimeZoneInfo.Utc : null;
+    /// <summary>Series time zone identifier. UTC and equivalent zones use "UTC".</summary>
+    string CalendarId => "UTC";
     /// <summary>Provider rule version when available.</summary>
     string? CalendarVersion => null;
     /// <summary>The number of present observations, including zero values.</summary>

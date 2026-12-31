@@ -162,7 +162,7 @@ public class TimeSeriesMetadataContractTest
     private sealed class OrderedSource(DecimalSeries data) : DecimalReadOnlySeries
     {
         public int Reads { get; private set; }
-        public string? CalendarId { get; init; }
+        public string CalendarId { get; init; } = "UTC";
         public Granularity Granularity => data.Granularity;
         public int Count => throw new NotSupportedException();
         public Stamp MinDate => throw new NotSupportedException();

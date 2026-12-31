@@ -8,6 +8,38 @@ public class TimeSeriesInteropTest
     private static readonly Instant _epoch = NodaConstants.UnixEpoch;
     private static readonly DateTimeOffset _nativeEpoch = DateTimeOffset.UnixEpoch;
 
+    [Fact]
+    public void UtcChoicesExposeTypedZonesAcrossLiveViewsAndCopies()
+    {
+        var native = TimeSeries<int>.Create(Granularity.Day, timeZone: TimeZoneInfo.Utc);
+        var noda = NodaTimeSeries<int>.Create(Granularity.Day, timeZone: DateTimeZoneProviders.Tzdb["Etc/UTC"]);
+        native[_nativeEpoch] = 2;
+        noda[_epoch] = 3;
+        foreach (var series in new[] { native.AsNodaTimeSeries(), native.ToNodaTimeSeries() })
+        {
+            series.TimeZone.Should().BeSameAs(DateTimeZone.Utc);
+            series.CalendarId.Should().Be("UTC");
+            series.CalendarVersion.Should().BeNull();
+            (series + noda)[_epoch].Should().Be(5);
+        }
+        foreach (var series in new[] { noda.AsDateTimeOffsetSeries(), noda.ToDateTimeOffsetSeries() })
+        {
+            series.TimeZone.Should().BeSameAs(TimeZoneInfo.Utc);
+            series.CalendarId.Should().Be("UTC");
+            series.CalendarVersion.Should().BeNull();
+            (series + native)[_nativeEpoch].Should().Be(5);
+        }
+    }
+
+    [Fact]
+    public void UtcChoicesAllowCopiesOfExternalSourcesWithoutProviderRules()
+    {
+        var native = new ExternalNative(_nativeEpoch, "UTC") { TimeZone = null };
+        var noda = new ExternalNoda(_epoch) { TimeZone = null };
+        native.ToNodaTimeSeries().TimeZone.Should().BeSameAs(DateTimeZone.Utc);
+        noda.ToDateTimeOffsetSeries().TimeZone.Should().BeSameAs(TimeZoneInfo.Utc);
+    }
+
     [Theory]
     [InlineData(Granularity.Hour)]
     [InlineData(Granularity.NonStandard)]
@@ -430,7 +462,7 @@ public class TimeSeriesInteropTest
     private sealed class ExternalNative(DateTimeOffset at, string? calendarId = null) : IReadOnlyTimeSeries<int>
     {
         public Granularity Granularity => Granularity.NonStandard;
-        public string? CalendarId => calendarId;
+        public string CalendarId => calendarId ?? TimeZone?.Id ?? "UTC";
         public TimeZoneInfo? TimeZone { get; init; } = calendarId is null ? TimeZoneInfo.Utc : null;
         public int Count => 1;
         public DateTimeOffset MinDate => at;
@@ -448,8 +480,8 @@ public class TimeSeriesInteropTest
     {
         public Granularity Granularity => Granularity.NonStandard;
         public int Count => 1;
-        public DateTimeZone TimeZone { get; init; } = DateTimeZone.Utc;
-        public string? CalendarId { get; init; }
+        public DateTimeZone? TimeZone { get; init; } = DateTimeZone.Utc;
+        public string CalendarId { get; init; } = "UTC";
         public Instant MinDate => at;
         public Instant MaxDate => at;
         public int this[Instant timestamp] => timestamp == at ? 0 : throw new KeyNotFoundException();

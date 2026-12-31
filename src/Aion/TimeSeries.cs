@@ -22,7 +22,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
             throw new ArgumentOutOfRangeException(nameof(profile));
 
         Profile = profile;
-        Calendar = calendar;
+        Calendar = SeriesCalendar.Normalize(calendar);
         if (granularity == Granularity.NonStandard)
         {
             _sorted = new(capacity);
@@ -58,6 +58,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         int capacity = 0) => new(granularity, profile, capacity);
 
     /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.
+    /// A null zone or a zone with UTC rules uses the canonical UTC grid.
     /// The zone also determines the offset of each native timestamp.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public static TimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,

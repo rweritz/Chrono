@@ -24,6 +24,25 @@ public sealed class GenerationCalendarContractTest
     private static Stamp At(DateTimeOffset utc) => utc;
 #endif
 
+    [Fact]
+    public void UtcChoicesUseCanonicalGridForGeneratedDays()
+    {
+#if NODATIME
+        var utc = DateTimeZone.Utc;
+        var alias = DateTimeZoneProviders.Tzdb["Etc/UTC"];
+#else
+        var utc = TimeZoneInfo.Utc;
+        var alias = TimeZoneInfo.FindSystemTimeZoneById("Etc/UTC");
+#endif
+        var series = Berlin(Granularity.Day).WithTimeZone(alias).DuringLocalMonth(2026, 3).Build();
+        series.TimeZone.Should().BeSameAs(utc);
+        series.CalendarId.Should().Be("UTC");
+        series.CalendarVersion.Should().BeNull();
+        series.Count.Should().Be(31);
+        series.HasCompleteCoverage(At(new(2026, 3, 1, 0, 0, 0, TimeSpan.Zero)),
+            At(new(2026, 4, 1, 0, 0, 0, TimeSpan.Zero))).Should().BeTrue();
+    }
+
     [Theory]
     [InlineData(3, 28, 23, 29, 22, 23, 92)]
     [InlineData(3, 29, 22, 30, 22, 24, 96)]

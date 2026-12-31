@@ -26,8 +26,8 @@ internal sealed class SlotGeometry
 
     // A projection may name a calendar without exposing its rules. Elapsed
     // grids do not need them; local calendar grids cannot be derived.
-    internal static SlotGeometry For(Granularity granularity, SeriesCalendar? calendar, string? calendarId, bool rulesAvailable) =>
-        new(granularity, calendar, calendar?.Id ?? calendarId ?? "UTC", rulesAvailable || granularity < Granularity.HalfDay);
+    internal static SlotGeometry For(Granularity granularity, SeriesCalendar? calendar, string calendarId, bool rulesAvailable) =>
+        new(granularity, calendar, calendar?.Id ?? calendarId, rulesAvailable || granularity < Granularity.HalfDay);
 
     internal bool SameSlots(SlotGeometry other) =>
         Granularity == other.Granularity &&

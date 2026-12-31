@@ -150,7 +150,7 @@ public static partial class TimeSeriesAssert
         rulesAvailable = true;
         if (series is TimeSeries<T> concrete)
             return concrete.Calendar;
-        if (series.CalendarId is null)
+        if (series.CalendarId == "UTC")
             return null;
         if (series.TimeZone is { } zone)
             return new NativeCalendar(zone);

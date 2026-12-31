@@ -20,9 +20,9 @@ public interface IReadOnlyNodaTimeSeries<T> where T : struct, INumber<T>
     /// <summary>The requested storage profile.</summary>
     TimeSeriesProfile Profile => TimeSeriesProfile.Performance;
     /// <summary>The series zone, UTC by default, or null if the provider cannot supply a NodaTime zone.</summary>
-    DateTimeZone? TimeZone => CalendarId is null ? DateTimeZone.Utc : null;
-    /// <summary>Calendar identifier for zoned results, if present.</summary>
-    string? CalendarId => null;
+    DateTimeZone? TimeZone => CalendarId == "UTC" ? DateTimeZone.Utc : null;
+    /// <summary>Series time zone identifier. UTC and equivalent zones use "UTC".</summary>
+    string CalendarId => "UTC";
     /// <summary>Calendar rule version, when available.</summary>
     string? CalendarVersion => null;
     /// <summary>Number of observations including zeros.</summary>

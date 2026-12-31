@@ -4,6 +4,10 @@ namespace Aion;
 // so neither provider consults the host's local zone.
 internal abstract class SeriesCalendar
 {
+    // A null calendar selects the canonical UTC grid and profile storage.
+    internal static SeriesCalendar? Normalize(SeriesCalendar? calendar) =>
+        calendar is { IsUtc: true } ? null : calendar;
+
     internal abstract bool IsUtc { get; }
     internal abstract string Id { get; }
     internal abstract string? Version { get; }
