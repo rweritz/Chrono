@@ -32,35 +32,22 @@ public sealed record FormulaBinding
     private static bool IsValidName(string? name) =>
         !string.IsNullOrEmpty(name) && char.IsAsciiLetterLower(name[0]) &&
         name.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
-
-    internal static FormulaBinding FromDescriptor(SeriesDescriptor series) =>
-        new(series.Id, series.Name, series.Granularity, series.Unit);
 }
 
-internal interface IFormulaResolver
-{
-    FormulaBinding? Resolve(string name);
-    IEnumerable<Guid> Ids { get; }
-}
-
-internal sealed class CatalogResolver(ISeriesCatalog catalog) : IFormulaResolver
-{
-    public FormulaBinding? Resolve(string name) =>
-        catalog.TryGet(name, out var series) ? FormulaBinding.FromDescriptor(series) : null;
-
-    public IEnumerable<Guid> Ids => catalog.GetAll().Select(series => series.Id);
-}
-
-internal sealed class FormulaRegistry : IFormulaResolver
+internal sealed class FormulaRegistry(bool checkUnits)
 {
     private readonly Dictionary<string, FormulaBinding> _aliases = new(StringComparer.Ordinal);
     private readonly HashSet<Guid> _ids = [];
 
+    public bool CheckUnits { get; } = checkUnits;
     public FormulaBinding? Resolve(string name) => _aliases.GetValueOrDefault(name);
     public IEnumerable<Guid> Ids => _ids;
 
     public void Add(FormulaBinding binding)
     {
+        ArgumentNullException.ThrowIfNull(binding);
+        if (CheckUnits && binding.Unit is null)
+            throw new ArgumentException("Checked bindings require a unit label.", nameof(binding));
         if (_ids.Contains(binding.Id))
             throw new ArgumentException($"Duplicate series ID '{binding.Id}'.", nameof(binding));
         if (!_aliases.TryAdd(binding.Name, binding))

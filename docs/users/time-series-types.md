@@ -40,7 +40,7 @@ var tagged = data.WithMetadata(new Dictionary<string, string> { ["room"] = "lab"
 data[DateTimeOffset.UnixEpoch] = 5m; // Both views now read 5.
 ```
 
-Each view keeps its source alive without enumerating it. `Data` and `Metadata` are get-only. Reference-type metadata is shared, so mutations to the dictionary remain visible. Value types are stored by value. For a Named series, use `named.Data.WithMetadata(properties)` and keep its descriptor separately if needed.
+Each view keeps its source alive without enumerating it. `Data` and `Metadata` are get-only. Reference-type metadata is shared, so mutations to the dictionary remain visible. Value types are stored by value. See how to [index live views by application key](named.md).
 
 ## Segments and runs
 
@@ -92,7 +92,7 @@ Use `GetUtcPoints()` for the previous zero-offset timestamps or `GetValues()` to
 
 ### Rename the enum and rebuild
 
-Replace the `Chrono.TimeSeries` package and its import with `Aion`. Use `Aion.NodaTime` and `Aion.Formulas` for the optional packages and their namespaces. Remove any separate Named reference. The `Aion` namespace includes series catalogs. Rebuild consumers after changing these references.
+Replace the `Chrono.TimeSeries` package and its import with `Aion`. Use `Aion.NodaTime` and `Aion.Formulas` for the optional packages and their namespaces. Remove any separate Named reference. Replace [Named catalogs with application dictionaries](named.md#migrate-from-named-series). Rebuild consumers after changing these references.
 
 Replace references to the type `Chrono.TimeSeries.Period` with `Aion.Granularity`. For example, use `TimeSeries<int>.Create(Granularity.Hour)`. The property `series.Period`, parameter names such as `targetPeriod`, and `PeriodGrid` retain their names. `NodaTime.Period` can now be used alongside Aion without an alias.
 

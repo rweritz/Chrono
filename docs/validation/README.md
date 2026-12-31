@@ -30,7 +30,7 @@ Use Bash, the .NET 10 SDK from `global.json`, Node.js 24, npm, curl and Docker w
   port=$(docker port "$pg" 5432/tcp)
   server="Host=127.0.0.1;Port=${port##*:};Username=postgres;Password=local-test"
   export WORKBENCH_TEST_POSTGRES="$server;Database=postgres"
-  for suite in Aion.Test Aion.Named.Test Aion.Formulas.Test Aion.Testing.Test Aion.Workbench.Test Aion.Workbench.StartupTest; do
+  for suite in Aion.Test Aion.Formulas.Test Aion.Testing.Test Aion.Workbench.Test Aion.Workbench.StartupTest; do
     dotnet test "tests/$suite" -c Release --no-build --logger trx --results-directory TestResults
   done
   export ConnectionStrings__workbench="$server;Database=browser_test"

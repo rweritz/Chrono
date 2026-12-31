@@ -10,7 +10,7 @@ internal sealed record FormulaShape(string Unit, Granularity Period, string Alig
 // even thousands of unclosed parentheses or unary signs off the call stack.
 internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> resolve, string? outputUnit, bool checkUnits)
 {
-    private readonly HashSet<Guid> _dependencies = [];
+    private readonly Dictionary<Guid, Granularity> _dependencies = [];
     private readonly List<Expression> _nodes = [];
     private readonly List<int> _offsets = [];
     private readonly Stack<Operator> _operators = new();
@@ -23,7 +23,7 @@ internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> r
         public int Precedence => Unary ? 3 : Symbol switch { '(' => 0, '+' or '-' => 1, _ => 2 };
     }
 
-    public (FormulaTree Tree, FormulaShape Output, Guid[] Dependencies) Parse()
+    public (FormulaTree Tree, FormulaShape Output, IReadOnlyDictionary<Guid, Granularity> Dependencies) Parse()
     {
         var scanner = new Scanner(text);
         bool needOperand = true;
@@ -88,7 +88,7 @@ internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> r
             throw Error("The output unit must match the inferred series unit.", 0, text.Length);
 
         var tree = new FormulaTree(FormulaEngine.LanguageVersion, [.. _nodes], [.. _offsets]);
-        return (tree, output, [.. _dependencies.Order()]);
+        return (tree, output, _dependencies);
     }
 
     private void Token(int start)
@@ -113,7 +113,7 @@ internal sealed class FormulaParser(string text, Func<string, FormulaBinding?> r
             }
             if (resolve(name.ToString()) is not { } series)
                 throw Error("Unknown formula name.", start, name.Length);
-            if (_dependencies.Add(series.Id) && _dependencies.Count > FormulaTree.MaxDependencies)
+            if (_dependencies.TryAdd(series.Id, series.Period) && _dependencies.Count > FormulaTree.MaxDependencies)
                 throw Error("Limit the formula to 100 distinct series.", start, name.Length);
             Push(new Reference(series.Id), start, new FormulaShape(series.Unit ?? "", series.Period, series.Alignment), 1);
             return true;

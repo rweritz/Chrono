@@ -38,31 +38,30 @@ Registration retains the live input. Compilation reads bindings only and exclude
 
 For compilation without data, use `FormulaEngine.FromBindings([new FormulaBinding(id, "load", Granularity.Hour)])`. Pass `checkUnits: true` and supply every binding's unit for checked compilation. Evaluate with a separate ID lookup or a paged source.
 
-## Checked Named catalogs
+## Checked registration
 
-Use catalog names matching `[a-z][a-z0-9_]*` for direct formula references. For other names, register a separate valid alias. To migrate to unchecked registration, loop over `catalog.GetAll()` and call `engine.Register(series.Name, catalog.GetData(series.Id), series.Id)` on a parameterless engine.
+Supply a binding for each live input. Use the data period and a non-null unit label. An empty string is a valid label. To migrate from the catalog constructor, reuse each stored ID and choose a valid formula alias independently of the display name.
 
 ```csharp
 using Aion;
 using Aion.Formulas;
 
 var at = DateTimeOffset.UnixEpoch;
-var catalog = new SeriesCatalog<double>();
+var engine = new FormulaEngine(checkUnits: true);
 var load = TimeSeries<double>.Create(Granularity.Hour);
 load[at] = 8;
 load[at.AddHours(1)] = 6;
 var solar = TimeSeries<double>.Create(Granularity.Hour);
 solar[at] = 3;
 solar[at.AddHours(1)] = 4;
-catalog.Add("load", "Household consumption", "kW", load);
-catalog.Add("solar", "Solar production", "kW", solar);
+engine.Register(new FormulaBinding(Guid.NewGuid(), "load", load.Period, "kW"), load);
+engine.Register(new FormulaBinding(Guid.NewGuid(), "solar", solar.Period, "kW"), solar);
 
-var engine = new FormulaEngine(catalog);
 var net = engine.Evaluate("load - solar");
 Console.WriteLine(net[at]); // 5
 
-var graph = new CalculationGraph(catalog);
-graph.Define("net", "load - solar");
+var graph = new CalculationGraph(engine);
+FormulaBinding netBinding = graph.Define("net", "load - solar");
 graph.Define("daily", "average(net, 1d)");
 Console.WriteLine(graph.Calculate()["daily"][at]); // 3.5
 ```
@@ -79,8 +78,8 @@ Console.WriteLine(graph.Calculate()["daily"][at]); // 3.5
 
 Call `engine.Compile(expression, options)` once and pass the result to `engine.Evaluate(formula)` to read current data. In-memory evaluation reads all present observations, including each slot covered by a segment. The result is an `IReadOnlyTimeSeries<double>` with the `Balanced` profile for regular periods or irregular storage for arbitrary timestamps.
 
-The graph provides `Plan()` and `PlanAffected(changedIds)` for scheduling. `Calculate()` evaluates the entire graph.
+The graph returns a `FormulaBinding` from `Define` and ordered lists of bindings from `Plan()` and `PlanAffected(changedIds)`. Editing a definition preserves its ID. `Calculate()` evaluates the entire graph.
 
-A metadata-only `SeriesCatalog` supports compilation without fetching any points. Implement `ISeriesDataSource<double>` to supply all requested series in chronological pages. Keep every observation at the same timestamp in one page, with empty sequences for missing inputs. `FormulaEngine.EvaluateAsync(plan, source, from, to, cancellationToken)` streams results over the half-open input range. Rollup buckets may span pages. For a window of complete output buckets, round both input bounds up using `FormulaRollups.Boundary`.
+For a plan compiled with `FormulaEngine.FromBindings`, use `FormulaEngine.Evaluate(compiled, id => byId[id])` to resolve live inputs by ID. The resolved period must match the binding. Implement `ISeriesDataSource<double>` to supply all requested series in chronological pages. Keep every observation at the same timestamp in one page, with empty sequences for missing inputs. `FormulaEngine.EvaluateAsync(plan, source, from, to, cancellationToken)` streams results over the half-open input range. Rollup buckets may span pages. For a window of complete output buckets, round both input bounds up using `FormulaRollups.Boundary`.
 
-Persist `CanonicalJson` and `MissingValuePolicy` together to reload a plan using `FormulaEngine.Restore`. Store the output unit, period and hash separately if needed. Only restore trusted plans produced by the compiler. Compile user input against the current catalog to validate names, periods and units.
+Persist `CanonicalJson` and `MissingValuePolicy` together to reload a plan using `FormulaEngine.Restore`. Store the output unit, period and hash separately if needed. Only restore trusted plans produced by the compiler. Compile user input against the current bindings to validate names, periods and units.

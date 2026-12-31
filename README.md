@@ -32,7 +32,7 @@ dotnet add package Aion.NodaTime --version 0.1.0
 dotnet add package Aion.Formulas --version 0.1.0
 ```
 
-Run the [console walkthrough](examples/Quickstart/Program.cs) from the repository root with the .NET 10 SDK. It shows how a missing solar reading affects hourly subtraction and the daily total, then retrieves a series by name.
+Run the [console walkthrough](examples/Quickstart/Program.cs) from the repository root with the .NET 10 SDK. It shows how a missing solar reading affects hourly subtraction and the daily total, then retrieves a series by device ID.
 
 ```bash
 dotnet run --project examples/Quickstart
@@ -136,13 +136,13 @@ engine.Register("solar", solar);
 Console.WriteLine(engine.Evaluate("load - solar")[at]); // 5
 ```
 
-Generated IDs last for one registration. Supply persistent IDs when reusing plans across restarts. Existing Named catalogs retain unit checks through the catalog constructor.
+Generated IDs last for one registration. Supply persistent IDs when reusing plans across restarts. For checked units in the preview, [migrate catalog entries to formula bindings](docs/users/named.md#migrate-from-named-series).
 
 ## Packages
 
 | NuGet package | C# namespace | Use it for |
 | --- | --- | --- |
-| [Aion](docs/users/named.md) | `Aion` | Store, combine and aggregate observations. Organize series in catalogs with stable IDs, names and units. |
+| [Aion](docs/users/named.md) | `Aion` | Store, combine and aggregate observations. Attach application metadata and index series by your own keys. |
 | [Aion.NodaTime](src/Aion.NodaTime/README.md) | `Aion.NodaTime` | Create and aggregate series with `Instant` and `DateTimeZone`. Share live views or copy snapshots. |
 | [Aion.Formulas](src/Aion.Formulas/README.md) | `Aion.Formulas` | Compile and evaluate double-valued formulas, stream rollups and plan dependent calculations. |
 
@@ -195,7 +195,6 @@ dotnet build Aion.slnx
 
 # Run core and extension tests
 dotnet test tests/Aion.Test
-dotnet test tests/Aion.Named.Test
 dotnet test tests/Aion.Formulas.Test
 
 # Run benchmarks

@@ -32,9 +32,12 @@ public sealed class CompiledFormula : FormulaPlan
 {
     private readonly byte[] _hash;
 
-    internal CompiledFormula(FormulaTree tree, Guid[] dependencies, MissingValuePolicy policy,
-        FormulaShape output, byte[] hash) : base(tree, JsonSerializer.Serialize(tree), dependencies, policy)
+    internal IReadOnlyDictionary<Guid, Granularity> InputPeriods { get; }
+
+    internal CompiledFormula(FormulaTree tree, IReadOnlyDictionary<Guid, Granularity> inputPeriods, MissingValuePolicy policy,
+        FormulaShape output, byte[] hash) : base(tree, JsonSerializer.Serialize(tree), [.. inputPeriods.Keys.Order()], policy)
     {
+        InputPeriods = inputPeriods;
         _hash = hash;
         OutputUnit = output.Unit;
         OutputPeriod = output.Period;
