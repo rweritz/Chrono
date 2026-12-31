@@ -114,9 +114,6 @@ public sealed class NodaTimeSeriesGeneratorBuilder<T> : INodaTimeSeriesGenerator
     /// <summary>Selects the first sample instant, which must have exact tick precision.</summary>
     public NodaTimeSeriesGeneratorBuilder<T> WithStart(Instant start) => With(_configuration.WithStart(ToNative(start)));
 
-    /// <summary>Selects the first sample instant, which must have exact tick precision.</summary>
-    public NodaTimeSeriesGeneratorBuilder<T> StartingAt(Instant start) => WithStart(start);
-
     /// <summary>Uses exact, strictly increasing instants instead of a sampled grid. Inputs must have tick precision.</summary>
     public NodaTimeSeriesGeneratorBuilder<T> WithInstants(params Instant[] instants)
     {

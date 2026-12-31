@@ -15,7 +15,7 @@ public class RunAggregationTest
     [InlineData(Granularity.Hour, Granularity.FiveMinutes)]
     public void Aggregate_ShouldMatchPerSlotReference(Granularity granularity, Granularity target)
     {
-        var start = GranularityGrid.FloorToBucket(DateTimeOffset.UnixEpoch.AddDays(-48).AddHours(7), granularity);
+        var start = GranularityGrid.FloorTo(DateTimeOffset.UnixEpoch.AddDays(-48).AddHours(7), granularity);
         DateTimeOffset At(int slot) => GranularityGrid.AddIntervals(start, granularity, slot);
         var source = TimeSeries<double>.Create(granularity, TimeSeriesProfile.MemoryEfficient);
         source.SetSegment(start, At(151), 0.1);
@@ -24,7 +24,7 @@ public class RunAggregationTest
         source[At(150)] = 9;
 
         var buckets = Enumerable.Range(0, 151).Select(At)
-            .GroupBy(t => GranularityGrid.FloorToBucket(t, target), t => source[t]).ToArray();
+            .GroupBy(t => GranularityGrid.FloorTo(t, target), t => source[t]).ToArray();
         Check(TimeSeriesAggregation.Sum(source, target), b => b.Aggregate(0d, (a, v) => a + v));
         Check(TimeSeriesAggregation.Average(source, target), b => b.Aggregate(0d, (a, v) => a + v) / b.Count());
         Check(TimeSeriesAggregation.Min(source, target), b => b.Min());

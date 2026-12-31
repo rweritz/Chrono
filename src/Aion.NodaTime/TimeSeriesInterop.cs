@@ -14,7 +14,8 @@ public static class TimeSeriesInterop
     public static TimeSeries<T> AsDateTimeOffsetSeries<T>(this NodaTimeSeries<T> source) where T : struct, INumber<T> =>
         (source ?? throw new ArgumentNullException(nameof(source))).Source;
 
-    /// <summary>Shares a read-only Aion owner without exposing a mutable series.</summary>
+    /// <summary>Shares Aion storage in a read-only view, omitting any application metadata.</summary>
+    /// <exception cref="NotSupportedException">The source is not backed by Aion storage.</exception>
     public static IReadOnlyNodaTimeSeries<T> AsNodaTimeSeries<T>(this IReadOnlyTimeSeries<T> source)
         where T : struct, INumber<T> => source switch
     {
@@ -24,17 +25,18 @@ public static class TimeSeriesInterop
         _ => throw new NotSupportedException("A live view requires Aion storage. Use ToNodaTimeSeries to copy.")
     };
 
-    /// <summary>Shares a read-only Aion owner without exposing a mutable series.</summary>
+    /// <summary>Shares Aion storage in a read-only view, omitting any application metadata.</summary>
+    /// <exception cref="NotSupportedException">The source is not backed by Aion storage.</exception>
     public static IReadOnlyTimeSeries<T> AsDateTimeOffsetSeries<T>(this IReadOnlyNodaTimeSeries<T> source)
-        where T : struct, INumber<T> => source switch
+        where T : struct, INumber<T>
     {
-        null => throw new ArgumentNullException(nameof(source)),
-        NodaTimeSeries<T> series => new ReadOnlyNativeView<T>(series.Source),
-        ReadOnlyNodaView<T> view => new ReadOnlyNativeView<T>(view.Source.Source),
-        _ => throw new NotSupportedException("A live view requires Aion storage. Use ToDateTimeOffsetSeries to copy.")
-    };
+        ArgumentNullException.ThrowIfNull(source);
+        return MetadataViews.Unwrap(source) is NodaTimeSeries<T> series
+            ? new ReadOnlyNativeView<T>(series.Source)
+            : throw new NotSupportedException("A live view requires Aion storage. Use ToDateTimeOffsetSeries to copy.");
+    }
 
-    /// <summary>Copies observations, grid and calendar rules into an independent NodaTime series.</summary>
+    /// <summary>Copies observations, grid and calendar rules into an independent NodaTime series without metadata.</summary>
     public static NodaTimeSeries<T> ToNodaTimeSeries<T>(this IReadOnlyTimeSeries<T> source) where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -50,19 +52,14 @@ public static class TimeSeriesInterop
             source.GetUtcPoints()));
     }
 
-    /// <summary>Copies observations, grid and calendar rules into an independent native series.</summary>
+    /// <summary>Copies observations, grid and calendar rules into an independent native series without metadata.</summary>
     public static TimeSeries<T> ToDateTimeOffsetSeries<T>(this IReadOnlyNodaTimeSeries<T> source)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(source);
-        var owner = source switch
-        {
-            NodaTimeSeries<T> series => series.Source,
-            ReadOnlyNodaView<T> view => view.Source.Source,
-            _ => null
-        };
-        if (owner is not null)
-            return owner.Snapshot();
+        source = MetadataViews.Unwrap(source);
+        if (source is NodaTimeSeries<T> series)
+            return series.Source.Snapshot();
 
         var zone = source.TimeZone ?? throw MissingRules();
         var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, DateTimeZone.Utc)
@@ -95,10 +92,11 @@ public static class TimeSeriesInterop
     }
 
     // Returning the owner as an interface would let callers recover mutation rights with a cast.
-    private sealed class ReadOnlyNodaView<T>(NodaTimeSeries<T> source) : IReadOnlyNodaTimeSeries<T>
+    private sealed class ReadOnlyNodaView<T>(NodaTimeSeries<T> source) : IReadOnlyNodaTimeSeries<T>, INodaSeriesView<T>
         where T : struct, INumber<T>
     {
-        internal NodaTimeSeries<T> Source { get; } = source;
+        private NodaTimeSeries<T> Source { get; } = source;
+        IReadOnlyNodaTimeSeries<T> IViewOf<IReadOnlyNodaTimeSeries<T>>.Data => Source;
         public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
         public string? CalendarId => Source.CalendarId;
@@ -118,7 +116,7 @@ public static class TimeSeriesInterop
         where T : struct, INumber<T>
     {
         private TimeSeries<T> Source { get; } = source;
-        IReadOnlyTimeSeries<T> ISeriesView<T>.Data => Source;
+        IReadOnlyTimeSeries<T> IViewOf<IReadOnlyTimeSeries<T>>.Data => Source;
         public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
         public string? CalendarId => Source.CalendarId;

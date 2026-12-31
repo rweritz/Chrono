@@ -71,5 +71,6 @@ The generators have not shipped on NuGet, so only source consumers need these ch
 
 - Reference `Aion` or `Aion.NodaTime` instead of `Aion.Generation` or `Aion.NodaTime.Generation`, and remove the `using` lines for those two namespaces. Keep `using Aion.Testing;` only if you also need assertions.
 - Replace `AionTimeSeriesGenerator.For<T>()` with `TimeSeriesGenerator.For<T>()`.
+- Replace `StartingAt(timestamp)` with `WithStart(timestamp)` in both builders.
 - Pass pattern values to the factory: `LinearTrend<decimal>(Granularity.Hour).WithInitialValue(10m).WithStep(0.5m)` becomes `LinearTrend(Granularity.Hour, 10m, 0.5m)`. The builders for individual patterns are gone.
 - Capture each configuration method's returned builder: replace `builder.WithSeed(42);` with `builder = builder.WithSeed(42);`.

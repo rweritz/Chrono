@@ -51,3 +51,26 @@ Console.WriteLine(generated.Count); // 25, with both instants of 02:00
 ```
 
 Use `AsNodaTimeSeries()` and `AsDateTimeOffsetSeries()` for constant-time live views of Aion storage. Read-only receivers return read-only views. The owner and views have the same synchronization requirements. Use `ToNodaTimeSeries()` and `ToDateTimeOffsetSeries()` for independent copies. A third-party read contract can be copied if it supplies ordered, aligned observations. For zoned data it must supply the typed zone with rules matching its calendar. An identifier alone cannot reconstruct those rules.
+
+## Application metadata (preview)
+
+Call `WithMetadata` on any `IReadOnlyNodaTimeSeries<T>` to attach application properties without copying observations. The resulting `NodaTimeSeries<T, TMetadata>` is a live read-only view: reads, including `GetZonedPoints()`, use its source and calendar, and `Data` returns the source itself.
+
+```csharp
+var labeled = readings.WithMetadata(new { DeviceId = "Plant A/42", Unit = "kW" });
+readings[start] = 2m;
+Console.WriteLine($"{labeled[start]} {labeled.Metadata.Unit}"); // 2 kW
+```
+
+Arithmetic between views with matching numeric and metadata types, granularities and calendars returns a plain `NodaTimeSeries<T>` at timestamps present in both inputs. Custom sources must be unzoned and enumerate observations in timestamp order. Converting a labeled view drops its metadata. `AsDateTimeOffsetSeries()` shares Aion storage and stays read-only; `ToDateTimeOffsetSeries()` makes an independent copy. Use the copy method for custom sources that meet the copy requirements above.
+
+## UTC grid helpers (preview)
+
+Use `FloorTo` to find the start of the containing UTC slot, `InstantExtensions.IsAligned` to check a boundary, and `InstantExtensions.AddIntervals` to move from an aligned instant. These helpers ignore local calendars. They reject instants outside UTC years 1 through 9999 or containing fractions of a 100-nanosecond tick.
+
+```csharp
+var march = Instant.FromUtc(2026, 3, 15, 12, 0).FloorTo(Granularity.Month);
+Console.WriteLine(InstantExtensions.IsAligned(march, Granularity.Month)); // True
+var february = InstantExtensions.AddIntervals(march, Granularity.Month, count: -1);
+Console.WriteLine(february); // 2026-02-01T00:00:00Z
+```

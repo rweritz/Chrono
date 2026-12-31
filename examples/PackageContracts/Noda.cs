@@ -22,3 +22,8 @@ if (plan.SourceGranularity != readings.Granularity || plan.TargetGranularity != 
     totals[start] != 25 || readings.Count(plan)[start] != 25 ||
     totals.Sum(Granularity.Month).Single().Value != 25)
     throw new Exception("Unexpected NodaTime total.");
+
+var labeled = readings.WithMetadata(new { DeviceId = "Plant A/42", Unit = "kW" });
+readings[start] = 2m;
+if (labeled[start] != 2m || labeled.Metadata.Unit != "kW")
+    throw new Exception("Expected the labeled view to keep its unit and read the updated observation.");

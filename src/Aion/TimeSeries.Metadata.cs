@@ -2,10 +2,7 @@ using System.Numerics;
 
 namespace Aion;
 
-internal interface ISeriesView<T> where T : struct, INumber<T>
-{
-    IReadOnlyTimeSeries<T> Data { get; }
-}
+internal interface ISeriesView<T> : IViewOf<IReadOnlyTimeSeries<T>> where T : struct, INumber<T>;
 
 /// <summary>Attaches application properties to read-only time series.</summary>
 public static class TimeSeriesMetadata
@@ -70,38 +67,15 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
         left.Combine(right, new DivideOperator<T>());
 
     private TimeSeries<T> Combine<TOp>(TimeSeries<T, TMetadata> other, TOp op)
-        where TOp : struct, INumericOperator<T>
+        where TOp : struct, INumericOperator<T> =>
+        MetadataViews.Combine(
+            MetadataViews.Unwrap(Data) as TimeSeries<T>, Granularity, CalendarId, Points(this),
+            MetadataViews.Unwrap(other.Data) as TimeSeries<T>, other.Granularity, other.CalendarId, Points(other),
+            static timestamp => timestamp.UtcTicks, op);
+
+    private static IEnumerable<(DateTimeOffset, T)> Points(IReadOnlyTimeSeries<T> series)
     {
-        static TimeSeries<T>? Storage(IReadOnlyTimeSeries<T> source)
-        {
-            while (source is ISeriesView<T> view)
-                source = view.Data;
-            return source as TimeSeries<T>;
-        }
-
-        if (Storage(Data) is { } left && Storage(other.Data) is { } right)
-            return left.Combine(right, MissingValuePolicy.Intersection, op);
-        if (Granularity != other.Granularity)
-            throw new InvalidOperationException("Granularities must match.");
-
-        if (CalendarId is not null || other.CalendarId is not null)
-            throw new InvalidOperationException("Calendar rules must be available to combine zoned observations.");
-        var result = Granularity == Granularity.NonStandard
-            ? TimeSeries<T>.CreateIrregular()
-            : TimeSeries<T>.Create(Granularity, TimeSeriesProfile.Balanced);
-        using var a = GetPoints().GetEnumerator();
-        using var b = other.GetPoints().GetEnumerator();
-        bool hasLeft = a.MoveNext(), hasRight = b.MoveNext();
-        while (hasLeft && hasRight)
-        {
-            int order = a.Current.Timestamp.CompareTo(b.Current.Timestamp);
-            if (order == 0)
-                result.Set(a.Current.Timestamp, op.Apply(a.Current.Value, b.Current.Value));
-            if (order <= 0)
-                hasLeft = a.MoveNext();
-            if (order >= 0)
-                hasRight = b.MoveNext();
-        }
-        return result;
+        foreach (var point in series.GetPoints())
+            yield return (point.Timestamp, point.Value);
     }
 }

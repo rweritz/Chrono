@@ -34,7 +34,7 @@ public class CalendarAggregationTest
             series[epoch.AddMonths(offset).AddDays(12).FloorTo(sourceGranularity)] = offset;
 
         var expected = series.GetPoints()
-            .GroupBy(point => GranularityGrid.FloorToBucket(point.Timestamp, targetGranularity))
+            .GroupBy(point => GranularityGrid.FloorTo(point.Timestamp, targetGranularity))
             .Select(group => new TimeSeriesPoint<int>(group.Key, group.Sum(point => point.Value)));
         var actual = TimeSeriesAggregation.Sum(series, targetGranularity);
 

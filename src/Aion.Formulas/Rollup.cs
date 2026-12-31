@@ -64,7 +64,7 @@ public static class FormulaRollups
     {
         if (bound is null || granularity == Granularity.NonStandard)
             return bound;
-        var floor = GranularityGrid.FloorToBucket(bound.Value, granularity);
+        var floor = GranularityGrid.FloorTo(bound.Value, granularity);
         if (!exclusive && floor.UtcDateTime == bound)
             return bound;
         try

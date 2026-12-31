@@ -34,6 +34,8 @@ Pass `timeZone:` to `Create` or `CreateIrregular` to select a [series time zone]
 
 Call `data.WithMetadata(properties)` on any `IReadOnlyTimeSeries<T>` to obtain a `TimeSeries<T, TMetadata>`. The core package supports records, anonymous types, dictionaries and value types. Use an ordinary dictionary keyed by any application identifier to organize views.
 
+In the [NodaTime preview](nodatime.md#application-metadata-preview), the same call on any `IReadOnlyNodaTimeSeries<T>` returns a `NodaTimeSeries<T, TMetadata>` with `Instant` timestamps. Both views implement their original read contract.
+
 ```csharp
 var data = TimeSeries<decimal>.Create(Granularity.Hour);
 var device = data.WithMetadata(new { Key = "Plant A/42" });
@@ -41,7 +43,7 @@ var tagged = data.WithMetadata(new Dictionary<string, string> { ["room"] = "lab"
 data[DateTimeOffset.UnixEpoch] = 5m; // Both views now read 5.
 ```
 
-Each view keeps its source alive without enumerating it. `Data` and `Metadata` are get-only. Reference-type metadata is shared, so mutations to the dictionary remain visible. Value types are stored by value. See how to [index live views by application key](named.md).
+Attaching metadata does not enumerate or copy observations. `Data` returns the exact source, and the read-only view sees later writes to it. Reference-type metadata is shared, so mutations to the dictionary remain visible. Value types are stored by value. See how to [index live views by application key](named.md).
 
 ## Segments and runs
 
@@ -104,6 +106,7 @@ Upgrading from Aion 0.1.0 breaks source and binary compatibility. Update all Aio
 | Named arguments `period:`, `targetPeriod:`, `expectedPeriod:` | `granularity:`, `targetGranularity:`, `expectedGranularity:` |
 | `WithPeriod`, `HavePeriod`, `HasPeriod` | `WithGranularity`, `HaveGranularity`, `HasGranularity` |
 | `PeriodGrid`, `PeriodGrid.AddPeriods(...)` | `GranularityGrid`, `GranularityGrid.AddIntervals(...)` |
+| `PeriodGrid.FloorToBucket(timestamp, period)` | `timestamp.FloorTo(granularity)` or `GranularityGrid.FloorTo(timestamp, granularity)` |
 
 Implement `Granularity Granularity { get; }` in custom implementations and test doubles of `IReadOnlyTimeSeries<T>` and `IReadOnlyNodaTimeSeries<T>`. Return `Granularity.NonStandard` for irregular timestamps. Update reflection lookups and map any persisted `Period` fields explicitly if your serializer derives names from properties. Workbench keeps its existing field names, canonical formula JSON and revision hashes. Enum values, time zones and `NodaTime.Period` are unchanged.
 

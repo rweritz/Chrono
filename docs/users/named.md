@@ -1,6 +1,6 @@
 # Index series by application keys
 
-Use [WithMetadata](xref:Aion.TimeSeriesMetadata) to attach a device ID, unit or other properties. A dictionary lets your application choose the key type, comparison rules and how to handle duplicate keys. This example needs only Aion.
+Use [WithMetadata](xref:Aion.TimeSeriesMetadata) to attach a device ID, unit or other properties. A dictionary lets your application choose the key type, comparison rules and how to handle duplicate keys. This example needs only Aion; the same pattern works with [`Instant` series in the NodaTime preview](nodatime.md#application-metadata-preview).
 
 ```csharp
 using Aion;

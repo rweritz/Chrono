@@ -3,6 +3,7 @@ using static Aion.Granularity;
 #if NODATIME
 using Aion.NodaTime;
 using NodaTime;
+using Grid = Aion.NodaTime.InstantExtensions;
 using Zone = NodaTime.DateTimeZone;
 using Stamp = NodaTime.Instant;
 using Point = Aion.NodaTime.NodaTimeSeriesPoint<int>;
@@ -10,6 +11,7 @@ using Series = Aion.NodaTime.NodaTimeSeries<int>;
 using DecimalSeries = Aion.NodaTime.NodaTimeSeries<decimal>;
 using MathApi = Aion.NodaTime.NodaTimeSeriesMath;
 #else
+using Grid = Aion.GranularityGrid;
 using Zone = System.TimeZoneInfo;
 using Stamp = System.DateTimeOffset;
 using Point = Aion.TimeSeriesPoint<int>;
@@ -35,6 +37,33 @@ public class CalendarContractTest
     private static readonly Zone Berlin = Find("Europe/Berlin");
     private static DateTimeOffset Utc(int month, int day, int hour = 0, int minute = 0) =>
         new(2026, month, day, hour, minute, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void IsAlignedChecksCanonicalUtcBoundaries()
+    {
+        var aligned = At(Utc(4, 1).ToOffset(TimeSpan.FromMinutes(345)));
+        var inside = At(Utc(4, 1, 0, 37));
+        Grid.IsAligned(aligned, Hour).Should().BeTrue();
+        Grid.IsAligned(inside, Hour).Should().BeFalse();
+        Grid.IsAligned(aligned, QuaterYear).Should().BeTrue();
+        Grid.IsAligned(At(Utc(5, 1)), QuaterYear).Should().BeFalse();
+        Grid.IsAligned(inside, NonStandard).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AddIntervalsMovesBetweenCanonicalUtcSlots()
+    {
+        var start = At(Utc(4, 1).ToOffset(TimeSpan.FromMinutes(345)));
+        Grid.AddIntervals(start, Hour).Should().Be(At(Utc(4, 1, 1)));
+        Grid.AddIntervals(start, Month, count: -2).Should().Be(At(Utc(2, 1)));
+        Grid.AddIntervals(start, QuaterYear, count: 2).Should().Be(At(Utc(10, 1)));
+        Grid.AddIntervals(At(Utc(1, 1)), Year, count: 1)
+            .Should().Be(At(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+        FluentActions.Invoking(() => Grid.AddIntervals(At(Utc(4, 1, 0, 37)), Hour))
+            .Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => Grid.AddIntervals(start, NonStandard))
+            .Should().Throw<NotSupportedException>();
+    }
 
     [Theory]
     [InlineData(TimeSeriesProfile.Performance)]

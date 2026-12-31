@@ -301,7 +301,7 @@ public sealed class TimeSeriesGeneratorTest
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithCount(4)
-            .StartingAt(start)
+            .WithStart(start)
             .WithSeed(1234)
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
@@ -310,7 +310,7 @@ public sealed class TimeSeriesGeneratorTest
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithCount(4)
-            .StartingAt(start)
+            .WithStart(start)
             .WithSeed(1234)
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
@@ -412,7 +412,7 @@ public sealed class TimeSeriesGeneratorTest
             .For<T>()
             .WithGranularity(Granularity.Hour)
             .WithCount(3)
-            .StartingAt(start)
+            .WithStart(start)
             .WithSeed(5678)
             .WithProfile(profile)
             .Build();
@@ -427,7 +427,7 @@ public sealed class TimeSeriesGeneratorTest
             .For<T>()
             .WithGranularity(Granularity.Hour)
             .WithCount(3)
-            .StartingAt(start)
+            .WithStart(start)
             .WithSeed(5678)
             .WithProfile(profile)
             .Build();
