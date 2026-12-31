@@ -62,7 +62,7 @@ readings[start] = 2m;
 Console.WriteLine($"{labeled[start]} {labeled.Metadata.Unit}"); // 2 kW
 ```
 
-Arithmetic between views with matching numeric and metadata types returns a plain `NodaTimeSeries<T>` at timestamps present in both inputs. Converting a labeled view drops its metadata. `AsDateTimeOffsetSeries()` shares Aion storage and stays read-only; `ToDateTimeOffsetSeries()` makes an independent copy. Use the copy method for custom sources that meet the copy requirements above.
+Arithmetic between views with matching numeric and metadata types, granularities and calendars returns a plain `NodaTimeSeries<T>` at timestamps present in both inputs. Custom sources must be unzoned and enumerate observations in timestamp order. Converting a labeled view drops its metadata. `AsDateTimeOffsetSeries()` shares Aion storage and stays read-only; `ToDateTimeOffsetSeries()` makes an independent copy. Use the copy method for custom sources that meet the copy requirements above.
 
 ## UTC grid helpers (preview)
 
