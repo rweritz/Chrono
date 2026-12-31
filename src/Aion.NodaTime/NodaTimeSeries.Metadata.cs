@@ -3,10 +3,7 @@ using NodaTime;
 
 namespace Aion.NodaTime;
 
-internal interface INodaSeriesView<T> where T : struct, INumber<T>
-{
-    IReadOnlyNodaTimeSeries<T> Data { get; }
-}
+internal interface INodaSeriesView<T> : IViewOf<IReadOnlyNodaTimeSeries<T>> where T : struct, INumber<T>;
 
 /// <summary>Attaches application properties to read-only NodaTime series.</summary>
 public static class NodaTimeSeriesMetadata
@@ -77,32 +74,18 @@ public sealed class NodaTimeSeries<T, TMetadata>(IReadOnlyNodaTimeSeries<T> data
         left.Combine(right, new DivideOperator<T>());
 
     private NodaTimeSeries<T> Combine<TOp>(NodaTimeSeries<T, TMetadata> other, TOp op)
-        where TOp : struct, INumericOperator<T>
-    {
-        if (TimeSeriesInterop.Unwrap(Data) is NodaTimeSeries<T> left &&
-            TimeSeriesInterop.Unwrap(other.Data) is NodaTimeSeries<T> right)
-            return new(left.Source.Combine(right.Source, MissingValuePolicy.Intersection, op));
-        if (Granularity != other.Granularity)
-            throw new InvalidOperationException("Granularities must match.");
+        where TOp : struct, INumericOperator<T> =>
+        new(MetadataViews.Combine(
+            Storage(Data), Granularity, CalendarId, Points(this),
+            Storage(other.Data), other.Granularity, other.CalendarId, Points(other),
+            static timestamp => InstantConversion.ToUtcTicks(timestamp), op));
 
-        if (CalendarId is not null || other.CalendarId is not null)
-            throw new InvalidOperationException("Calendar rules must be available to combine zoned observations.");
-        var result = Granularity == Granularity.NonStandard
-            ? NodaTimeSeries<T>.CreateIrregular()
-            : NodaTimeSeries<T>.Create(Granularity, TimeSeriesProfile.Balanced);
-        using var a = GetPoints().GetEnumerator();
-        using var b = other.GetPoints().GetEnumerator();
-        bool hasLeft = a.MoveNext(), hasRight = b.MoveNext();
-        while (hasLeft && hasRight)
-        {
-            int order = a.Current.Timestamp.CompareTo(b.Current.Timestamp);
-            if (order == 0)
-                result.Set(a.Current.Timestamp, op.Apply(a.Current.Value, b.Current.Value));
-            if (order <= 0)
-                hasLeft = a.MoveNext();
-            if (order >= 0)
-                hasRight = b.MoveNext();
-        }
-        return result;
+    private static TimeSeries<T>? Storage(IReadOnlyNodaTimeSeries<T> source) =>
+        (MetadataViews.Unwrap(source) as NodaTimeSeries<T>)?.Source;
+
+    private static IEnumerable<(Instant, T)> Points(IReadOnlyNodaTimeSeries<T> series)
+    {
+        foreach (var point in series.GetPoints())
+            yield return (point.Timestamp, point.Value);
     }
 }

@@ -31,7 +31,7 @@ public static class TimeSeriesInterop
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(source);
-        return Unwrap(source) is NodaTimeSeries<T> series
+        return MetadataViews.Unwrap(source) is NodaTimeSeries<T> series
             ? new ReadOnlyNativeView<T>(series.Source)
             : throw new NotSupportedException("A live view requires Aion storage. Use ToDateTimeOffsetSeries to copy.");
     }
@@ -57,7 +57,7 @@ public static class TimeSeriesInterop
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(source);
-        source = Unwrap(source);
+        source = MetadataViews.Unwrap(source);
         if (source is NodaTimeSeries<T> series)
             return series.Source.Snapshot();
 
@@ -71,14 +71,6 @@ public static class TimeSeriesInterop
 
     private static NotSupportedException MissingRules() =>
         new("A third-party calendar requires a typed zone matching the declared identifier.");
-
-    internal static IReadOnlyNodaTimeSeries<T> Unwrap<T>(IReadOnlyNodaTimeSeries<T> source)
-        where T : struct, INumber<T>
-    {
-        while (source is INodaSeriesView<T> view)
-            source = view.Data;
-        return source;
-    }
 
     private static TimeSeries<T> Copy<T>(Granularity granularity, TimeSeriesProfile profile,
         string? calendarId, SeriesCalendar? calendar, IEnumerable<TimeSeriesPoint<T>> points)
@@ -104,7 +96,7 @@ public static class TimeSeriesInterop
         where T : struct, INumber<T>
     {
         private NodaTimeSeries<T> Source { get; } = source;
-        IReadOnlyNodaTimeSeries<T> INodaSeriesView<T>.Data => Source;
+        IReadOnlyNodaTimeSeries<T> IViewOf<IReadOnlyNodaTimeSeries<T>>.Data => Source;
         public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
         public string? CalendarId => Source.CalendarId;
@@ -124,7 +116,7 @@ public static class TimeSeriesInterop
         where T : struct, INumber<T>
     {
         private TimeSeries<T> Source { get; } = source;
-        IReadOnlyTimeSeries<T> ISeriesView<T>.Data => Source;
+        IReadOnlyTimeSeries<T> IViewOf<IReadOnlyTimeSeries<T>>.Data => Source;
         public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
         public string? CalendarId => Source.CalendarId;
