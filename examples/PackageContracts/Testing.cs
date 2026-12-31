@@ -1,5 +1,6 @@
 using Aion;
 using Aion.Testing;
+using FluentAssertions;
 
 var series = TimeSeries<int>.Create(Granularity.Day);
 var start = DateTimeOffset.UnixEpoch;
@@ -22,6 +23,10 @@ TimeSeriesAssert.Equal(series, compact, absoluteTolerance: 0, relativeTolerance:
 TimeSeriesAssert.TimestampsEqual(series, compact);
 TimeSeriesAssert.ValuesEqual(series, compact, tolerance: 0);
 TimeSeriesAssert.CalendarEqual(series, compact);
+
+series.Should().HaveCount(2).And.BeStructurallyEquivalentTo(compact, tolerance: 0);
+IReadOnlyTimeSeries<int> readings = compact;
+readings.Should().BeEquivalentTo(series).And.HaveSameCalendarAs(series).And.BeCompleteBetween(start, start.AddDays(2));
 
 try
 {

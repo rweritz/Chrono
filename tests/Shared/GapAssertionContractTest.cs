@@ -1,7 +1,10 @@
 using System.Numerics;
 using Aion.Testing;
+using FluentAssertions;
+using FluentAssertions.Execution;
 #if NODATIME
 using Aion.NodaTime;
+using Aion.NodaTime.Testing;
 using NodaTime;
 using SeriesAssert = Aion.NodaTime.Testing.NodaTimeSeriesAssert;
 using Stamp = NodaTime.Instant;
@@ -41,6 +44,37 @@ public sealed class GapAssertionContractTest
     private static readonly DateTimeOffset Origin = new(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
     private static Stamp H(int hour) => At(Origin.AddHours(hour));
     private static string ShowH(int hour) => Show(Origin.AddHours(hour));
+
+    [Fact]
+    public void FluentGapChecksSeparateRunsFromSlotsAndPropagateEnumerationErrors()
+    {
+        var series = Create<int>(Granularity.Hour);
+        series[H(0)] = 0;
+        series[H(3)] = 3;
+        Stamp[] grid = [H(0), H(1), H(2), H(3)];
+        var view = new ReadOnly<int>(series);
+        view.Should().HaveGaps().And.HaveGapCount(grid, 1).And.HaveMissingObservationCount(grid, 2)
+            .And.HaveGapBetween(H(1), H(3)).And.HaveSameGapsAs(series, grid).And.BeComplete([H(0), H(3)]);
+
+        var different = Create<int>(Granularity.Hour);
+        different[H(0)] = 0;
+        different[H(2)] = 3;
+        using var scope = new AssertionScope();
+        view.Should().HaveGapCount(2).And.HaveSameGapsAs(different, H(0), H(4));
+        Assert.Equal(
+            [Assert.Throws<TimeSeriesAssertionException>(() => SeriesAssert.HasGapCount(view, 2)).Message,
+             Assert.Throws<TimeSeriesAssertionException>(() => SeriesAssert.HasSameGapsAs(different, view, H(0), H(4))).Message],
+            scope.Discard());
+
+        var failure = new InvalidOperationException("Expected grid failed to enumerate.");
+        IEnumerable<Stamp> BrokenGrid()
+        {
+            yield return H(0);
+            throw failure;
+        }
+
+        Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => view.Should().BeComplete(BrokenGrid())));
+    }
 
     [Theory]
     [InlineData(TimeSeriesProfile.Performance)]
@@ -252,6 +286,7 @@ public sealed class GapAssertionContractTest
             var view = new ReadOnly<int>(series);
 
             SeriesAssert.IsCompleteBetween(view, At(start), At(end));
+            view.Should().BeCompleteBetween(At(start), At(end)).And.HaveNoGaps();
             SeriesAssert.HasNoGaps(view);
             Fails(() => SeriesAssert.IsCompleteBetween(view, At(start), At(end.AddHours(1))),
                 $"Expected {hours + 1}", $"Actual {hours}", "Calendar Europe/Berlin");
@@ -262,6 +297,11 @@ public sealed class GapAssertionContractTest
             var local = TimeSpan.FromHours(removedOffset);
             Fails(() => SeriesAssert.IsCompleteBetween(view, At(start), At(end)), $"Expected {hours}",
                 $"Actual {hours - 1}", $"[{Show(removed, local)}, {Show(removed.AddHours(1), local)})");
+            var failure = Assert.Throws<TimeSeriesAssertionException>(
+                () => SeriesAssert.IsCompleteBetween(view, At(start), At(end)));
+            using var scope = new AssertionScope();
+            view.Should().BeCompleteBetween(At(start), At(end)).And.HaveMissingObservationCount(1);
+            Assert.Equal(failure.Message, Assert.Single(scope.Discard()));
             SeriesAssert.HasGapBetween(view, At(removed), At(removed.AddHours(1)));
             SeriesAssert.HasGapCount(view, 1);
         }

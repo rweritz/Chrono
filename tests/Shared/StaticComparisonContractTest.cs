@@ -1,7 +1,10 @@
 using System.Numerics;
 using Aion.Testing;
+using FluentAssertions;
+using FluentAssertions.Execution;
 #if NODATIME
 using Aion.NodaTime;
+using Aion.NodaTime.Testing;
 using NodaTime;
 using SeriesAssert = Aion.NodaTime.Testing.NodaTimeSeriesAssert;
 using Stamp = NodaTime.Instant;
@@ -86,6 +89,29 @@ public sealed class StaticComparisonContractTest
             "value mismatch", "Expected 100. Actual 101. Difference 1. Tolerance 0.99 (absolute 0, relative 0.0099)."));
         Compare(100m, 101m, (e, a) => Fails(() => SeriesAssert.Equal(e, a, 0m, relativeTolerance: 0.0099), "Tolerance 0.99"));
         Compare(100d, 101d, (e, a) => Fails(() => SeriesAssert.Equal(e, a, 0d, relativeTolerance: 0.0099), "Difference 1."));
+    }
+
+    [Fact]
+    public void FluentComparisonKeepsExpectedMagnitudeAndReportsMultipleFailuresInOrder()
+    {
+        Compare(100, 101, (expected, actual) =>
+        {
+            var assertions = actual.Should();
+            Assert.Same(assertions, assertions.BeEquivalentTo(expected, 0, relativeTolerance: 0.01).And);
+            assertions.HaveSameTimestampsAs(expected).And.HaveSameCalendarAs(expected)
+                .And.HaveSameValuesAs(expected, tolerance: 1);
+
+            var comparison = Fails(() => SeriesAssert.Equal(expected, actual, 0, relativeTolerance: 0.0099),
+                "Expected 100. Actual 101.", "Tolerance 0.99");
+            var values = Fails(() => SeriesAssert.ValuesEqual(expected, actual), "Expected 100. Actual 101.");
+            using var scope = new AssertionScope();
+            assertions.BeEquivalentTo(expected, 0, relativeTolerance: 0.0099).And.HaveSameValuesAs(expected);
+            Assert.Equal([comparison.Message, values.Message], scope.Discard());
+
+            var invalid = Assert.Throws<ArgumentOutOfRangeException>(
+                () => assertions.BeEquivalentTo(expected, 0, relativeTolerance: double.NaN));
+            Assert.Equal("relativeTolerance", invalid.ParamName);
+        });
     }
 
     [Fact]
@@ -277,6 +303,9 @@ public sealed class StaticComparisonContractTest
         var failure = Fails(() => SeriesAssert.TimestampsEqual(expected, actual),
             "Time series timestamps differ: 2 differing instants.", $"missing at {Format(0)}.", $"unexpected at {Format(2)}.");
         Assert.DoesNotContain("value", failure.Message);
+        using var scope = new AssertionScope();
+        actual.Should().HaveSameTimestampsAs(expected);
+        Assert.Equal(failure.Message, Assert.Single(scope.Discard()));
     }
 
     [Fact]
@@ -323,10 +352,14 @@ public sealed class StaticComparisonContractTest
         SeriesAssert.CalendarEqual(berlin, new ReadOnlyProjection<int>(otherBerlin, forbidReads: true));
         Fails(() => SeriesAssert.CalendarEqual(utc, berlin), "Time series calendar mismatch",
             "Expected canonical UTC", "Actual Europe/Berlin");
-        Fails(() => SeriesAssert.CalendarEqual(berlin, new ReadOnlyProjection<int>(otherBerlin, version: "other")),
-            "Time series calendar mismatch", "version other");
+        var otherVersion = new ReadOnlyProjection<int>(otherBerlin, version: "{context}", forbidReads: true);
+        var failure = Fails(() => SeriesAssert.CalendarEqual(berlin, otherVersion),
+            "Time series calendar mismatch", "version {context}");
         Fails(() => SeriesAssert.CalendarEqual(berlin, new ReadOnlyProjection<int>(otherBerlin, zoneHidden: true)),
             "Time series calendar mismatch", "rules unavailable");
+        using var scope = new AssertionScope();
+        otherVersion.Should().HaveSameCalendarAs(berlin);
+        Assert.Equal(failure.Message, Assert.Single(scope.Discard()));
     }
 
     [Fact]

@@ -161,16 +161,43 @@ fill a missing expected timestamp. A bounded stepwise series keeps its inclusive
 
 ## Fluent assertions
 
-Import `Aion.Testing` to use Aion-specific FluentAssertions extensions.
+Import `Aion.Testing` for native `Should()` or `Aion.NodaTime.Testing` for NodaTime `Should()`. Both
+support concrete and read-only series, and both imports can be used alongside `FluentAssertions`.
+Each check delegates to the corresponding static method. `And` continues on the same series.
+Fluent failures retain the static diagnostic text and accumulate in a FluentAssertions
+`AssertionScope`; invalid arguments and other exceptions still propagate.
 
 ```csharp
+TimeSeriesAssert.Equal(expected, actual, tolerance: 0.05);
+TimeSeriesAssert.IsCompleteBetween(actual, start, start.AddHours(3));
+
 actual.Should()
     .HaveGranularity(Granularity.Hour)
     .And.HaveCount(3)
     .And.ContainValueAt(start.AddHours(2), expectedValue: 5.0, tolerance: 0.05)
     .And.BeEquivalentTo(expected, tolerance: 0.05)
-    .And.HaveNoGaps();
+    .And.BeCompleteBetween(start, start.AddHours(3));
 ```
+
+The method names below apply to both timestamp APIs. The fluent receiver is the **actual** series;
+pass the reference series as `expected`. For relative-only comparison, set `absoluteTolerance` to zero.
+
+| Check | Static | Fluent |
+| --- | --- | --- |
+| Count, emptiness, granularity | `HasCount`, `IsEmpty`, `HasGranularity` | `HaveCount`, `BeEmpty`, `HaveGranularity` |
+| Present bounds | `HasMinDate`, `HasMaxDate`, `HasDateRange` | `HaveMinDate`, `HaveMaxDate`, `HaveDateRange` |
+| Observation | `ValueAt`, `ValueAtCloseTo`, `HasNoValueAt` | `ContainValueAt` (exact or with tolerance), `HaveNoValueAt` |
+| Values in range or above threshold | `AllValuesInRange`, `AllValuesGreaterThan` | `OnlyContainValuesInRange`, `HaveAllValuesGreaterThan` |
+| Positivity and finiteness | `AllValuesPositive`, `AllValuesFinite` | `HaveAllValuesPositive`, `HaveAllValuesFinite` |
+| Monotonicity | `IsNondecreasing`, `IsNonincreasing` | `BeNondecreasing`, `BeNonincreasing` |
+| Summary statistics | `SumCloseTo`, `MinCloseTo`, `MaxCloseTo`, `MeanCloseTo` | `HaveSumCloseTo`, `HaveMinCloseTo`, `HaveMaxCloseTo`, `HaveMeanCloseTo` |
+| Bounded change points | `HasChangePointCount` | `HaveChangePointCount` |
+| Full comparison | `Equal` | `BeEquivalentTo` (exact or with tolerances); `BeStructurallyEquivalentTo` is an alias for the absolute-tolerance overload |
+| Selective comparison | `TimestampsEqual`, `ValuesEqual`, `CalendarEqual` | `HaveSameTimestampsAs`, `HaveSameValuesAs`, `HaveSameCalendarAs` |
+| Internal continuity | `HasNoGaps`, `HasGaps` | `HaveNoGaps`, `HaveGaps` |
+| Runs of missing slots, or individual missing slots | `HasGapCount`, `HasMissingObservationCount` | `HaveGapCount`, `HaveMissingObservationCount` |
+| Missing window or matching gap pattern | `HasGapBetween`, `HasSameGapsAs` | `HaveGapBetween`, `HaveSameGapsAs` |
+| Complete window or explicit grid | `IsCompleteBetween`, `IsComplete` | `BeCompleteBetween`, `BeComplete` |
 
 ## NodaTime instants
 
@@ -195,6 +222,9 @@ NodaTimeSeriesAssert.ValueAt(readings, first, 0);
 NodaTimeSeriesAssert.ValueAt(readings, second, 7);
 NodaTimeSeriesAssert.HasNoGaps(readings);
 NodaTimeSeriesAssert.IsCompleteBetween(readings, first, second + Duration.FromHours(1));
+
+readings.Should().ContainValueAt(second, 7)
+    .And.BeCompleteBetween(first, second + Duration.FromHours(1));
 
 // Equal compares instants and values; CalendarEqual compares the zone metadata.
 var utcReadings = NodaTimeSeries<int>.Create(Granularity.Hour);

@@ -4,7 +4,7 @@
         <PackageId>Aion.NodaTime.Testing</PackageId>
         <Version>0.1.0</Version>
         <Authors>rweritz</Authors>
-        <Description>Static Aion time-series assertions using NodaTime instants.</Description>
+        <Description>Static and FluentAssertions-style Aion time-series assertions using NodaTime instants.</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/rweritz/aion</PackageProjectUrl>
         <RepositoryUrl>https://github.com/rweritz/aion</RepositoryUrl>

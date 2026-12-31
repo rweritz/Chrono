@@ -24,4 +24,5 @@ They throw `TimeSeriesAssertionException` for failed expectations and argument e
 `TimestampsEqual`, `ValuesEqual` and `CalendarEqual` check one aspect each.
 `HasNoGaps` checks continuity between the first and last observations; `IsCompleteBetween` also requires
 the leading and trailing slots of a half-open window. Gap checks follow the series calendar from half-days onward.
-Import `Aion.Testing` for the time-series-specific `Should` extensions.
+Import `Aion.Testing` for the time-series-specific `Should` extensions on concrete and read-only series.
+Fluent checks delegate to the same static methods, preserving diagnostics inside FluentAssertions assertion scopes.

@@ -1,8 +1,11 @@
 using System.Globalization;
 using System.Numerics;
 using Aion.Testing;
+using FluentAssertions;
+using FluentAssertions.Execution;
 #if NODATIME
 using Aion.NodaTime;
+using Aion.NodaTime.Testing;
 using NodaTime;
 using SeriesAssert = Aion.NodaTime.Testing.NodaTimeSeriesAssert;
 using Stamp = NodaTime.Instant;
@@ -68,6 +71,36 @@ public sealed class StaticAssertionContractTest
         Fails(() => SeriesAssert.HasMinDate(view, At(1)), "minimum date mismatch", "Expected", "Actual");
         Fails(() => SeriesAssert.HasMaxDate(view, At(3)), "maximum date mismatch", "Expected", "Actual");
         Fails(() => SeriesAssert.HasDateRange(view, At(2), At(5)), "date range mismatch", "Expected", "Actual");
+    }
+
+    [Fact]
+    public void FluentFoundationChecksUseTheStaticDiagnosticsForEachObservationFamily()
+    {
+        var series = Create<int>();
+        series.Should().BeEmpty();
+        var view = new ReadOnlyProjection<int>(series);
+        using var scope = new AssertionScope();
+        view.Should().HaveMinDate(At(0)).And.HaveMaxDate(At(1));
+        Assert.Equal(
+            [Assert.Throws<TimeSeriesAssertionException>(() => SeriesAssert.HasMinDate(view, At(0))).Message,
+             Assert.Throws<TimeSeriesAssertionException>(() => SeriesAssert.HasMaxDate(view, At(1))).Message],
+            scope.Discard());
+
+        series[At(0)] = 1;
+        series[At(1)] = 3;
+        view.Should().HaveDateRange(At(0), At(1)).And.HaveChangePointCount(At(0), At(1), 2)
+            .And.ContainValueAt(At(0), 1).And.HaveNoValueAt(At(2))
+            .And.HaveMinCloseTo(1, 0).And.HaveMaxCloseTo(3, 0).And.HaveMeanCloseTo(2, 0)
+            .And.BeNondecreasing().And.HaveAllValuesPositive().And.HaveAllValuesFinite();
+
+        view.Should().HaveChangePointCount(At(0), At(1), 1).And.HaveNoValueAt(At(0))
+            .And.HaveMeanCloseTo(3, 0).And.BeNonincreasing();
+        Assert.Equal(
+            [Assert.Throws<TimeSeriesAssertionException>(() => SeriesAssert.HasChangePointCount(view, At(0), At(1), 1)).Message,
+             Assert.Throws<TimeSeriesAssertionException>(() => SeriesAssert.HasNoValueAt(view, At(0))).Message,
+             Assert.Throws<TimeSeriesAssertionException>(() => SeriesAssert.MeanCloseTo(view, 3, 0)).Message,
+             Assert.Throws<TimeSeriesAssertionException>(() => SeriesAssert.IsNonincreasing(view)).Message],
+            scope.Discard());
     }
 
     [Fact]
