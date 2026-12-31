@@ -10,5 +10,6 @@
         <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
         <PackageReference Include="Npgsql" />
         <ProjectReference Include="..\..\src\Aion.EntityFrameworkCore.PostgreSQL\Aion.EntityFrameworkCore.PostgreSQL.csproj" />
+        <ProjectReference Include="..\..\src\Aion.NodaTime\Aion.NodaTime.csproj" />
     </ItemGroup>
 </Project>
