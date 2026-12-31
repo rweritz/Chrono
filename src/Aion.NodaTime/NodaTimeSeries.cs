@@ -139,6 +139,25 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
         public NodaTimeSeriesPoint<T> Project(long ticks, T value) => new(FromUtcTicks(ticks), value);
     }
 
+    /// <summary>True for nonempty regular coverage with no missing slots between the first and last observations.</summary>
+    /// <exception cref="NotSupportedException">Irregular observations have no expected spacing.</exception>
+    public bool IsContiguous => Source.IsContiguous;
+
+    /// <summary>Checks every slot in the positive half-open interval using the alignment of SetSegment.</summary>
+    /// <exception cref="NotSupportedException">Irregular observations have no expected spacing.</exception>
+    public bool HasCompleteCoverage(Instant startInclusive, Instant endExclusive) =>
+        Source.HasCompleteCoverageAtTicks(ToUtcTicks(startInclusive), ToUtcTicks(endExclusive));
+
+    /// <summary>Enumerates maximal half-open gaps between observations in instant order.</summary>
+    /// <exception cref="NotSupportedException">Irregular observations have no expected spacing.</exception>
+    public IEnumerable<(Instant StartInclusive, Instant EndExclusive)> GetGaps() =>
+        Source.GetUtcGaps().Select(gap => (ToInstant(gap.StartInclusive), ToInstant(gap.EndExclusive)));
+
+    /// <summary>Enumerates the first observation of each constant run, including after a gap.</summary>
+    /// <exception cref="NotSupportedException">Irregular observations have no expected spacing.</exception>
+    public IEnumerable<NodaTimeSeriesPoint<T>> GetChangePoints() =>
+        Source.GetUtcRuns().Select(run => new NodaTimeSeriesPoint<T>(ToInstant(run.StartInclusive), run.Value));
+
     /// <summary>Enumerates maximal constant runs on a regular grid, ending at each gap.</summary>
     public IEnumerable<NodaTimeSeriesRun<T>> GetRuns() => ConvertRuns(Source.GetUtcRuns());
 

@@ -74,7 +74,7 @@ var counts = series.Count(plan);
 var monthly = daily.Sum(Granularity.Month); // Retains Berlin boundaries
 ```
 
-[Calendar aggregation](docs/users/aggregation.md#local-calendars-and-reusable-plans) handles repeated hours, missing midnights and skipped dates. [Bounded stepwise series](docs/users/time-series-types.md#bounded-stepwise-series) provide continuous coverage.
+[Calendar aggregation](docs/users/aggregation.md#local-calendars-and-reusable-plans) handles repeated hours, missing midnights and skipped dates. [Inspect coverage](docs/users/time-series-types.md#inspecting-coverage) to find missing intervals and changes in value.
 
 ## Storage and arithmetic
 

@@ -11,6 +11,9 @@ readings.SetSegment(start, end, 1m);
 if (readings[start.PlusTicks(1).FloorTo(granularity: Granularity.Hour)] != 1m)
     throw new Exception("Unexpected hourly reading.");
 var plan = readings.CreateAggregationPlan(targetGranularity: Granularity.Day);
+if (!readings.IsContiguous || !readings.HasCompleteCoverage(start, end) ||
+    readings.GetGaps().Any() || readings.GetChangePoints().Single().Timestamp != start)
+    throw new Exception("Unexpected hourly coverage.");
 var totals = readings.Sum(plan);
 var point = totals.GetZonedPoints().Single();
 if (plan.SourceGranularity != readings.Granularity || plan.TargetGranularity != Granularity.Day ||

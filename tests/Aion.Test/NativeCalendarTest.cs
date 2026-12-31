@@ -55,18 +55,18 @@ public class NativeCalendarTest
         var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
         var first = new DateTimeOffset(2026, 10, 25, 2, 0, 0, TimeSpan.FromHours(2));
         var last = new DateTimeOffset(first.DateTime, TimeSpan.FromHours(1));
-        var series = new StepwiseTimeSeries<int>(Granularity.Hour, first, last, 0, timeZone: berlin);
-        IReadOnlyStepwiseTimeSeries<int> view = series;
+        var series = TimeSeries<int>.Create(Granularity.Hour, timeZone: berlin);
+        IReadOnlyTimeSeries<int> view = series;
         series[first.ToUniversalTime()] = 3;
         series[last] = 4;
         view[first].Should().Be(3);
         view[last.ToUniversalTime()].Should().Be(4);
-        view.LogicalRangeStart.EqualsExact(first).Should().BeTrue();
-        view.LogicalRangeEnd.EqualsExact(last).Should().BeTrue();
+        view.MinDate.EqualsExact(first).Should().BeTrue();
+        view.MaxDate.EqualsExact(last).Should().BeTrue();
         view.GetValues().Should().Equal(3, 4);
         view.GetUtcPoints().Select(p => p.Timestamp.Hour).Should().Equal(0, 1);
-        view.GetChangePoints().Select(p => p.Timestamp.Hour).Should().Equal(2, 2);
-        view.GetChangePoints().Select(p => p.Timestamp.Offset).Should().Equal(first.Offset, last.Offset);
+        series.GetChangePoints().Select(p => p.Timestamp.Hour).Should().Equal(2, 2);
+        series.GetChangePoints().Select(p => p.Timestamp.Offset).Should().Equal(first.Offset, last.Offset);
     }
 
     [Fact]

@@ -99,13 +99,13 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     public DateTimeOffset MaxDate => Project(new(MaxUtcTicks, TimeSpan.Zero));
 
     // Grid stores use slot numbers. Irregular and zoned calendar stores use
-    // UTC ticks. Bounded series compare these keys before extending coverage.
-    internal long FirstKey => _sorted?.MinUtcTicks ?? _window?.FirstPresentSlot() ?? _adaptive!.Boundary(first: true);
-    internal long LastKey => _sorted?.MaxUtcTicks ?? _window?.LastPresentSlot() ?? _adaptive!.Boundary(first: false);
+    // UTC ticks.
+    private long FirstKey => _sorted?.MinUtcTicks ?? _window?.FirstPresentSlot() ?? _adaptive!.Boundary(first: true);
+    private long LastKey => _sorted?.MaxUtcTicks ?? _window?.LastPresentSlot() ?? _adaptive!.Boundary(first: false);
     internal long MinUtcTicks => TicksFromKey(FirstKey);
     internal long MaxUtcTicks => TicksFromKey(LastKey);
     private long TicksFromKey(long key) => _sorted is null ? _grid.UtcTicksFromSlot(key) : key;
-    internal long KeyFromTicks(long utcTicks) => _sorted is null ? _grid.ToSlot(utcTicks) : utcTicks;
+    private long KeyFromTicks(long utcTicks) => _sorted is null ? _grid.ToSlot(utcTicks) : utcTicks;
 
     /// <inheritdoc/>
     public T this[DateTimeOffset timestamp]
@@ -141,7 +141,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
     internal void SetAtTicks(long timestamp, T value) => SetKey(KeyFromTicks(timestamp), value);
 
-    internal void SetKey(long key, T value)
+    private void SetKey(long key, T value)
     {
         if (_sorted is not null)
             SetSortedValue(key, value);
@@ -179,7 +179,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         SetKeyRange(start, end, value);
     }
 
-    internal void SetKeyRange(long start, long end, T value)
+    private void SetKeyRange(long start, long end, T value)
     {
         if (_sorted is not null)
             SetCalendarSegment(new(start, TimeSpan.Zero), new(end, TimeSpan.Zero), value);
@@ -223,7 +223,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
             _adaptive!.RemoveSegment(start, end);
     }
 
-    internal (long Start, long End) SegmentBounds(long startInclusive, long endExclusive)
+    private (long Start, long End) SegmentBounds(long startInclusive, long endExclusive)
     {
         var start = KeyFromTicks(startInclusive);
         var end = KeyFromTicks(endExclusive);

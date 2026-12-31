@@ -4,7 +4,7 @@ Read `series.Granularity` to identify the observation grid in both timestamp API
 
 See the [Granularity reference](xref:Aion.Granularity) for the complete list.
 
-The tables below describe the default UTC grid. Supply `timeZone:` to a factory or bounded constructor to use the [local calendar](aggregation.md#local-calendars-and-reusable-plans) from half-days onward. A Berlin daily series accepts both 2026-03-28 23:00Z and 2026-03-29 22:00Z as consecutive starts. Advance by local calendar boundaries instead of adding 24 hours.
+The tables below describe the default UTC grid. Supply `timeZone:` to a factory to use the [local calendar](aggregation.md#local-calendars-and-reusable-plans) from half-days onward. A Berlin daily series accepts both 2026-03-28 23:00Z and 2026-03-29 22:00Z as consecutive starts. Advance by local calendar boundaries instead of adding 24 hours.
 
 Through the hour, alignment always uses elapsed UTC time. Even with a fractional offset, hourly slots start on the UTC hour.
 
@@ -81,7 +81,7 @@ series[new DateTimeOffset(2024, 1, 1, 12, 30, 0, TimeSpan.Zero)] = 2.0;
 
 ## Migrating to explicit flooring
 
-The preview removes `AlignMode` from both timestamp packages. This is a source and binary break. Remove explicit `AlignMode.Strict` arguments, option initializers and mode properties from custom implementations. Upgrade the packages together and rebuild callers. Regular series require aligned timestamps for reads (including `TryGetValue`), writes, removals, bounded construction and both segment endpoints.
+The preview removes `AlignMode` from both timestamp packages. This is a source and binary break. Remove explicit `AlignMode.Strict` arguments, option initializers and mode properties from custom implementations. Upgrade the packages together and rebuild callers. Regular series require aligned timestamps for reads (including `TryGetValue`), writes, removals and both segment endpoints.
 
 If you used `AlignMode.Truncate`, call `FloorTo` at each input where you want the containing UTC slot. It returns the latest boundary at or before the timestamp. A `DateTimeOffset` result has zero offset.
 

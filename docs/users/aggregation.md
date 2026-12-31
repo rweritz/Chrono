@@ -55,7 +55,7 @@ A plan is immutable. Reuse it across profiles, numeric types, custom aggregators
 | Day and week | Local midnight, Monday for weeks |
 | Month, quarter, half-year and year | Local start of the corresponding calendar interval |
 
-Buckets include their start and exclude the next boundary. An ambiguous boundary uses its first occurrence. A missing boundary advances to the first valid instant. A skipped date contributes no bucket. Partial buckets are included and empty buckets are omitted. Each observation has equal weight, including each covered logical slot in a bounded series. Gaps contribute nothing.
+Buckets include their start and exclude the next boundary. An ambiguous boundary uses its first occurrence. A missing boundary advances to the first valid instant. A skipped date contributes no bucket. Partial buckets are included and empty buckets are omitted. Each observation has equal weight. Gaps contribute nothing.
 
 New series use UTC by default. A zoned result retains its provider, `CalendarId` and, when available, `CalendarVersion`. Calendar results store actual UTC boundary instants in sorted order. Reads, writes, segments and runs use the retained calendar. A strict daily lookup needs the instant of local day start. `GranularityGrid` describes canonical UTC grids only.
 

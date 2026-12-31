@@ -5,13 +5,13 @@ namespace Aion.Test;
 public class TimeSeriesProfileTest
 {
     [Fact]
-    public void Factory_ShouldExposeOnlyObservationBoundedAndMetadataTypesAndKeepStorageInternal()
+    public void Factory_ShouldExposeOnlyObservationAndMetadataTypesAndKeepStorageInternal()
     {
         var type = typeof(TimeSeries<>);
         var seriesTypes = type.Assembly.GetExportedTypes()
             .Where(t => t.IsClass && t.GetInterfaces().Any(i =>
                 i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IReadOnlyTimeSeries<>)));
-        seriesTypes.Should().BeEquivalentTo(new[] { type, typeof(TimeSeries<,>), typeof(StepwiseTimeSeries<>) });
+        seriesTypes.Should().BeEquivalentTo(new[] { type, typeof(TimeSeries<,>) });
         typeof(TimeSeries<,>).GetProperty("Item")!.CanWrite.Should().BeFalse();
         type.GetConstructors().Should().BeEmpty();
         typeof(SlotWindow<>).IsVisible.Should().BeFalse();

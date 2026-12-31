@@ -8,7 +8,6 @@ using Stamp = NodaTime.Instant;
 using Point = Aion.NodaTime.NodaTimeSeriesPoint<int>;
 using Series = Aion.NodaTime.NodaTimeSeries<int>;
 using DecimalSeries = Aion.NodaTime.NodaTimeSeries<decimal>;
-using Stepwise = Aion.NodaTime.NodaStepwiseTimeSeries<int>;
 using MathApi = Aion.NodaTime.NodaTimeSeriesMath;
 #else
 using Zone = System.TimeZoneInfo;
@@ -16,7 +15,6 @@ using Stamp = System.DateTimeOffset;
 using Point = Aion.TimeSeriesPoint<int>;
 using Series = Aion.TimeSeries<int>;
 using DecimalSeries = Aion.TimeSeries<decimal>;
-using Stepwise = Aion.StepwiseTimeSeries<int>;
 using MathApi = Aion.TimeSeriesMath;
 #endif
 
@@ -71,21 +69,6 @@ public class CalendarContractTest
     }
 
     [Fact]
-    public void BoundedSeriesRequireAlignedBoundsAndEdits()
-    {
-        var start = At(Utc(3, 28, 10));
-        var inside = At(Utc(3, 28, 10, 37));
-        var end = At(Utc(3, 28, 11));
-        FluentActions.Invoking(() => new Stepwise(Hour, inside, end, 1)).Should().Throw<ArgumentException>();
-        FluentActions.Invoking(() => new Stepwise(Hour, start, inside, 1)).Should().Throw<ArgumentException>();
-        var series = new Stepwise(Hour, start, end, 1);
-        series.Invoking(x => x.Set(inside, 7)).Should().Throw<ArgumentException>();
-        series.Invoking(x => x.SetSegment(inside, end, 7)).Should().Throw<ArgumentException>();
-        series.Invoking(x => x.SetSegment(start, inside, 7)).Should().Throw<ArgumentException>();
-        series.GetPoints().Should().Equal(new Point(start, 1), new Point(end, 1));
-    }
-
-    [Fact]
     public void FloorToFindsCanonicalUtcStartsAcrossTheEpoch()
     {
         var before = At(DateTimeOffset.UnixEpoch.AddTicks(-1));
@@ -110,6 +93,130 @@ public class CalendarContractTest
             expected.Should().BeOnOrBefore(utc);
             GranularityGrid.AddIntervals(expected, period).Should().BeAfter(utc);
         }
+    }
+
+    [Theory]
+    [InlineData(TimeSeriesProfile.Performance)]
+    [InlineData(TimeSeriesProfile.Balanced)]
+    [InlineData(TimeSeriesProfile.MemoryEfficient)]
+    public void CoverageMatchesExplicitSlotsAfterRandomEdits(TimeSeriesProfile profile)
+    {
+        Stamp H(int index) => At(DateTimeOffset.UnixEpoch.AddHours(index - 2077));
+        var series = Series.Create(Hour, profile);
+        var model = new int?[8194];
+        var random = new Random(122);
+        for (int i = 0; i < 250; i++)
+        {
+            int from = random.Next(model.Length), to = random.Next(from + 1, model.Length + 1);
+            int? value = random.Next(4) == 0 ? null : random.Next(3);
+            if (value.HasValue)
+                series.SetSegment(H(from), H(to), value.Value);
+            else
+                series.RemoveSegment(H(from), H(to));
+            Array.Fill(model, value, from, to - from);
+
+            int start = random.Next(model.Length), end = random.Next(start + 1, model.Length + 1);
+            series.HasCompleteCoverage(H(start), H(end)).Should().Be(model[start..end].All(x => x.HasValue));
+            if (i % 20 == 0)
+            {
+                series.Optimize();
+                var changes = Enumerable.Range(0, model.Length)
+                    .Where(j => model[j].HasValue && (j == 0 || model[j] != model[j - 1]))
+                    .Select(j => new Point(H(j), model[j]!.Value));
+                series.GetChangePoints().Should().Equal(changes);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(TimeSeriesProfile.Performance)]
+    [InlineData(TimeSeriesProfile.Balanced)]
+    [InlineData(TimeSeriesProfile.MemoryEfficient)]
+    public void CoverageFollowsObservationsAcrossStorageProfiles(TimeSeriesProfile profile)
+    {
+        Stamp H(int index) => At(DateTimeOffset.UnixEpoch.AddHours(index));
+        var series = Series.Create(Hour, profile);
+        series.IsContiguous.Should().BeFalse();
+        series.HasCompleteCoverage(H(0), H(1)).Should().BeFalse();
+        var gaps = series.GetGaps();
+        var changes = series.GetChangePoints();
+        series.SetSegment(H(-2), H(4100), 0);
+        series[H(1)] = 9;
+        series[H(2)].Should().Be(0);
+        series.IsContiguous.Should().BeTrue();
+        series.HasCompleteCoverage(H(-2), H(4100)).Should().BeTrue();
+        series.HasCompleteCoverage(H(-3), H(4100)).Should().BeFalse();
+        series.HasCompleteCoverage(H(1), H(4101)).Should().BeFalse();
+        series.RemoveSegment(H(63), H(65));
+        series.Remove(H(4096));
+        series[H(4102)] = 0;
+        series.Optimize();
+        series.IsContiguous.Should().BeFalse();
+        gaps.Should().Equal((H(63), H(65)), (H(4096), H(4097)), (H(4100), H(4102)));
+        changes.Should().Equal(new Point(H(-2), 0), new Point(H(1), 9), new Point(H(2), 0),
+            new Point(H(65), 0), new Point(H(4097), 0), new Point(H(4102), 0));
+        series.HasCompleteCoverage(H(0), H(63)).Should().BeTrue();
+        series.HasCompleteCoverage(H(63), H(65)).Should().BeFalse();
+        series.HasCompleteCoverage(H(62), H(66)).Should().BeFalse();
+        series.HasCompleteCoverage(H(65), H(4096)).Should().BeTrue();
+        series.HasCompleteCoverage(H(4102), H(4103)).Should().BeTrue();
+
+        var other = Series.Create(Hour, profile);
+        other[H(63)] = 1;
+        (series + other).Count.Should().Be(0);
+        MathApi.Add(series, other, MissingValuePolicy.UnionWithZero).IsContiguous.Should().BeFalse();
+        series.Clear();
+        series.Count.Should().Be(0);
+        gaps.Should().BeEmpty();
+        changes.Should().BeEmpty();
+        series[H(5)] = 1;
+        series.IsContiguous.Should().BeTrue();
+        changes.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void CoverageUsesSegmentAlignmentAndRequiresARegularGrid()
+    {
+        var first = At(DateTimeOffset.UnixEpoch.AddMinutes(-1));
+        var end = At(DateTimeOffset.UnixEpoch.AddMinutes(1));
+        var series = Series.Create(Hour);
+        series[first.FloorTo(Hour)] = 0;
+        series.HasCompleteCoverage(first.FloorTo(Hour), end.FloorTo(Hour)).Should().BeTrue();
+        series.Invoking(x => x.HasCompleteCoverage(end.FloorTo(Hour), first.FloorTo(Hour))).Should().Throw<ArgumentOutOfRangeException>();
+        series.Invoking(x => x.HasCompleteCoverage(first.FloorTo(Hour), first.FloorTo(Hour))).Should().Throw<ArgumentOutOfRangeException>();
+        Series.Create(Hour).Invoking(x => x.HasCompleteCoverage(first, end)).Should().Throw<ArgumentException>();
+        var events = Series.CreateIrregular();
+        FluentActions.Invoking(() => events.IsContiguous).Should().Throw<NotSupportedException>();
+        events.Invoking(x => x.HasCompleteCoverage(first, end)).Should().Throw<NotSupportedException>();
+        events.Invoking(x => x.GetGaps().ToArray()).Should().Throw<NotSupportedException>();
+        events.Invoking(x => x.GetChangePoints().ToArray()).Should().Throw<NotSupportedException>();
+    }
+
+    [Fact]
+    public void LastRepresentableDayNeedsNoSuccessorForInspection()
+    {
+        var last = new DateTimeOffset(9999, 12, 31, 0, 0, 0, TimeSpan.Zero);
+        var series = Series.Create(Day);
+        series[At(last.AddDays(-2))] = 1;
+        series[At(last)] = 1;
+        series.GetGaps().Should().Equal((At(last.AddDays(-1)), At(last)));
+        series[At(last.AddDays(-1))] = 1;
+        series.IsContiguous.Should().BeTrue();
+        series.GetChangePoints().Should().Equal(new Point(At(last.AddDays(-2)), 1));
+    }
+
+    [Fact]
+    public void CoverageSkipsNonexistentCalendarDates()
+    {
+        var series = Series.Create(Day, timeZone: Find("Pacific/Apia"));
+        var start = new DateTimeOffset(2011, 12, 29, 10, 0, 0, TimeSpan.Zero);
+        series.SetSegment(At(start), At(start.AddDays(2)), 1);
+        series.Count.Should().Be(2);
+        series.IsContiguous.Should().BeTrue();
+        series.HasCompleteCoverage(At(start), At(start.AddDays(2))).Should().BeTrue();
+        series.HasCompleteCoverage(At(start), At(start.AddDays(3))).Should().BeFalse();
+        series.GetGaps().Should().BeEmpty();
+        series.GetChangePoints().Should().ContainSingle();
     }
 
     [Theory]
@@ -200,11 +307,12 @@ public class CalendarContractTest
         input.Count(Day, Berlin)[At(start)].Should().Be(hours);
         input.Average(Day, Berlin)[At(start)].Should().Be(1);
 
-        var bounded = new Stepwise(QuaterHour, At(start), At(end.AddMinutes(-15)), 1);
-        var plan = bounded.CreateAggregationPlan(Day, Berlin);
-        bounded.Count(plan)[At(start)].Should().Be(hours * 4);
-        bounded.Set(At(start.AddMinutes(15)), 0);
-        bounded.Sum(Day, Berlin)[At(start)].Should().Be(hours * 4 - 1);
+        var quarters = Series.Create(QuaterHour);
+        quarters.SetSegment(At(start), At(end), 1);
+        var plan = quarters.CreateAggregationPlan(Day, Berlin);
+        quarters.Count(plan)[At(start)].Should().Be(hours * 4);
+        quarters.Set(At(start.AddMinutes(15)), 0);
+        quarters.Sum(Day, Berlin)[At(start)].Should().Be(hours * 4 - 1);
     }
 
     [Fact]
@@ -248,7 +356,7 @@ public class CalendarContractTest
     }
 
     [Fact]
-    public void LocalDayWritesAndBoundedExpansionFollowRealMidnights()
+    public void LocalDayWritesAndCoverageFollowRealMidnights()
     {
         var first = At(Utc(3, 28, 23));
         var second = At(Utc(3, 29, 22));
@@ -264,14 +372,15 @@ public class CalendarContractTest
         days.RemoveSegment(first, second);
         days.GetPoints().Should().Equal(new Point(second, 2));
 
-        var bounded = new Stepwise(Day, first, second, 2, timeZone: Berlin);
-        bounded[third] = 4;
-        bounded.TimeZone.Should().BeSameAs(Berlin);
-        bounded.GetValues().Should().Equal(2, 2, 4);
-        bounded.Sum(Month).Single().Value.Should().Be(8);
-        bounded.Clear();
-        bounded.GetChangePoints().Should().Equal(new Point(first, 2), new Point(third, 2));
-        bounded.GetRuns().Should().ContainSingle();
+        days[first] = 2;
+        days[third] = 4;
+        days.HasCompleteCoverage(first, third).Should().BeTrue();
+        days.IsContiguous.Should().BeTrue();
+        days.GetChangePoints().Should().Equal(new Point(first, 2), new Point(third, 4));
+        days.Sum(Month).Single().Value.Should().Be(8);
+        days.Remove(second);
+        days.GetGaps().Should().Equal((second, third));
+        days.HasCompleteCoverage(first, third).Should().BeFalse();
     }
 
     [Fact]
@@ -516,7 +625,7 @@ public class CalendarContractTest
         MathApi.Add(series, other, MissingValuePolicy.UnionWithZero).Select(p => p.Value).Should().Equal(6, 2, 5);
         series.Invoking(x => MathApi.Add(x, other, MissingValuePolicy.Throw)).Should().Throw<InvalidOperationException>();
         other.Invoking(x => x.Set(At(start.AddTicks(1)), 4)).Should().Throw<ArgumentException>();
-        Stepwise.TryCreate(series, out _).Should().BeFalse();
+        series.IsContiguous.Should().BeFalse();
     }
 
     private struct Range : IAggregator<int, int>

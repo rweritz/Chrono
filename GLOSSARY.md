@@ -12,7 +12,7 @@ A **segment write** assigns one value to every slot in an interval with an inclu
 
 A **profile** selects a storage strategy for regular grids at creation. Compression changes memory use while preserving point presence and values.
 
-A **bounded stepwise series** covers every slot between two inclusive limits. Its **change-points** describe run starts and include both limits.
+**Contiguous coverage** means at least one observation and no missing grid slots between observations. A **change point** is the first observation of a run, including the first after a gap.
 
 An **aggregation plan** binds a source grid and observation window to a target grid and its calendar rules.
 

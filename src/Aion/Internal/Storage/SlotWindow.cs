@@ -301,7 +301,7 @@ internal sealed class SlotWindow<T>
     }
 
     // Align up to two source words with the result window. Padding bits are always clear.
-    private ulong ReadMask(long slot)
+    internal ulong ReadMask(long slot)
     {
         var index = slot - _startSlot;
         if (index <= -64 || index >= _length || _length == 0)

@@ -52,10 +52,6 @@ public sealed partial class TimeSeries<T>
 
     internal TimeSeries<T> Snapshot() => new(this);
 
-    internal long? NextKey(long key) => _sorted is null
-        ? key + 1
-        : NextBoundary(new DateTimeOffset(key, TimeSpan.Zero))?.UtcTicks;
-
     private DateTimeOffset? NextBoundary(DateTimeOffset aligned)
     {
         foreach (var next in Calendar!.Boundaries(aligned, Granularity))
