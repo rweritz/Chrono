@@ -1,5 +1,5 @@
 using Aion;
-using Aion.NodaTime.Generation;
+using Aion.NodaTime;
 using Aion.NodaTime.Testing;
 using NodaTime;
 

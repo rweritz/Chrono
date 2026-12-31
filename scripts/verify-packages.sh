@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p artifacts
 work=$(mktemp -d "$PWD/artifacts/package-check.XXXXXXXX")
 version=0.0.0-contract
-for package in Aion Aion.NodaTime Aion.Formulas Aion.Testing Aion.NodaTime.Testing Aion.Generation Aion.NodaTime.Generation; do
+for package in Aion Aion.NodaTime Aion.Formulas Aion.Testing Aion.NodaTime.Testing; do
     dotnet pack "src/$package" -c Release --artifacts-path "$work/build" -o "$work/feed" -p:Version="$version"
 done
 
@@ -30,14 +30,12 @@ for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation 
         echo '<PropertyGroup><OutputType>Exe</OutputType><ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally></PropertyGroup>'
         echo '<ItemGroup>'
         case "$example" in
-            Native) packages=(Aion) ;;
-            Noda) packages=(Aion.NodaTime) ;;
+            Native|Generation) packages=(Aion) ;;
+            Noda|NodaTimeGeneration) packages=(Aion.NodaTime) ;;
             Combined) packages=(Aion Aion.NodaTime) ;;
-            Formulas|Testing|Generation) packages=("Aion.$example") ;;
-            NodaTimeTesting) packages=(Aion.NodaTime.Testing) ;;
-            NodaTimeGeneration) packages=(Aion.NodaTime.Generation) ;;
-            GenerationAndTesting) packages=(Aion.Generation Aion.Testing) ;;
-            NodaTimeGenerationAndTesting) packages=(Aion.NodaTime.Generation Aion.NodaTime.Testing) ;;
+            Formulas) packages=(Aion.Formulas) ;;
+            Testing|GenerationAndTesting) packages=(Aion.Testing) ;;
+            NodaTimeTesting|NodaTimeGenerationAndTesting) packages=(Aion.NodaTime.Testing) ;;
         esac
         for package in "${packages[@]}"; do
             echo "<PackageReference Include=\"$package\" Version=\"$version\" />"
@@ -58,8 +56,8 @@ for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation 
         exit 1
     fi
     if [[ $example == Testing || $example == NodaTimeTesting ]] &&
-        grep -Eiq '"(Aion(\.NodaTime)?\.Generation|Microsoft\.NET\.Test\.Sdk|xunit[^"/]*)/' "$assets"; then
-        echo "Unexpected generator or test runner dependency in testing graph" >&2
+        grep -Eiq '"(Microsoft\.NET\.Test\.Sdk|xunit[^"/]*)/' "$assets"; then
+        echo "Unexpected test runner dependency in testing graph" >&2
         exit 1
     fi
     dotnet run --no-restore -c Release --project "$project"

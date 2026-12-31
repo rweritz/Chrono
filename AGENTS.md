@@ -41,6 +41,8 @@ All regular profiles use explicit observations. A point assignment writes one va
 
 **Timestamp APIs** - the optional `Aion.NodaTime` package shares the native storage and numeric operations. Bounded stepwise series cover every slot in an inclusive range. Run the linked calendar tests in both test projects and use `bash scripts/verify-packages.sh` to check isolated NuGet consumers.
 
+**Generators** - `TimeSeriesGenerator` and `NodaTimeSeriesGenerator` offer the same patterns and options. Pattern values go in the factory call, and one immutable builder handles the schedule, seed, zone and profile. The NodaTime builders delegate to the native ones, so add new patterns to both. Shared algorithms live under `src/Aion/Internal/Generation`.
+
 **Benchmark focus** - current benchmark coverage is organized by workload scenario: dense fixed-step, gapped fixed-step, sparse irregular, calendar-period, repeated values, and mixed-profile operations. The benchmark project uses `BenchmarkSwitcher` so filters such as `--filter *DenseFixedStep*` can run individual scenarios.
 
 ## Conventions

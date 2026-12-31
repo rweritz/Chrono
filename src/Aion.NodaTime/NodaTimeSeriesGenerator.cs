@@ -1,9 +1,8 @@
 using System.Numerics;
-using Aion.Generation;
 using NodaTime;
 using static Aion.NodaTime.InstantConversion;
 
-namespace Aion.NodaTime.Generation;
+namespace Aion.NodaTime;
 
 /// <summary>Starts deterministic time-series generators that use NodaTime instants and zone rules.</summary>
 public static class NodaTimeSeriesGenerator
@@ -96,10 +95,10 @@ public interface INodaTimeSeriesGenerator<T> where T : struct, INumber<T>
 /// <summary>Configures deterministic NodaTime series. Configuration methods return new builders.</summary>
 public sealed class NodaTimeSeriesGeneratorBuilder<T> : INodaTimeSeriesGenerator<T> where T : struct, INumber<T>
 {
-    private readonly AionTimeSeriesGeneratorBuilder<T> _configuration;
+    private readonly TimeSeriesGeneratorBuilder<T> _configuration;
     private readonly DateTimeZone? _timeZone;
 
-    internal NodaTimeSeriesGeneratorBuilder(AionTimeSeriesGeneratorBuilder<T> configuration, DateTimeZone? timeZone = null)
+    internal NodaTimeSeriesGeneratorBuilder(TimeSeriesGeneratorBuilder<T> configuration, DateTimeZone? timeZone = null)
     {
         _configuration = configuration;
         _timeZone = timeZone;
@@ -190,7 +189,7 @@ public sealed class NodaTimeSeriesGeneratorBuilder<T> : INodaTimeSeriesGenerator
     public NodaTimeSeries<T> Build() => new(_configuration.Build((granularity, profile, count) =>
         NodaTimeSeries<T>.Create(granularity, profile, count, _timeZone).Source));
 
-    private NodaTimeSeriesGeneratorBuilder<T> With(AionTimeSeriesGeneratorBuilder<T> configuration) =>
+    private NodaTimeSeriesGeneratorBuilder<T> With(TimeSeriesGeneratorBuilder<T> configuration) =>
         new(configuration, _timeZone);
 }
 

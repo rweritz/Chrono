@@ -32,7 +32,7 @@ public sealed class TimeSeriesFluentAssertionsTest
     public void TimeSeriesSupportsChainedMetadataAssertions()
     {
         var start = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -55,7 +55,7 @@ public sealed class TimeSeriesFluentAssertionsTest
     public void ContainValueAtSupportsToleranceAndReportsMissingOrIncorrectValues()
     {
         var start = new DateTimeOffset(2026, 6, 2, 0, 0, 0, TimeSpan.Zero);
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -76,21 +76,21 @@ public sealed class TimeSeriesFluentAssertionsTest
     public void BeStructurallyEquivalentToComparesMetadataTimestampsAndValuesWithTolerance()
     {
         var start = new DateTimeOffset(2026, 6, 3, 0, 0, 0, TimeSpan.Zero);
-        var expected = AionTimeSeriesGenerator
+        var expected = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(5.0, 1.0)
             .Build();
-        var equivalent = AionTimeSeriesGenerator
+        var equivalent = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(5.02, 1.0)
             .Build();
-        var different = AionTimeSeriesGenerator
+        var different = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -108,21 +108,21 @@ public sealed class TimeSeriesFluentAssertionsTest
     public void PrdCompatibleAliasesCompareSeriesAndCheckLowerBound()
     {
         var start = new DateTimeOffset(2026, 6, 3, 0, 0, 0, TimeSpan.Zero);
-        var expected = AionTimeSeriesGenerator
+        var expected = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(5.0, 0.5)
             .Build();
-        var equivalent = AionTimeSeriesGenerator
+        var equivalent = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(5.02, 0.5)
             .Build();
-        var lowerBoundViolation = AionTimeSeriesGenerator
+        var lowerBoundViolation = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -144,7 +144,7 @@ public sealed class TimeSeriesFluentAssertionsTest
     public void HaveNoGapsReportsMissingExplicitPeriodSlots()
     {
         var start = new DateTimeOffset(2026, 6, 4, 0, 0, 0, TimeSpan.Zero);
-        var contiguous = AionTimeSeriesGenerator
+        var contiguous = TimeSeriesGenerator
             .For<int>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -165,7 +165,7 @@ public sealed class TimeSeriesFluentAssertionsTest
     public void AggregateAndValueBoundAssertionsReuseStaticSemantics()
     {
         var start = new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero);
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)

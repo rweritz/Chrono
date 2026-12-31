@@ -7,6 +7,7 @@
 
     <ItemGroup>
         <Compile Include="../Shared/CalendarContractTest.cs" Link="CalendarContractTest.cs" />
+        <Compile Include="../Shared/GenerationCalendarContractTest.cs" Link="GenerationCalendarContractTest.cs" />
     </ItemGroup>
 
     <ItemGroup>

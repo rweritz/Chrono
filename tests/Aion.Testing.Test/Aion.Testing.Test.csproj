@@ -24,8 +24,6 @@
         <Compile Include="..\Shared\GapAssertionContractTest.cs" Link="GapAssertionContractTest.cs" />
         <Compile Include="..\Shared\StaticComparisonContractTest.cs" Link="StaticComparisonContractTest.cs" />
         <ProjectReference Include="..\..\src\Aion.Testing\Aion.Testing.csproj" />
-        <ProjectReference Include="..\..\src\Aion.Generation\Aion.Generation.csproj" />
-        <Using Include="Aion.Generation" />
     </ItemGroup>
 
 </Project>

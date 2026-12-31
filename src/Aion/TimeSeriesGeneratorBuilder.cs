@@ -1,25 +1,12 @@
 using System.Numerics;
 
-namespace Aion.Generation;
-
-/// <summary>
-/// Starts deterministic Aion time-series test data builders.
-/// </summary>
-public static class AionTimeSeriesGenerator
-{
-    /// <summary>
-    /// Starts a deterministic time-series builder for values of type <typeparamref name="T"/>.
-    /// </summary>
-    public static AionTimeSeriesGeneratorBuilder<T> For<T>()
-        where T : struct, INumber<T> =>
-        new();
-}
+namespace Aion;
 
 /// <summary>
 /// Configures and materializes deterministic Aion time-series instances. Configuration methods return new builders.
 /// </summary>
 /// <typeparam name="T">The numeric value type stored in the generated series.</typeparam>
-public sealed class AionTimeSeriesGeneratorBuilder<T>
+public sealed class TimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
@@ -31,7 +18,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     private TimeZoneInfo? _timeZone;
     private int _seed;
     private TimeSeriesProfile _profile = TimeSeriesProfile.Performance;
-    private AionGeneratorKind _kind = AionGeneratorKind.SeededRandom;
+    private GeneratorKind _kind = GeneratorKind.SeededRandom;
     private T _constantValue;
     private T _initialValue;
     private T _volatility = T.One;
@@ -45,10 +32,12 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     private Dictionary<int, T> _spikes = [];
     private GenerationGaps _gaps;
 
+    internal TimeSeriesGeneratorBuilder() { }
+
     /// <summary>
     /// Sets the granularity used for generated timestamps.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> WithGranularity(Granularity granularity)
+    public TimeSeriesGeneratorBuilder<T> WithGranularity(Granularity granularity)
     {
         if (granularity != Granularity.NonStandard && _instants is not null)
             throw new InvalidOperationException("Exact instants require irregular generation.");
@@ -61,7 +50,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Sets the number of generated points.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> WithCount(int count)
+    public TimeSeriesGeneratorBuilder<T> WithCount(int count)
     {
         if (count < 0)
             throw new ArgumentOutOfRangeException(nameof(count), "Count must not be negative.");
@@ -75,7 +64,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Sets the first generated timestamp.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> StartingAt(DateTimeOffset start)
+    public TimeSeriesGeneratorBuilder<T> StartingAt(DateTimeOffset start)
     {
         RejectExplicitSchedule();
         var builder = Copy();
@@ -86,10 +75,10 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Sets the first generated timestamp.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start) => StartingAt(start);
+    public TimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start) => StartingAt(start);
 
     /// <summary>Uses exact, strictly increasing observation instants in place of a start, count or local window.</summary>
-    public AionTimeSeriesGeneratorBuilder<T> WithInstants(params DateTimeOffset[] instants)
+    public TimeSeriesGeneratorBuilder<T> WithInstants(params DateTimeOffset[] instants)
     {
         ArgumentNullException.ThrowIfNull(instants);
         if (_start.HasValue || _count.HasValue || _window.HasValue)
@@ -107,7 +96,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>Selects the time zone for calendar boundaries and timestamp offsets. Null uses UTC.</summary>
-    public AionTimeSeriesGeneratorBuilder<T> WithTimeZone(TimeZoneInfo? timeZone)
+    public TimeSeriesGeneratorBuilder<T> WithTimeZone(TimeZoneInfo? timeZone)
     {
         var builder = Copy();
         builder._timeZone = timeZone;
@@ -115,17 +104,17 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>Generates every grid slot in the selected local day, excluding the next day's start.</summary>
-    public AionTimeSeriesGeneratorBuilder<T> DuringLocalDay(DateOnly day) => During(day, day.AddDays(1));
+    public TimeSeriesGeneratorBuilder<T> DuringLocalDay(DateOnly day) => During(day, day.AddDays(1));
 
     /// <summary>Generates every grid slot in the selected local month, excluding the next month's start.</summary>
-    public AionTimeSeriesGeneratorBuilder<T> DuringLocalMonth(int year, int month)
+    public TimeSeriesGeneratorBuilder<T> DuringLocalMonth(int year, int month)
     {
         var first = new DateOnly(year, month, 1);
         return During(first, first.AddMonths(1));
     }
 
     /// <summary>Generates every grid slot in the selected local year, excluding the next year's start.</summary>
-    public AionTimeSeriesGeneratorBuilder<T> DuringLocalYear(int year)
+    public TimeSeriesGeneratorBuilder<T> DuringLocalYear(int year)
     {
         var first = new DateOnly(year, 1, 1);
         return During(first, first.AddYears(1));
@@ -134,7 +123,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Sets the deterministic seed used to generate values.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> WithSeed(int seed)
+    public TimeSeriesGeneratorBuilder<T> WithSeed(int seed)
     {
         var builder = Copy();
         builder._seed = seed;
@@ -144,7 +133,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Selects the storage profile for a standard granularity.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
+    public TimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
         var builder = Copy();
         builder._profile = profile;
@@ -152,20 +141,20 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>Selects the default seeded random pattern (values from one through nine).</summary>
-    public AionTimeSeriesGeneratorBuilder<T> SeededRandom()
+    public TimeSeriesGeneratorBuilder<T> SeededRandom()
     {
         var builder = Copy();
-        builder._kind = AionGeneratorKind.SeededRandom;
+        builder._kind = GeneratorKind.SeededRandom;
         return builder;
     }
 
     /// <summary>
     /// Selects constant value generation.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> Constant(T value)
+    public TimeSeriesGeneratorBuilder<T> Constant(T value)
     {
         var builder = Copy();
-        builder._kind = AionGeneratorKind.Constant;
+        builder._kind = GeneratorKind.Constant;
         builder._constantValue = value;
         return builder;
     }
@@ -173,13 +162,13 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Selects deterministic random-walk generation.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> RandomWalk(T initialValue, T volatility)
+    public TimeSeriesGeneratorBuilder<T> RandomWalk(T initialValue, T volatility)
     {
         if (volatility < T.Zero)
             throw new ArgumentOutOfRangeException(nameof(volatility), "Volatility must not be negative.");
 
         var builder = Copy();
-        builder._kind = AionGeneratorKind.RandomWalk;
+        builder._kind = GeneratorKind.RandomWalk;
         builder._initialValue = initialValue;
         builder._volatility = volatility;
         return builder;
@@ -188,10 +177,10 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Selects linear-trend generation.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> LinearTrend(T initialValue, T step)
+    public TimeSeriesGeneratorBuilder<T> LinearTrend(T initialValue, T step)
     {
         var builder = Copy();
-        builder._kind = AionGeneratorKind.LinearTrend;
+        builder._kind = GeneratorKind.LinearTrend;
         builder._initialValue = initialValue;
         builder._step = step;
         return builder;
@@ -200,7 +189,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Selects step-function generation.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> StepFunction(int stepLength, params T[] values)
+    public TimeSeriesGeneratorBuilder<T> StepFunction(int stepLength, params T[] values)
     {
         ArgumentNullException.ThrowIfNull(values);
         if (stepLength <= 0)
@@ -210,7 +199,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
             throw new ArgumentException("At least one step value is required.", nameof(values));
 
         var builder = Copy();
-        builder._kind = AionGeneratorKind.StepFunction;
+        builder._kind = GeneratorKind.StepFunction;
         builder._stepLength = stepLength;
         builder._stepValues = values.ToArray();
         return builder;
@@ -219,7 +208,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Selects sinusoidal seasonal generation.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> Seasonal(T amplitude, int cycleLength, T baseline = default, T noiseAmplitude = default)
+    public TimeSeriesGeneratorBuilder<T> Seasonal(T amplitude, int cycleLength, T baseline = default, T noiseAmplitude = default)
     {
         if (cycleLength <= 0)
             throw new ArgumentOutOfRangeException(nameof(cycleLength), "Cycle length must be positive.");
@@ -228,7 +217,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
             throw new ArgumentOutOfRangeException(nameof(noiseAmplitude), "Noise amplitude must not be negative.");
 
         var builder = Copy();
-        builder._kind = AionGeneratorKind.Seasonal;
+        builder._kind = GeneratorKind.Seasonal;
         builder._amplitude = amplitude;
         builder._cycleLength = cycleLength;
         builder._baseline = baseline;
@@ -239,13 +228,13 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Selects repeating sawtooth ramp generation.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> Sawtooth(T amplitude, int cycleLength, T baseline = default)
+    public TimeSeriesGeneratorBuilder<T> Sawtooth(T amplitude, int cycleLength, T baseline = default)
     {
         if (cycleLength <= 0)
             throw new ArgumentOutOfRangeException(nameof(cycleLength), "Cycle length must be positive.");
 
         var builder = Copy();
-        builder._kind = AionGeneratorKind.Sawtooth;
+        builder._kind = GeneratorKind.Sawtooth;
         builder._amplitude = amplitude;
         builder._cycleLength = cycleLength;
         builder._baseline = baseline;
@@ -255,14 +244,14 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Selects baseline generation with configured impulse spikes at generated point indexes.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> Impulse(T baseline, params (int Index, T Value)[] spikes)
+    public TimeSeriesGeneratorBuilder<T> Impulse(T baseline, params (int Index, T Value)[] spikes)
     {
         ArgumentNullException.ThrowIfNull(spikes);
         if (spikes.Any(spike => spike.Index < 0))
             throw new ArgumentOutOfRangeException(nameof(spikes), "Spike indexes must not be negative.");
 
         var builder = Copy();
-        builder._kind = AionGeneratorKind.Impulse;
+        builder._kind = GeneratorKind.Impulse;
         builder._baseline = baseline;
         builder._spikes = spikes.ToDictionary(spike => spike.Index, spike => spike.Value);
         return builder;
@@ -271,7 +260,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Removes explicit points from the selected generator with the configured probability.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> Sparse(double gapProbability)
+    public TimeSeriesGeneratorBuilder<T> Sparse(double gapProbability)
     {
         var builder = Copy();
         builder._gaps = _gaps.WithProbability(gapProbability);
@@ -279,7 +268,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>Omits observations in the half-open interval, without shifting the remaining timestamps.</summary>
-    public AionTimeSeriesGeneratorBuilder<T> WithGap(DateTimeOffset startInclusive, DateTimeOffset endExclusive)
+    public TimeSeriesGeneratorBuilder<T> WithGap(DateTimeOffset startInclusive, DateTimeOffset endExclusive)
     {
         var builder = Copy();
         builder._gaps = _gaps.WithGap(startInclusive, endExclusive);
@@ -311,9 +300,9 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
         return series;
     }
 
-    private AionTimeSeriesGeneratorBuilder<T> Copy() => (AionTimeSeriesGeneratorBuilder<T>)MemberwiseClone();
+    private TimeSeriesGeneratorBuilder<T> Copy() => (TimeSeriesGeneratorBuilder<T>)MemberwiseClone();
 
-    private AionTimeSeriesGeneratorBuilder<T> During(DateOnly first, DateOnly next)
+    private TimeSeriesGeneratorBuilder<T> During(DateOnly first, DateOnly next)
     {
         if (_start.HasValue || _count.HasValue || _instants is not null)
             throw new InvalidOperationException("A local window cannot be combined with a start, count or exact instants.");
@@ -332,24 +321,24 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     private IGeneratorStrategy<T> CreateStrategy() =>
         _kind switch
         {
-            AionGeneratorKind.SeededRandom => new SeededRandomGeneratorStrategy<T>(_seed),
-            AionGeneratorKind.Constant => new ConstantGeneratorStrategy<T>(_constantValue),
-            AionGeneratorKind.RandomWalk => new RandomWalkGeneratorStrategy<T>(_seed, _initialValue, _volatility),
-            AionGeneratorKind.LinearTrend => new LinearTrendGeneratorStrategy<T>(_initialValue, _step),
-            AionGeneratorKind.StepFunction => new StepFunctionGeneratorStrategy<T>(_stepLength, _stepValues),
-            AionGeneratorKind.Seasonal => new SeasonalGeneratorStrategy<T>(
+            GeneratorKind.SeededRandom => new SeededRandomGeneratorStrategy<T>(_seed),
+            GeneratorKind.Constant => new ConstantGeneratorStrategy<T>(_constantValue),
+            GeneratorKind.RandomWalk => new RandomWalkGeneratorStrategy<T>(_seed, _initialValue, _volatility),
+            GeneratorKind.LinearTrend => new LinearTrendGeneratorStrategy<T>(_initialValue, _step),
+            GeneratorKind.StepFunction => new StepFunctionGeneratorStrategy<T>(_stepLength, _stepValues),
+            GeneratorKind.Seasonal => new SeasonalGeneratorStrategy<T>(
                 _seed,
                 _amplitude,
                 _cycleLength,
                 _baseline,
                 _noiseAmplitude),
-            AionGeneratorKind.Sawtooth => new SawtoothGeneratorStrategy<T>(_amplitude, _cycleLength, _baseline),
-            AionGeneratorKind.Impulse => new ImpulseGeneratorStrategy<T>(_baseline, _spikes),
+            GeneratorKind.Sawtooth => new SawtoothGeneratorStrategy<T>(_amplitude, _cycleLength, _baseline),
+            GeneratorKind.Impulse => new ImpulseGeneratorStrategy<T>(_baseline, _spikes),
             _ => throw new NotSupportedException($"Generator kind {_kind} is not supported."),
         };
 }
 
-internal enum AionGeneratorKind
+internal enum GeneratorKind
 {
     SeededRandom,
     Constant,

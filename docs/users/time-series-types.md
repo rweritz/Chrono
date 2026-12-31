@@ -134,7 +134,7 @@ The unified factory replaces the former profile-specific constructors. Use the f
 | `ExplicitPointCount` or `LogicalSlotCount` | `Count` for the number of observations |
 | Change points with an extra end marker | `GetChangePoints()` for run starts and `MaxDate` for the last observation of a nonempty series |
 | Mutable or family-specific interfaces | `TimeSeries<T>` for creation, editing and calculations, or `IReadOnlyTimeSeries<T>` for reading |
-| `AionSeriesShape` in test generators | [Use `WithProfile` for regular data and `Granularity.NonStandard` for irregular fixtures](testing.md) |
+| `AionSeriesShape` in test generators | [Use `WithProfile` for regular data and `Granularity.NonStandard` for irregular fixtures](generation.md) |
 | Specialized result conversion methods | [Arithmetic](arithmetic-operations.md) and [aggregation](aggregation.md) return `TimeSeries<T>` directly |
 
 To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `GranularityGrid.AddIntervals(last, granularity)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. Check required intervals with `HasCompleteCoverage` and enforce any fixed outer limits in the application.

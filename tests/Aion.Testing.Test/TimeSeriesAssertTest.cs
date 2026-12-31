@@ -8,21 +8,21 @@ public sealed class TimeSeriesAssertTest
     public void EqualAllowsValuesWithinToleranceAndReportsMismatchedValues()
     {
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var expected = AionTimeSeriesGenerator
+        var expected = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(1.0, 1.0)
             .Build();
-        var withinTolerance = AionTimeSeriesGenerator
+        var withinTolerance = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(2)
             .LinearTrend(1.01, 1.0)
             .Build();
-        var outsideTolerance = AionTimeSeriesGenerator
+        var outsideTolerance = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -45,14 +45,14 @@ public sealed class TimeSeriesAssertTest
     public void AllValuesInRangeAllowsInclusiveBoundsAndReportsOutOfRangeValues()
     {
         var start = new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero);
-        var inRange = AionTimeSeriesGenerator
+        var inRange = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(3)
             .LinearTrend(10.0, 2.5)
             .Build();
-        var outOfRange = AionTimeSeriesGenerator
+        var outOfRange = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -74,7 +74,7 @@ public sealed class TimeSeriesAssertTest
     public void MetadataAssertionsReportIncorrectCountPeriodAndDateRange()
     {
         var start = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<int>()
             .WithGranularity(Granularity.Day)
             .WithStart(start)
@@ -108,7 +108,7 @@ public sealed class TimeSeriesAssertTest
     public void SumCloseToAllowsAggregateWithinToleranceAndReportsIncorrectSum()
     {
         var start = new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -130,7 +130,7 @@ public sealed class TimeSeriesAssertTest
     public void ValueAtCloseToReportsMissingTimestampAndIncorrectValue()
     {
         var start = new DateTimeOffset(2026, 5, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)

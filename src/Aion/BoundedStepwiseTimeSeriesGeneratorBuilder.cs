@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Aion.Generation;
+namespace Aion;
 
 /// <summary>Configures an unbroken regular grid with an initial value, optional changes and inclusive bounds.</summary>
 public sealed class BoundedStepwiseTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerator<T>
