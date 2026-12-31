@@ -141,7 +141,7 @@ public class TimeSeriesRunTest
     {
         foreach (var granularity in Enum.GetValues<Granularity>().Where(p => p != Granularity.NonStandard))
         {
-            var end = GranularityGrid.FloorToBucket(DateTimeOffset.MaxValue, granularity);
+            var end = GranularityGrid.FloorTo(DateTimeOffset.MaxValue, granularity);
             var before = GranularityGrid.AddIntervals(end, granularity, -1);
             var series = TimeSeries<int>.Create(granularity, profile);
             series[before] = series[end] = 9;

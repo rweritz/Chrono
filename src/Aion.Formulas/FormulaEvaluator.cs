@@ -190,7 +190,7 @@ internal sealed class FormulaEvaluator
 
         if (frame.Granularity is not { } granularity)
             return Calculate(frame, at);
-        frame.At = GranularityGrid.FloorToBucket(at, granularity).UtcDateTime;
+        frame.At = GranularityGrid.FloorTo(at, granularity).UtcDateTime;
         return null;
     }
 
@@ -201,7 +201,7 @@ internal sealed class FormulaEvaluator
         foreach (var frame in _frames)
         {
             if (frame.At is not DateTime at || (next.HasValue &&
-                GranularityGrid.FloorToBucket(next.Value, frame.Granularity!.Value).UtcDateTime == at))
+                GranularityGrid.FloorTo(next.Value, frame.Granularity!.Value).UtcDateTime == at))
                 continue;
             frame.At = null;
             if (Calculate(frame, at) is { } result)

@@ -64,18 +64,13 @@ public sealed class TimeSeriesGeneratorBuilder<T>
     /// <summary>
     /// Sets the first generated timestamp.
     /// </summary>
-    public TimeSeriesGeneratorBuilder<T> StartingAt(DateTimeOffset start)
+    public TimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start)
     {
         RejectExplicitSchedule();
         var builder = Copy();
         builder._start = start;
         return builder;
     }
-
-    /// <summary>
-    /// Sets the first generated timestamp.
-    /// </summary>
-    public TimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start) => StartingAt(start);
 
     /// <summary>Uses exact, strictly increasing observation instants in place of a start, count or local window.</summary>
     public TimeSeriesGeneratorBuilder<T> WithInstants(params DateTimeOffset[] instants)

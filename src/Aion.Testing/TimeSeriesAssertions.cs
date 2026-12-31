@@ -8,7 +8,7 @@ namespace Aion.Testing;
 /// Provides FluentAssertions assertions for Aion time-series values.
 /// </summary>
 /// <typeparam name="T">The numeric value type stored by the time series.</typeparam>
-public class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeries<T>, TimeSeriesAssertions<T>>
+public sealed class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeries<T>, TimeSeriesAssertions<T>>
     where T : struct, INumber<T>
 {
     /// <summary>
