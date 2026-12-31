@@ -21,6 +21,7 @@
 
     <ItemGroup>
         <Compile Include="..\Shared\StaticAssertionContractTest.cs" Link="StaticAssertionContractTest.cs" />
+        <Compile Include="..\Shared\StaticComparisonContractTest.cs" Link="StaticComparisonContractTest.cs" />
         <ProjectReference Include="..\..\src\Aion.Testing\Aion.Testing.csproj" />
         <ProjectReference Include="..\..\src\Aion.Generation\Aion.Generation.csproj" />
         <Using Include="Aion.Generation" />

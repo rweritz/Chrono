@@ -191,26 +191,8 @@ internal static class AssertionContract
         string operation, T expected, T actual, T tolerance, Func<string>? location = null)
         where T : struct, INumber<T>
     {
-        if (expected == actual)
-            return;
-
-        var difference = "undefined for nonfinite values";
-        if (T.IsFinite(expected) && T.IsFinite(actual))
-        {
-            try
-            {
-                var distance = actual > expected ? checked(actual - expected) : checked(expected - actual);
-                if (distance <= tolerance)
-                    return;
-                difference = Value(distance);
-            }
-            catch (OverflowException)
-            {
-                difference = "outside the numeric type's range";
-            }
-        }
-
-        Fail($"Time series {operation}{location?.Invoke()}. Expected {Value(expected)}. Actual {Value(actual)}. Difference {difference}. Tolerance {Value(tolerance)}.");
+        if (!ValueTolerance<T>.Create(tolerance, absoluteName: nameof(tolerance)).Matches(expected, actual, out var detail))
+            Fail($"Time series {operation}{location?.Invoke()}. {detail}");
     }
 
     private static string Value<T>(T value) where T : struct, INumber<T> =>

@@ -12,6 +12,15 @@ TimeSeriesAssert.HasNoGaps(series);
 TimeSeriesAssert.ValueAt(series, start, 0);
 TimeSeriesAssert.MeanCloseTo(series, expectedMean: 1, tolerance: 0);
 
+var compact = TimeSeries<int>.Create(Granularity.Day, TimeSeriesProfile.MemoryEfficient);
+compact[start] = 0;
+compact[start.AddDays(1)] = 3;
+TimeSeriesAssert.Equal(series, compact);
+TimeSeriesAssert.Equal(series, compact, absoluteTolerance: 0, relativeTolerance: 0.01);
+TimeSeriesAssert.TimestampsEqual(series, compact);
+TimeSeriesAssert.ValuesEqual(series, compact, tolerance: 0);
+TimeSeriesAssert.CalendarEqual(series, compact);
+
 try
 {
     TimeSeriesAssert.HasNoValueAt(series, start);

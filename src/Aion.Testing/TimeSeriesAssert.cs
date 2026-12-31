@@ -8,52 +8,8 @@ namespace Aion.Testing;
 /// </summary>
 /// <remarks>Unmet expectations throw <see cref="TimeSeriesAssertionException"/>.
 /// Invalid inputs throw argument exceptions.</remarks>
-public static class TimeSeriesAssert
+public static partial class TimeSeriesAssert
 {
-    /// <summary>
-    /// Asserts that two time series have the same metadata and values within the supplied tolerance.
-    /// </summary>
-    public static void Equal<T>(
-        IReadOnlyTimeSeries<T> expected,
-        IReadOnlyTimeSeries<T> actual,
-        T tolerance)
-        where T : struct, INumber<T>
-    {
-        ArgumentNullException.ThrowIfNull(expected);
-        ArgumentNullException.ThrowIfNull(actual);
-
-        if (tolerance < T.Zero)
-            throw new ArgumentOutOfRangeException(nameof(tolerance), "Tolerance must not be negative.");
-
-        if (expected.Granularity != actual.Granularity)
-            Fail($"Time series granularity mismatch. Expected {expected.Granularity}. Actual {actual.Granularity}.");
-
-        if (expected.Count != actual.Count)
-            Fail($"Time series count mismatch. Expected {expected.Count}. Actual {actual.Count}.");
-
-        var expectedPoints = expected.GetPoints().ToArray();
-        var actualPoints = actual.GetPoints().ToArray();
-
-        for (var i = 0; i < expectedPoints.Length; i++)
-        {
-            var expectedPoint = expectedPoints[i];
-            var actualPoint = actualPoints[i];
-
-            if (expectedPoint.Timestamp != actualPoint.Timestamp)
-            {
-                Fail(
-                    $"Time series timestamp mismatch at index {i}. Expected {FormatTimestamp(expectedPoint.Timestamp)}. Actual {FormatTimestamp(actualPoint.Timestamp)}.");
-            }
-
-            var difference = T.Abs(expectedPoint.Value - actualPoint.Value);
-            if (difference > tolerance)
-            {
-                Fail(
-                    $"Time series value mismatch at {FormatTimestamp(expectedPoint.Timestamp)}. Expected {FormatValue(expectedPoint.Value)}. Actual {FormatValue(actualPoint.Value)}. Difference {FormatValue(difference)}. Tolerance {FormatValue(tolerance)}.");
-            }
-        }
-    }
-
     /// <summary>
     /// Asserts that every explicit time-series value is within the inclusive range.
     /// </summary>

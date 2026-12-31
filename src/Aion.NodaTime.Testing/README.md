@@ -26,6 +26,8 @@ NodaTimeSeriesAssert.HasNoValueAt(readings, second + Duration.FromHours(1));
 NodaTimeSeriesAssert.IsNondecreasing(readings);
 ```
 
-The two readings share a local clock hour but have different instants. Failed expectations throw
+The two readings share a local clock hour but have different instants. `Equal` aligns observations by
+instant with exact, absolute or relative tolerances; `TimestampsEqual`, `ValuesEqual` and
+`CalendarEqual` check one aspect each. Failed expectations throw
 `Aion.Testing.TimeSeriesAssertionException`; invalid arguments produce argument exceptions.
 The dependency on `Aion.Testing` retains FluentAssertions transitively, but the static API does not use it.
