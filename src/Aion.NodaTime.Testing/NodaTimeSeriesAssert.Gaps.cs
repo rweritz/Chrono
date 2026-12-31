@@ -151,7 +151,7 @@ public static partial class NodaTimeSeriesAssert
             () => series.Count,
             () => InstantConversion.ToUtcTicks(series.MinDate),
             () => InstantConversion.ToUtcTicks(series.MaxDate),
-            () => series.GetPoints().Select(point => InstantConversion.ToUtcTicks(point.Timestamp)),
+            () => series.GetUtcPoints().Select(point => InstantConversion.ToUtcTicks(point.Timestamp)),
             ticks => FormatTimestamp(InstantConversion.FromUtcTicks(ticks)));
     }
 

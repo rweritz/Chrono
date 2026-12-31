@@ -140,7 +140,7 @@ public static partial class TimeSeriesAssert
             () => series.Count,
             () => series.MinDate.UtcTicks,
             () => series.MaxDate.UtcTicks,
-            () => series.GetPoints().Select(point => point.Timestamp.UtcTicks),
+            () => series.GetUtcPoints().Select(point => point.Timestamp.UtcTicks),
             ticks => FormatTicks(ticks, calendar));
     }
 

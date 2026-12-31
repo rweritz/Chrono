@@ -65,7 +65,7 @@ public static class TimeSeriesInterop
         var zone = source.TimeZone ?? (id == SeriesCalendar.UtcId ? DateTimeZone.Utc : throw MissingRules());
         var calendar = NodaCalendar.For(zone, source.CalendarVersion);
         return Copy(source.Granularity, source.Profile, id, zone.Id, calendar,
-            source.GetPoints().Select(point =>
+            source.GetUtcPoints().Select(point =>
                 new TimeSeriesPoint<T>(InstantConversion.ToNative(point.Timestamp), point.Value)));
     }
 
@@ -107,7 +107,7 @@ public static class TimeSeriesInterop
         public T this[Instant timestamp] => Source[timestamp];
         public bool TryGetValue(Instant timestamp, out T value) => Source.TryGetValue(timestamp, out value);
         public DateTimeZone? TimeZone => Source.TimeZone;
-        public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => Source.GetPoints();
+        public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() => Source.GetUtcPoints();
         public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => Source.GetZonedPoints();
         public IEnumerable<T> GetValues() => Source.GetValues();
     }
@@ -127,8 +127,8 @@ public static class TimeSeriesInterop
         public T this[DateTimeOffset timestamp] => Source[timestamp];
         public bool TryGetValue(DateTimeOffset timestamp, out T value) => Source.TryGetValue(timestamp, out value);
         public TimeZoneInfo? TimeZone => Source.TimeZone;
-        public IEnumerable<TimeSeriesPoint<T>> GetPoints() => Source.GetPoints();
         public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => Source.GetUtcPoints();
+        public IEnumerable<TimeSeriesPoint<T>> GetZonedPoints() => Source.GetZonedPoints();
         public IEnumerable<T> GetValues() => Source.GetValues();
     }
 }

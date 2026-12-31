@@ -119,7 +119,7 @@ public sealed class FormulaPlanTest
         var points = new List<Point>();
         await foreach (var point in FormulaEngine.EvaluateAsync(restored, source))
             points.Add(point);
-        points.Should().Equal(engine.Evaluate(renamed).GetPoints());
+        points.Should().Equal(engine.Evaluate(renamed).GetUtcPoints());
         points.Single().Value.Should().Be(2);
     }
 
@@ -140,7 +140,7 @@ public sealed class FormulaPlanTest
         var points = new List<Point>();
         await foreach (var point in FormulaEngine.EvaluateAsync(plan, source))
             points.Add(point);
-        points.Should().Equal(engine.Evaluate(plan).GetPoints());
+        points.Should().Equal(engine.Evaluate(plan).GetUtcPoints());
         points.Single().Value.Should().Be(22);
         Assert.Throws<FormulaException>(() => engine.Evaluate("load * solar", new FormulaOptions(MissingValuePolicy.Throw)));
     }

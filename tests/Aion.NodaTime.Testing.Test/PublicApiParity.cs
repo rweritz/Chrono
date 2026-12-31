@@ -9,6 +9,8 @@ namespace Aion.NodaTime.Testing.Test;
 
 internal static class PublicApiParity
 {
+    private static readonly string ZonedPointKey = TypeKey(typeof(ZonedTimeSeriesPoint<>), Side.NodaTime);
+
     internal readonly record struct ApiPair(
         IReadOnlyCollection<Type> Native, IReadOnlyCollection<Type> NodaTime)
     {
@@ -47,11 +49,16 @@ internal static class PublicApiParity
             .ToDictionary(item => item.type, item => TypeKey(item.type, item.Item2));
         var timestampTypes = TimestampTypes(pairs.SelectMany(pair => pair.Native));
         var signatures = new Signatures(typeNames);
+        var zonedPointSignatures = new Signatures(typeNames, comparingZonedPoint: true);
         var differences = new List<Difference>();
         foreach (var pair in pairs)
         {
             var native = pair.Native.ToDictionary(type => TypeKey(type, Side.Native));
             var noda = pair.NodaTime.ToDictionary(type => TypeKey(type, Side.NodaTime));
+
+            // Native points can represent both projections. Check their shape against both NodaTime point types.
+            if (native.TryGetValue(TypeKey(typeof(TimeSeriesPoint<>), Side.Native), out var point))
+                native.Add(ZonedPointKey, point);
 
             differences.AddRange(native.Where(item => !noda.ContainsKey(item.Key)
                     && timestampTypes.Contains(item.Value))
@@ -59,8 +66,9 @@ internal static class PublicApiParity
             differences.AddRange(noda.Keys.Except(native.Keys).Select(key => new Difference(Side.NodaTime, key)));
             foreach (var key in native.Keys.Intersect(noda.Keys))
             {
-                var nativeSignatures = signatures.For(native[key]).ToHashSet(StringComparer.Ordinal);
-                var nodaSignatures = signatures.For(noda[key]).ToHashSet(StringComparer.Ordinal);
+                var formatter = key == ZonedPointKey ? zonedPointSignatures : signatures;
+                var nativeSignatures = formatter.For(native[key], Side.Native).ToHashSet(StringComparer.Ordinal);
+                var nodaSignatures = formatter.For(noda[key], Side.NodaTime).ToHashSet(StringComparer.Ordinal);
                 differences.AddRange(nativeSignatures.Except(nodaSignatures)
                     .Select(signature => new Difference(Side.Native, key, signature)));
                 differences.AddRange(nodaSignatures.Except(nativeSignatures)
@@ -169,11 +177,11 @@ internal static class PublicApiParity
         return ns is null ? name : $"{ns}.{name}";
     }
 
-    private sealed class Signatures(IReadOnlyDictionary<Type, string> typeNames)
+    private sealed class Signatures(IReadOnlyDictionary<Type, string> typeNames, bool comparingZonedPoint = false)
     {
         private readonly NullabilityInfoContext _nullability = new();
 
-        internal IEnumerable<string> For(Type type)
+        internal IEnumerable<string> For(Type type, Side side)
         {
             var kind = type.IsInterface ? "interface"
                 : type.IsEnum ? "enum"
@@ -199,7 +207,8 @@ internal static class PublicApiParity
                             : method.IsStatic ? "static " : "";
                         var generics = method.GetGenericArguments();
                         var arity = generics.Length == 0 ? "" : $"``{generics.Length}";
-                        var result = QualifiedType(method.ReturnParameter, _nullability.Create(method.ReturnParameter));
+                        var result = QualifiedType(method.ReturnParameter, _nullability.Create(method.ReturnParameter),
+                            zonedReturn: side == Side.Native && method.Name == nameof(IReadOnlyTimeSeries<int>.GetZonedPoints));
                         foreach (var call in Calls(method.GetParameters()))
                             yield return $"{prefix}{method.Name}{arity}({call}) -> {result}{Constraints(generics)}";
                         break;
@@ -262,11 +271,11 @@ internal static class PublicApiParity
                 head.Length == 0 ? tail : tail.Length == 0 ? head : $"{head}, {tail}";
         }
 
-        private string QualifiedType(ParameterInfo parameter, NullabilityInfo info)
+        private string QualifiedType(ParameterInfo parameter, NullabilityInfo info, bool zonedReturn = false)
         {
             var type = parameter.ParameterType;
             if (!type.IsByRef)
-                return TypeName(type, info, write: parameter.Position >= 0);
+                return TypeName(type, info, write: parameter.Position >= 0, zonedReturn: zonedReturn);
 
             var modifier = parameter.IsOut ? "out "
                 : parameter.Position < 0 && parameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.InteropServices.InAttribute))
@@ -280,14 +289,14 @@ internal static class PublicApiParity
                 : readable);
         }
 
-        private string TypeName(Type type, NullabilityInfo? info = null, bool write = false)
+        private string TypeName(Type type, NullabilityInfo? info = null, bool write = false, bool zonedReturn = false)
         {
             if (Nullable.GetUnderlyingType(type) is { } underlying)
-                return $"{TypeName(underlying, info, write)}?";
+                return $"{TypeName(underlying, info, write, zonedReturn)}?";
             if (type.IsGenericParameter)
                 return (type.DeclaringMethod is null ? "!" : "!!") + type.GenericParameterPosition + NullSuffix();
             if (type.IsArray)
-                return $"{TypeName(type.GetElementType()!, info?.ElementType, write)}"
+                return $"{TypeName(type.GetElementType()!, info?.ElementType, write, zonedReturn)}"
                     + $"[{(type.IsSZArray ? "" : type.GetArrayRank() == 1 ? "*" : new string(',', type.GetArrayRank() - 1))}]"
                     + NullSuffix();
             if (type.IsPointer || type.IsByRef)
@@ -301,14 +310,16 @@ internal static class PublicApiParity
             }
 
             var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
-            var name = definition == typeof(Instant) ? typeof(DateTimeOffset).FullName!
+            var name = definition == typeof(TimeSeriesPoint<>) && (comparingZonedPoint || zonedReturn) ? ZonedPointKey
+                : definition == typeof(Instant) || (comparingZonedPoint && definition == typeof(ZonedDateTime))
+                    ? typeof(DateTimeOffset).FullName!
                 : definition == typeof(DateTimeZone) ? typeof(TimeZoneInfo).FullName!
                 : definition == typeof(LocalDate) ? typeof(DateOnly).FullName!
                 : typeNames.GetValueOrDefault(definition) ?? definition.FullName!;
             if (type.IsGenericType)
             {
                 var arguments = type.GetGenericArguments().Select((argument, index) =>
-                    TypeName(argument, info?.GenericTypeArguments.ElementAtOrDefault(index), write));
+                    TypeName(argument, info?.GenericTypeArguments.ElementAtOrDefault(index), write, zonedReturn));
                 name += $"<{string.Join(", ", arguments)}>";
             }
             return name + NullSuffix();

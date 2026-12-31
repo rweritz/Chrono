@@ -49,7 +49,8 @@ public static partial class NodaTimeSeriesAssert
     {
         ArgumentNullException.ThrowIfNull(expected);
         ArgumentNullException.ThrowIfNull(actual);
-        SeriesComparison.Equal(expected.Granularity, actual.Granularity, Points(expected), Points(actual), tolerance, FormatTimestamp);
+        SeriesComparison.Equal(expected.Granularity, actual.Granularity, Points(expected), Points(actual), tolerance,
+            FormatTimestamp, FormatTimestamp);
     }
 
     /// <summary>Asserts that two series have observations at the same instants, ignoring values and granularity.</summary>
@@ -59,7 +60,7 @@ public static partial class NodaTimeSeriesAssert
     {
         ArgumentNullException.ThrowIfNull(expected);
         ArgumentNullException.ThrowIfNull(actual);
-        SeriesComparison.TimestampsEqual(Points(expected), Points(actual), FormatTimestamp);
+        SeriesComparison.TimestampsEqual(Points(expected), Points(actual), FormatTimestamp, FormatTimestamp);
     }
 
     /// <summary>Asserts that the ordered present values are exactly equal, ignoring instants and granularity.</summary>

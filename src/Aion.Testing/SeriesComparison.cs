@@ -13,7 +13,7 @@ internal static class SeriesComparison
     internal static void Equal<TStamp, T>(
         Granularity expectedGranularity, Granularity actualGranularity,
         IEnumerable<(TStamp Timestamp, T Value)> expected, IEnumerable<(TStamp Timestamp, T Value)> actual,
-        ValueTolerance<T> tolerance, Func<TStamp, string> format)
+        ValueTolerance<T> tolerance, Func<TStamp, string> formatExpected, Func<TStamp, string> formatActual)
         where TStamp : IComparable<TStamp>
         where T : struct, INumber<T>
     {
@@ -23,25 +23,25 @@ internal static class SeriesComparison
 
         var report = new DifferenceReport("instant");
         Merge(expected, actual,
-            (timestamp, value) => report.Add($"missing at {format(timestamp)}. Expected {tolerance.Format(value)}. Actual absent."),
-            (timestamp, value) => report.Add($"unexpected at {format(timestamp)}. Expected absent. Actual {tolerance.Format(value)}."),
+            (timestamp, value) => report.Add($"missing at {formatExpected(timestamp)}. Expected {tolerance.Format(value)}. Actual absent."),
+            (timestamp, value) => report.Add($"unexpected at {formatActual(timestamp)}. Expected absent. Actual {tolerance.Format(value)}."),
             (timestamp, e, a) =>
             {
                 if (!tolerance.Matches(e, a, out var detail))
-                    report.Add($"value mismatch at {format(timestamp)}. {detail}");
+                    report.Add($"value mismatch at {formatExpected(timestamp)}. {detail}");
             });
         report.ThrowIfAny("Time series observations differ");
     }
 
     internal static void TimestampsEqual<TStamp, T>(
         IEnumerable<(TStamp Timestamp, T Value)> expected, IEnumerable<(TStamp Timestamp, T Value)> actual,
-        Func<TStamp, string> format)
+        Func<TStamp, string> formatExpected, Func<TStamp, string> formatActual)
         where TStamp : IComparable<TStamp>
     {
         var report = new DifferenceReport("instant");
         Merge(expected, actual,
-            (timestamp, _) => report.Add($"missing at {format(timestamp)}."),
-            (timestamp, _) => report.Add($"unexpected at {format(timestamp)}."),
+            (timestamp, _) => report.Add($"missing at {formatExpected(timestamp)}."),
+            (timestamp, _) => report.Add($"unexpected at {formatActual(timestamp)}."),
             static (_, _, _) => { });
         report.ThrowIfAny("Time series timestamps differ");
     }

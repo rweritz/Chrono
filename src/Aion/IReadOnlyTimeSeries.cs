@@ -31,12 +31,18 @@ public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
     /// <summary>Reads a single observation. Missing timestamps throw KeyNotFoundException.</summary>
     /// <exception cref="ArgumentException">The timestamp is off the regular grid.</exception>
     T this[DateTimeOffset timestamp] { get; }
-    /// <summary>Enumerates observations in instant order with the series offset at each instant.
-    /// Throws ArgumentException if a local timestamp cannot be represented exactly.</summary>
-    IEnumerable<TimeSeriesPoint<T>> GetPoints();
-    /// <summary>Enumerates observations with offset zero, skipping gaps.</summary>
-    IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() =>
-        GetPoints().Select(p => new TimeSeriesPoint<T>(p.Timestamp.ToUniversalTime(), p.Value));
+    /// <summary>Lazily enumerates observations in instant order with offset zero, skipping gaps.</summary>
+    IEnumerable<TimeSeriesPoint<T>> GetUtcPoints();
+    /// <summary>Lazily enumerates observations in instant order with the series offset, skipping gaps.</summary>
+    /// <remarks>The default implementation projects UTC points using <see cref="TimeZone"/>.</remarks>
+    /// <exception cref="NotSupportedException">The default implementation has no time zone rules.</exception>
+    /// <exception cref="ArgumentException">A local timestamp cannot be represented exactly.</exception>
+    IEnumerable<TimeSeriesPoint<T>> GetZonedPoints()
+    {
+        var zone = TimeZone ?? throw new NotSupportedException("No time zone rules are available. Supply TimeZone or implement GetZonedPoints().");
+        foreach (var point in GetUtcPoints())
+            yield return new(point.Timestamp.ToOffset(zone.GetUtcOffset(point.Timestamp)), point.Value);
+    }
     /// <summary>Enumerates present values in instant order, including zeros.</summary>
-    IEnumerable<T> GetValues() => GetPoints().Select(p => p.Value);
+    IEnumerable<T> GetValues() => GetUtcPoints().Select(p => p.Value);
 }

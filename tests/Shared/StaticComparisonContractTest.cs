@@ -277,13 +277,20 @@ public sealed class StaticComparisonContractTest
         actual[second] = 3;
 
 #if NODATIME
+        const string firstText = "2026-10-25T00:00:00Z";
         const string secondText = "2026-10-25T01:00:00Z";
 #else
+        const string firstText = "2026-10-25T02:00:00.0000000+02:00";
         const string secondText = "2026-10-25T02:00:00.0000000+01:00";
 #endif
         var failure = Fails(() => SeriesAssert.Equal(expected, actual), "1 differing instant.",
             $"value mismatch at {secondText}. Expected 2. Actual 3.");
         Assert.DoesNotContain("missing", failure.Message);
+
+        expected.Remove(first);
+        actual.Remove(second);
+        Fails(() => SeriesAssert.TimestampsEqual(expected, actual), "2 differing instants.",
+            $"unexpected at {firstText}.", $"missing at {secondText}.");
     }
 
     private static int Hours(int year, int month, int day, int hour) =>
@@ -406,11 +413,11 @@ public sealed class StaticComparisonContractTest
         }
 
 #if NODATIME
-        public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() =>
+        public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() =>
 #else
-        public IEnumerable<TimeSeriesPoint<T>> GetPoints() =>
+        public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() =>
 #endif
-            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetPoints();
+            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetUtcPoints();
     }
 
     private static TimeSeriesAssertionException Fails(Action assertion, params string[] fragments)

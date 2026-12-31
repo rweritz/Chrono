@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using NodaTime;
@@ -7,7 +6,7 @@ using static Aion.NodaTime.InstantConversion;
 namespace Aion.NodaTime;
 
 /// <summary>Numeric observations at absolute instants with 100-nanosecond precision.</summary>
-public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<NodaTimeSeriesPoint<T>>
+public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>
     where T : struct, INumber<T>
 {
     internal NodaTimeSeries(TimeSeries<T> source) => Source = source;
@@ -93,7 +92,8 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     public TimeSeriesStatistics GetStatistics() => Source.GetStatistics();
 
     /// <inheritdoc/>
-    public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => GetPoints(Source);
+    public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() =>
+        Source.ProjectPoints<NodaTimeSeriesPoint<T>, InstantProjection>(default);
 
     /// <inheritdoc/>
     public IEnumerable<T> GetValues() => Source.GetValues();
@@ -132,9 +132,6 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
         }
     }
 
-    internal static IEnumerable<NodaTimeSeriesPoint<T>> GetPoints(TimeSeries<T> source) =>
-        source.ProjectPoints<NodaTimeSeriesPoint<T>, InstantProjection>(default);
-
     private readonly struct InstantProjection : TimeSeries<T>.IPointProjection<NodaTimeSeriesPoint<T>>
     {
         public NodaTimeSeriesPoint<T> Project(long ticks, T value) => new(FromUtcTicks(ticks), value);
@@ -167,11 +164,6 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
         foreach (var run in runs)
             yield return new(ToInstant(run.StartInclusive), run.EndExclusive is { } end ? ToInstant(end) : null, run.Value);
     }
-
-    /// <summary>Enumerates observations in ascending order.</summary>
-    public IEnumerator<NodaTimeSeriesPoint<T>> GetEnumerator() => GetPoints().GetEnumerator();
-
-    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     /// <summary>Adds corresponding values on the intersection of the two series.</summary>
     public static NodaTimeSeries<T> operator +(NodaTimeSeries<T> left, NodaTimeSeries<T> right) =>

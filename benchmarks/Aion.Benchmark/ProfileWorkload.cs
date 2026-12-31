@@ -187,7 +187,7 @@ internal sealed class ProfileWorkload
     internal double Enumerate()
     {
         double sum = 0;
-        foreach (var point in Source.GetPoints()) sum += point.Value;
+        foreach (var point in Source.GetUtcPoints()) sum += point.Value;
         return sum;
     }
 

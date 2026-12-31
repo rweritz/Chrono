@@ -420,8 +420,8 @@ public sealed class GapAssertionContractTest
         public T this[Stamp timestamp] => series[timestamp];
         public bool TryGetValue(Stamp timestamp, out T value) =>
             forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before lookups.") : series.TryGetValue(timestamp, out value);
-        public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() =>
-            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetPoints();
+        public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() =>
+            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetUtcPoints();
     }
 #else
     private sealed class ReadOnly<T>(IReadOnlyTimeSeries<T> series, bool forbidReads = false) : IReadOnlyTimeSeries<T>
@@ -436,8 +436,8 @@ public sealed class GapAssertionContractTest
         public T this[Stamp timestamp] => series[timestamp];
         public bool TryGetValue(Stamp timestamp, out T value) =>
             forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before lookups.") : series.TryGetValue(timestamp, out value);
-        public IEnumerable<TimeSeriesPoint<T>> GetPoints() =>
-            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetPoints();
+        public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() =>
+            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetUtcPoints();
     }
 #endif
 

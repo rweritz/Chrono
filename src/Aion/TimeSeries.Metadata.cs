@@ -44,9 +44,9 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     /// <inheritdoc/>
     public bool TryGetValue(DateTimeOffset timestamp, out T value) => Data.TryGetValue(timestamp, out value);
     /// <inheritdoc/>
-    public IEnumerable<TimeSeriesPoint<T>> GetPoints() => Data.GetPoints();
-    /// <inheritdoc/>
     public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => Data.GetUtcPoints();
+    /// <inheritdoc/>
+    public IEnumerable<TimeSeriesPoint<T>> GetZonedPoints() => Data.GetZonedPoints();
     /// <inheritdoc/>
     public IEnumerable<T> GetValues() => Data.GetValues();
 
@@ -75,7 +75,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
 
     private static IEnumerable<(DateTimeOffset, T)> Points(IReadOnlyTimeSeries<T> series)
     {
-        foreach (var point in series.GetPoints())
+        foreach (var point in series.GetUtcPoints())
             yield return (point.Timestamp, point.Value);
     }
 }

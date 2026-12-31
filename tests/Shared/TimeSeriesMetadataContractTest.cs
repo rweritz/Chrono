@@ -73,7 +73,7 @@ public class TimeSeriesMetadataContractTest
         value.Should().Be(8);
         second.MinDate.Should().Be(_at);
         second.MaxDate.Should().Be(_at);
-        first.GetPoints().Should().Equal(data.GetPoints());
+        first.GetUtcPoints().Should().Equal(data.GetUtcPoints());
         first.GetValues().Should().Equal(8);
         DecimalReadOnlySeries missing = null!;
         Assert.Throws<ArgumentNullException>("data", () => missing.WithMetadata(1));
@@ -111,12 +111,12 @@ public class TimeSeriesMetadataContractTest
         b[Hour(3)] = 2;
 
         DecimalSeries sum = left + right;
-        sum.GetPoints().Should().Equal(new DecimalPoint(Hour(1), 12), new DecimalPoint(Hour(3), 10));
+        sum.GetUtcPoints().Should().Equal(new DecimalPoint(Hour(1), 12), new DecimalPoint(Hour(3), 10));
         if (custom && !irregular)
             sum.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        (left - right).GetPoints().Should().Equal(new DecimalPoint(Hour(1), 6), new DecimalPoint(Hour(3), 6));
-        (left * right).GetPoints().Should().Equal(new DecimalPoint(Hour(1), 27), new DecimalPoint(Hour(3), 16));
-        (left / right).GetPoints().Should().Equal(new DecimalPoint(Hour(1), 3), new DecimalPoint(Hour(3), 4));
+        (left - right).GetUtcPoints().Should().Equal(new DecimalPoint(Hour(1), 6), new DecimalPoint(Hour(3), 6));
+        (left * right).GetUtcPoints().Should().Equal(new DecimalPoint(Hour(1), 27), new DecimalPoint(Hour(3), 16));
+        (left / right).GetUtcPoints().Should().Equal(new DecimalPoint(Hour(1), 3), new DecimalPoint(Hour(3), 4));
         a[Hour(1)].Should().Be(9);
         b[Hour(1)].Should().Be(3);
         var daily = DecimalSeries.Create(Granularity.Day).WithMetadata(3);
@@ -143,7 +143,50 @@ public class TimeSeriesMetadataContractTest
         sum.TimeZone.Should().BeSameAs(zone);
         sum.CalendarId.Should().Be(zone.Id);
         sum.CalendarVersion.Should().Be(data.CalendarVersion);
-        sum.Sum(Granularity.Day).GetPoints().Should().Equal(new DecimalPoint(first, 6), new DecimalPoint(second, 8));
+        sum.Sum(Granularity.Day).GetUtcPoints().Should().Equal(new DecimalPoint(first, 6), new DecimalPoint(second, 8));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CustomSourcesDeriveZonedPointsAndValuesFromUtcPoints(bool zoned)
+    {
+        var at = At(new DateTimeOffset(2026, 7, 1, 8, 0, 0, TimeSpan.Zero));
+        var data = DecimalSeries.Create(Granularity.Hour);
+        var zone = zoned ? Berlin : Zone.Utc;
+        DecimalReadOnlySeries source = zoned ? new SourceWithRules(data, zone) : new OrderedSource(data);
+        var points = source.GetZonedPoints();
+        var values = source.GetValues();
+        data[at] = 0;
+
+        source.TimeZone.Should().BeSameAs(zone);
+        source.CalendarId.Should().Be(zone.Id);
+        values.Should().Equal(0m);
+        var point = points.Should().ContainSingle().Which;
+        point.Value.Should().Be(0m);
+        point.Timestamp.Hour.Should().Be(zoned ? 10 : 8);
+#if NODATIME
+        point.Timestamp.ToInstant().Should().Be(at);
+        point.Timestamp.Zone.Should().BeSameAs(zone);
+#else
+        point.Timestamp.ToUniversalTime().Should().Be(at);
+        point.Timestamp.Offset.Should().Be(TimeSpan.FromHours(zoned ? 2 : 0));
+#endif
+    }
+
+    [Fact]
+    public void ADeclaredCalendarWithoutRulesDoesNotBlockAbsoluteReads()
+    {
+        var data = DecimalSeries.Create(Granularity.Hour);
+        data[_at] = 7;
+        var source = new ZonedSource(data);
+        var labeled = source.WithMetadata("meter");
+
+        var zoned = labeled.GetZonedPoints();
+        Assert.Throws<NotSupportedException>(() => zoned.Single()).Message.Should().Contain("TimeZone");
+        source.Reads.Should().Be(0);
+        labeled.GetUtcPoints().Should().Equal(new DecimalPoint(_at, 7));
+        labeled.GetValues().Should().Equal(7m);
     }
 
     [Fact]
@@ -170,15 +213,21 @@ public class TimeSeriesMetadataContractTest
         public Stamp MaxDate => throw new NotSupportedException();
         public decimal this[Stamp timestamp] => throw new NotSupportedException();
         public bool TryGetValue(Stamp timestamp, out decimal value) => throw new NotSupportedException();
-        public IEnumerable<DecimalPoint> GetPoints()
+        public IEnumerable<DecimalPoint> GetUtcPoints()
         {
             Reads++;
-            return data.GetPoints();
+            return data.GetUtcPoints();
         }
     }
 
     private sealed class ZonedSource(DecimalSeries data) : OrderedSource(data), DecimalReadOnlySeries
     {
         public string CalendarId => "Custom calendar";
+    }
+
+    private sealed class SourceWithRules(DecimalSeries data, Zone zone) : OrderedSource(data), DecimalReadOnlySeries
+    {
+        public string CalendarId => zone.Id;
+        public Zone TimeZone => zone;
     }
 }

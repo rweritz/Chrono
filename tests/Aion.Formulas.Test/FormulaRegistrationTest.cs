@@ -86,7 +86,7 @@ public class FormulaRegistrationTest
         public DateTimeOffset MaxDate => throw new InvalidOperationException();
         public double this[DateTimeOffset timestamp] => throw new InvalidOperationException();
         public bool TryGetValue(DateTimeOffset timestamp, out double value) => throw new InvalidOperationException();
-        public IEnumerable<TimeSeriesPoint<double>> GetPoints() => throw new InvalidOperationException();
+        public IEnumerable<TimeSeriesPoint<double>> GetUtcPoints() => throw new InvalidOperationException();
     }
 
     [Fact]

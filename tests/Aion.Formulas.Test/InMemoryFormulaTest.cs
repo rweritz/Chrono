@@ -45,7 +45,7 @@ public sealed class InMemoryFormulaTest
 
         result.Granularity.Should().Be(Granularity.NonStandard);
         result.Count.Should().Be(load.Count);
-        result.GetPoints().Should().Equal(load.GetPoints().Select(point =>
+        result.GetUtcPoints().Should().Equal(load.GetUtcPoints().Select(point =>
             new TimeSeriesPoint<double>(point.Timestamp, point.Value * 2 + 1)));
     }
 

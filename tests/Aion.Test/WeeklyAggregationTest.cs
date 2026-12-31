@@ -16,11 +16,11 @@ public class WeeklyAggregationTest
         for (var i = -1; i <= 7; i++)
             series[monday.AddDays(i).ToOffset(TimeSpan.FromHours(-5))] = i + 2;
 
-        TimeSeriesAggregation.Sum(series, Granularity.Week).GetPoints().Should().Equal(
+        TimeSeriesAggregation.Sum(series, Granularity.Week).GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(monday.AddDays(-7), 1),
             new TimeSeriesPoint<int>(monday, 35),
             new TimeSeriesPoint<int>(monday.AddDays(7), 9));
-        TimeSeriesAggregation.Count(series, Granularity.Week).GetPoints().Select(p => p.Value)
+        TimeSeriesAggregation.Count(series, Granularity.Week).GetUtcPoints().Select(p => p.Value)
             .Should().Equal(1, 7, 1);
     }
 
@@ -32,7 +32,7 @@ public class WeeklyAggregationTest
         series[monday.AddDays(3)] = 4;
         series[monday.AddDays(7)] = 8;
 
-        TimeSeriesAggregation.Resample(series, Granularity.Week).GetPoints().Should().Equal(
+        TimeSeriesAggregation.Resample(series, Granularity.Week).GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(monday, 4),
             new TimeSeriesPoint<int>(monday.AddDays(7), 8));
     }
@@ -56,7 +56,7 @@ public class WeeklyAggregationTest
             series[last] = 6;
         series[monday.AddDays(14)] = 2;
 
-        TimeSeriesAggregation.Sum(series, Granularity.Week).GetPoints().Should().Equal(
+        TimeSeriesAggregation.Sum(series, Granularity.Week).GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(monday, last == first ? 4 : 10),
             new TimeSeriesPoint<int>(monday.AddDays(14), 2));
     }

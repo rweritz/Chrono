@@ -16,7 +16,7 @@ public class PeriodAlignmentTest
             series[sameInstantWithOffset] = 7;
 
             series[canonical].Should().Be(7);
-            series.GetPoints().Should().ContainSingle()
+            series.GetUtcPoints().Should().ContainSingle()
                 .Which.Timestamp.Should().Be(canonical);
             FluentActions.Invoking(() => series[offGrid] = 9)
                 .Should().Throw<ArgumentException>();
@@ -39,7 +39,7 @@ public class PeriodAlignmentTest
             series[sameInstantWithOffset] = 7;
 
             series[canonical].Should().Be(7);
-            series.GetPoints().Should().ContainSingle()
+            series.GetUtcPoints().Should().ContainSingle()
                 .Which.Timestamp.Should().Be(canonical);
             FluentActions.Invoking(() => series[offGrid] = 9)
                 .Should().Throw<ArgumentException>();
@@ -58,7 +58,7 @@ public class PeriodAlignmentTest
             series[sameInstantWithOffset] = 7;
 
             series[monday].Should().Be(7);
-            series.GetPoints().Should().ContainSingle()
+            series.GetUtcPoints().Should().ContainSingle()
                 .Which.Timestamp.Should().Be(monday);
             FluentActions.Invoking(() => series[sunday] = 9)
                 .Should().Throw<ArgumentException>();
@@ -76,9 +76,9 @@ public class PeriodAlignmentTest
         strict[mondayBeforeEpoch] = 3;
         floored[sundayBeforeEpoch.FloorTo(Granularity.Week)] = 5;
 
-        strict.GetPoints().Should().ContainSingle()
+        strict.GetUtcPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(mondayBeforeEpoch);
-        floored.GetPoints().Should().ContainSingle()
+        floored.GetUtcPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(mondayBeforeEpoch);
     }
 
@@ -93,9 +93,9 @@ public class PeriodAlignmentTest
         strict[quarterBeforeEpoch] = 3;
         floored[timestampBeforeEpoch.FloorTo(Granularity.QuaterYear)] = 5;
 
-        strict.GetPoints().Should().ContainSingle()
+        strict.GetUtcPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(quarterBeforeEpoch);
-        floored.GetPoints().Should().ContainSingle()
+        floored.GetUtcPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(quarterBeforeEpoch);
     }
 
@@ -109,7 +109,7 @@ public class PeriodAlignmentTest
         {
             FluentActions.Invoking(() => series.SetSegment(offGrid, canonical.AddHours(2), 7))
                 .Should().Throw<ArgumentException>();
-            series.GetPoints().Should().BeEmpty();
+            series.GetUtcPoints().Should().BeEmpty();
         }
     }
 
@@ -122,7 +122,7 @@ public class PeriodAlignmentTest
         foreach (var series in CreateSeries(Granularity.Hour))
         {
             series[wednesday] = 1;
-            TimeSeriesAggregation.Sum(series, Granularity.Week).GetPoints().Should().ContainSingle()
+            TimeSeriesAggregation.Sum(series, Granularity.Week).GetUtcPoints().Should().ContainSingle()
                 .Which.Timestamp.Should().Be(monday);
         }
     }

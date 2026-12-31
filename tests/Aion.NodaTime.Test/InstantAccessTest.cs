@@ -42,7 +42,7 @@ public class InstantAccessTest
         strict.Invoking(x => x.Set(inside, 3)).Should().Throw<ArgumentException>();
         strict.Invoking(x => x.Remove(inside)).Should().Throw<ArgumentException>();
         strict.Invoking(x => x.TryGetValue(inside, out _)).Should().Throw<ArgumentException>();
-        strict.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(first, 2), new(last, 4));
+        strict.GetUtcPoints().Should().Equal(new NodaTimeSeriesPoint<int>(first, 2), new(last, 4));
 
         var series = NodaTimeSeries<int>.Create(granularity, new TimeSeriesOptions
             { Profile = profile });
@@ -56,7 +56,7 @@ public class InstantAccessTest
         series.RemoveSegment(first.PlusTicks(1).FloorTo(granularity), last.PlusTicks(1).FloorTo(granularity));
         series.TryGetValue(inside.FloorTo(granularity), out _).Should().BeFalse();
         series.Invoking(x => x[inside.FloorTo(granularity)]).Should().Throw<KeyNotFoundException>();
-        series.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(last, 7));
+        series.GetUtcPoints().Should().Equal(new NodaTimeSeriesPoint<int>(last, 7));
         series.Remove(last.PlusTicks(1).FloorTo(granularity)).Should().BeTrue();
         native.Count.Should().Be(0);
     }
@@ -72,14 +72,14 @@ public class InstantAccessTest
         var native = series.AsDateTimeOffsetSeries();
         for (int i = keys.Length - 1; i >= 0; i--)
             series[keys[i]] = i;
-        series.GetPoints().Select(p => p.Timestamp).Should().Equal(keys);
+        series.GetUtcPoints().Select(p => p.Timestamp).Should().Equal(keys);
         for (int i = 0; i < keys.Length; i++)
         {
             series[keys[i]].Should().Be(i);
             native[keys[i].ToDateTimeOffset()].Should().Be(i);
         }
         series.RemoveSegment(keys[1], keys[^1]);
-        series.GetPoints().Select(p => p.Timestamp).Should().Equal(keys[0], keys[^1]);
+        series.GetUtcPoints().Select(p => p.Timestamp).Should().Equal(keys[0], keys[^1]);
         series.Remove(keys[0]).Should().BeTrue();
         series.MinDate.Should().Be(keys[^1]);
     }
@@ -102,8 +102,8 @@ public class InstantAccessTest
             hourly.Invoking(x => x.Set(invalid, 9)).Should().Throw<ArgumentOutOfRangeException>();
             hourly.Invoking(x => x.TryGetValue(invalid, out _)).Should().Throw<ArgumentOutOfRangeException>();
         }
-        series.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(at, 7));
-        hourly.Single().Value.Should().Be(4);
+        series.GetUtcPoints().Should().Equal(new NodaTimeSeriesPoint<int>(at, 7));
+        hourly.GetUtcPoints().Single().Value.Should().Be(4);
     }
 
     [Fact]
@@ -115,7 +115,8 @@ public class InstantAccessTest
         var series = NodaTimeSeries<int>.Create(Granularity.QuaterHour);
         series.SetSegment(first, first + Duration.FromMinutes(75), 1);
         var plan = series.CreateAggregationPlan(Granularity.Day, zone);
-        series.Sum(plan).Single().Should().Be(new NodaTimeSeriesPoint<int>(Instant.FromUtc(2009, 11, 1, 2, 30), 5));
+        series.Sum(plan).GetUtcPoints().Single()
+            .Should().Be(new NodaTimeSeriesPoint<int>(Instant.FromUtc(2009, 11, 1, 2, 30), 5));
     }
 
     [Theory]
@@ -132,7 +133,7 @@ public class InstantAccessTest
         days.Invoking(x => x.Set(start + Duration.FromDays(1), 7)).Should().Throw<ArgumentException>();
         days.Set(next, 9);
         days.SetSegment(start - Duration.FromDays(1), start, 8);
-        days.GetPoints().Select(p => p.Value).Should().Equal(8, hours, 9);
+        days.GetUtcPoints().Select(p => p.Value).Should().Equal(8, hours, 9);
         days.AsDateTimeOffsetSeries()[next.ToDateTimeOffset()].Should().Be(9);
         days.IsContiguous.Should().BeTrue();
         days.MaxDate.Should().Be(next);

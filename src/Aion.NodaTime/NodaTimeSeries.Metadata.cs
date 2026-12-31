@@ -51,7 +51,7 @@ public sealed class NodaTimeSeries<T, TMetadata>(IReadOnlyNodaTimeSeries<T> data
     /// <inheritdoc/>
     public bool TryGetValue(Instant timestamp, out T value) => Data.TryGetValue(timestamp, out value);
     /// <inheritdoc/>
-    public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => Data.GetPoints();
+    public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() => Data.GetUtcPoints();
     /// <inheritdoc/>
     public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => Data.GetZonedPoints();
     /// <inheritdoc/>
@@ -85,7 +85,7 @@ public sealed class NodaTimeSeries<T, TMetadata>(IReadOnlyNodaTimeSeries<T> data
 
     private static IEnumerable<(Instant, T)> Points(IReadOnlyNodaTimeSeries<T> series)
     {
-        foreach (var point in series.GetPoints())
+        foreach (var point in series.GetUtcPoints())
             yield return (point.Timestamp, point.Value);
     }
 }

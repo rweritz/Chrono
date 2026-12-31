@@ -17,7 +17,7 @@ public static partial class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-        AssertionContract.AllValuesInRange(Points(series), min, max, FormatTimestamp);
+        AssertionContract.AllValuesInRange(Points(series), min, max, timestamp => FormatObservation(series, timestamp));
     }
 
     /// <summary>
@@ -27,7 +27,7 @@ public static partial class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-        AssertionContract.AllValuesGreaterThan(Points(series), threshold, FormatTimestamp);
+        AssertionContract.AllValuesGreaterThan(Points(series), threshold, timestamp => FormatObservation(series, timestamp));
     }
 
     /// <summary>Asserts that every present value is strictly greater than zero.</summary>
@@ -40,7 +40,7 @@ public static partial class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-        AssertionContract.AllValuesFinite(Points(series), FormatTimestamp);
+        AssertionContract.AllValuesFinite(Points(series), timestamp => FormatObservation(series, timestamp));
     }
 
     /// <summary>Asserts that present values never decrease in timestamp order. Gaps are skipped and ties are allowed.</summary>
@@ -48,7 +48,7 @@ public static partial class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-        AssertionContract.IsMonotonic(Points(series), ascending: true, FormatTimestamp);
+        AssertionContract.IsMonotonic(Points(series), ascending: true, timestamp => FormatObservation(series, timestamp));
     }
 
     /// <summary>Asserts that present values never increase in timestamp order. Gaps are skipped and ties are allowed.</summary>
@@ -56,7 +56,7 @@ public static partial class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-        AssertionContract.IsMonotonic(Points(series), ascending: false, FormatTimestamp);
+        AssertionContract.IsMonotonic(Points(series), ascending: false, timestamp => FormatObservation(series, timestamp));
     }
 
     /// <summary>
@@ -217,11 +217,15 @@ public static partial class TimeSeriesAssert
     private static IEnumerable<(DateTimeOffset Timestamp, T Value)> Points<T>(IReadOnlyTimeSeries<T> series)
         where T : struct, INumber<T>
     {
-        foreach (var point in series.GetPoints())
+        foreach (var point in series.GetUtcPoints())
             yield return (point.Timestamp, point.Value);
     }
 
     private static string FormatTimestamp(DateTimeOffset timestamp) => timestamp.ToString("O", CultureInfo.InvariantCulture);
+
+    private static string FormatObservation<T>(IReadOnlyTimeSeries<T> series, DateTimeOffset timestamp)
+        where T : struct, INumber<T> =>
+        FormatTicks(timestamp.UtcTicks, CalendarOf(MetadataViews.Unwrap(series), out _));
 
     private static string FormatValue<T>(T value)
         where T : struct, INumber<T> =>

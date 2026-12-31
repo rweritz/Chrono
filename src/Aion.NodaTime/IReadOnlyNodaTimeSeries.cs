@@ -37,16 +37,18 @@ public interface IReadOnlyNodaTimeSeries<T> where T : struct, INumber<T>
     /// <summary>Reads one observation. Missing timestamps throw KeyNotFoundException.</summary>
     /// <exception cref="ArgumentException">The timestamp is off the regular grid.</exception>
     T this[Instant timestamp] { get; }
-    /// <summary>Enumerates observations in ascending order, skipping gaps.</summary>
-    IEnumerable<NodaTimeSeriesPoint<T>> GetPoints();
-    /// <summary>Projects each instant using the retained rules. Native providers supply
-    /// the exact fixed offset at each instant. CalendarId identifies the original zone.</summary>
+    /// <summary>Lazily enumerates observations as instants in ascending order, skipping gaps.</summary>
+    IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints();
+    /// <summary>Lazily enumerates observations in instant order using the retained rules, skipping gaps.</summary>
+    /// <remarks>The default implementation projects UTC points using <see cref="TimeZone"/>.
+    /// Views of native rules use the exact fixed offset at each instant. <see cref="CalendarId"/> identifies the original zone.</remarks>
+    /// <exception cref="NotSupportedException">The default implementation has no time zone rules.</exception>
     IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints()
     {
-        var zone = TimeZone ?? throw new NotSupportedException("No time zone rules are available.");
-        foreach (var point in GetPoints())
+        var zone = TimeZone ?? throw new NotSupportedException("No time zone rules are available. Supply TimeZone or implement GetZonedPoints().");
+        foreach (var point in GetUtcPoints())
             yield return new(point.Timestamp.InZone(zone), point.Value);
     }
     /// <summary>Enumerates present values in instant order, including zeros.</summary>
-    IEnumerable<T> GetValues() => GetPoints().Select(p => p.Value);
+    IEnumerable<T> GetValues() => GetUtcPoints().Select(p => p.Value);
 }

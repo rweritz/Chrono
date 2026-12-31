@@ -48,7 +48,8 @@ public static partial class TimeSeriesAssert
     {
         ArgumentNullException.ThrowIfNull(expected);
         ArgumentNullException.ThrowIfNull(actual);
-        SeriesComparison.Equal(expected.Granularity, actual.Granularity, Points(expected), Points(actual), tolerance, FormatTimestamp);
+        SeriesComparison.Equal(expected.Granularity, actual.Granularity, Points(expected), Points(actual), tolerance,
+            timestamp => FormatObservation(expected, timestamp), timestamp => FormatObservation(actual, timestamp));
     }
 
     /// <summary>Asserts that two series have observations at the same instants, ignoring values and granularity.</summary>
@@ -59,7 +60,8 @@ public static partial class TimeSeriesAssert
     {
         ArgumentNullException.ThrowIfNull(expected);
         ArgumentNullException.ThrowIfNull(actual);
-        SeriesComparison.TimestampsEqual(Points(expected), Points(actual), FormatTimestamp);
+        SeriesComparison.TimestampsEqual(Points(expected), Points(actual),
+            timestamp => FormatObservation(expected, timestamp), timestamp => FormatObservation(actual, timestamp));
     }
 
     /// <summary>Asserts that the ordered present values are exactly equal, ignoring timestamps and granularity.</summary>
