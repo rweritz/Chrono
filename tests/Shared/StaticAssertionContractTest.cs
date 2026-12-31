@@ -279,6 +279,23 @@ public sealed class StaticAssertionContractTest
         SeriesAssert.HasDateRange(view, first, second);
         Fails(() => SeriesAssert.ValueAt(view, second, 0), "2026-10-25T01:00:00Z", "Actual 7");
     }
+
+    [Fact]
+    public void ChangePointCountsWorkWhenTheNativeProjectionCannotRepresentTheLocalOffset()
+    {
+        var zone = DateTimeZone.ForOffset(Offset.FromSeconds(871));
+        var start = NodaConstants.UnixEpoch - Duration.FromSeconds(871);
+        var end = start + Duration.FromDays(2);
+        var series = NodaTimeSeries<int>.Create(Granularity.Day, timeZone: zone);
+        series.SetSegment(start, end, 2);
+        series[end] = 4;
+        var native = series.AsDateTimeOffsetSeries();
+
+        SeriesAssert.HasChangePointCount(series, start, end, 2);
+        TimeSeriesAssert.HasChangePointCount(native, start.ToDateTimeOffset(), end.ToDateTimeOffset(), 2);
+        Fails(() => TimeSeriesAssert.HasChangePointCount(native, start.ToDateTimeOffset(), end.ToDateTimeOffset(), 3),
+            "change-point count mismatch", "Expected 3", "Actual 2");
+    }
 #endif
 
     private sealed class ReadOnlyProjection<T>(
