@@ -51,6 +51,24 @@ await db.DeleteSeriesAsync(id);
 
 The write methods execute immediately on the context connection and do not wait for `SaveChangesAsync` or update tracked EF entities. They join an existing EF transaction or create their own when none exists. Use `db.Database.BeginTransactionAsync()` to commit or roll back series writes together with your application's changes.
 
+With the `Aion.Formulas` package, compile a formula using stored series IDs as bindings and evaluate it without loading full series:
+
+```csharp
+using Aion;
+using Aion.EntityFrameworkCore.PostgreSQL;
+using Aion.Formulas;
+
+var plan = FormulaEngine.FromBindings([
+    new(loadId, "load", Granularity.Hour),
+    new(solarId, "solar", Granularity.Hour)
+]).Compile("sum(load - solar, 1d)");
+
+await foreach (var point in FormulaEngine.EvaluateAsync(plan, db.CreateSeriesDataSource(), from, to))
+    Console.WriteLine($"{point.Timestamp:O}: {point.Value}");
+```
+
+The source reads either layout or a mix, applies `[from, to)` to the inputs, and keeps observations at the same instant in one page. Missing series IDs are treated as empty inputs. Each page uses the context's current transaction or its own read snapshot. Use a repeatable-read transaction for a consistent view across pages, and keep the context alive until enumeration ends.
+
 To inspect chunk values in SQL, expand the array with `unnest`. `slot` is the one-based slot offset within the chunk, not a timestamp.
 
 ```sql

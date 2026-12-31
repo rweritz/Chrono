@@ -9,7 +9,7 @@ internal static class SeriesReader
 
     public static async IAsyncEnumerable<TimeSeriesPoint<double>> ReadAsync(SeriesSession session,
         SeriesRevision revision, DateTimeOffset? from, DateTimeOffset? to,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken, int? pointLimit = null)
     {
         var header = revision.Header;
         var chunks = header.Storage == SeriesStorage.Chunks;
@@ -22,18 +22,24 @@ internal static class SeriesReader
         };
         var lower = from.HasValue ? $" AND {time} >= @from" : "";
         var upper = to?.UtcTicks <= _lastMicrosecond ? $" AND {time} < @to" : "";
+        var limit = pointLimit.HasValue ? $" ORDER BY {time} LIMIT @limit" : "";
         // The left join distinguishes a valid header with no matching observations from a replaced header.
         await using var command = session.Command($"""
             SELECT data.{time}, data.{value}
             FROM {session.Headers} AS header
             LEFT JOIN LATERAL (
                 SELECT {time}, {value} FROM {table}
-                WHERE series_id = header.id{lower}{upper}
+                WHERE series_id = header.id{lower}{upper}{limit}
             ) AS data ON TRUE
             WHERE header.id = @id AND header.xmin = @version
             ORDER BY data.{time}
             """, header.Id);
         command.Parameters.AddWithValue("version", NpgsqlDbType.Xid, revision.Version);
+        if (pointLimit is { } count)
+        {
+            // Each stored chunk has an observation, but the first candidate may precede the lower bound.
+            command.Parameters.AddWithValue("limit", chunks ? count + 1 : count);
+        }
         if (from is { } start)
         {
             if (start.UtcTicks > _lastMicrosecond)
