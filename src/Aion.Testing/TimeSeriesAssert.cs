@@ -126,8 +126,12 @@ public static partial class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-        AssertionContract.HasChangePointCount(series.Count, () => series.MinDate, () => series.MaxDate,
-            () => Owner(series).GetChangePoints(), startInclusive, endInclusive, expectedCount, FormatTimestamp);
+        // UTC endpoints and runs also work when an offset cannot be projected as a DateTimeOffset.
+        var owner = new Lazy<TimeSeries<T>>(() => Owner(series));
+        AssertionContract.HasChangePointCount(series.Count,
+            () => new DateTimeOffset(owner.Value.MinUtcTicks, TimeSpan.Zero),
+            () => new DateTimeOffset(owner.Value.MaxUtcTicks, TimeSpan.Zero),
+            () => owner.Value.GetUtcRuns(), startInclusive, endInclusive, expectedCount, FormatTimestamp);
     }
 
     // Third-party projections are copied so runs follow the same grid as the native series.
