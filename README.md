@@ -147,7 +147,7 @@ Generated IDs last for one registration. Supply persistent IDs when reusing plan
 | [Aion](docs/users/named.md) | `Aion` | Store, combine and aggregate observations. Attach application metadata and index series by your own keys. |
 | [Aion.NodaTime](src/Aion.NodaTime/README.md) | `Aion.NodaTime` | Create and aggregate series with `Instant` and `DateTimeZone`. Share live views or copy snapshots. |
 | [Aion.Formulas](src/Aion.Formulas/README.md) | `Aion.Formulas` | Compile and evaluate double-valued formulas, stream rollups and plan dependent calculations. |
-| [Aion.EntityFrameworkCore.PostgreSQL (preview)](src/Aion.EntityFrameworkCore.PostgreSQL/README.md) | `Aion.EntityFrameworkCore.PostgreSQL` | Store series in PostgreSQL through your EF Core context, as compressed chunks or one row per point. Not yet on NuGet. |
+| [Aion.EntityFrameworkCore.PostgreSQL (preview)](src/Aion.EntityFrameworkCore.PostgreSQL/README.md) | `Aion.EntityFrameworkCore.PostgreSQL` | Store series in PostgreSQL through your EF Core context, as compressed chunks or one row per point. See the package guide for NuGet installation. |
 
 [Generators (preview)](docs/users/generation.md) in `Aion` and `Aion.NodaTime` produce deterministic observations without test dependencies.
 

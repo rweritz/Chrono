@@ -70,6 +70,24 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
     }
 
     [Fact]
+    public async Task UpsertUsesTheRecordedLayoutInsteadOfTheContextDefault()
+    {
+        await using var db = CreateContext();
+        await using var points = new PointsContext(new DbContextOptionsBuilder().UseNpgsql(postgres.ConnectionString).Options);
+        var id = Guid.NewGuid();
+        var series = TimeSeries<double>.Create(Granularity.Hour);
+        series.Set(Epoch, 2);
+        series.Set(Epoch.AddHours(1), 3);
+        await db.SaveSeriesAsync(id, series);
+
+        (await points.LoadSeriesAsync(id))!.GetValues().Should().Equal(2, 3);
+        await points.UpsertPointsAsync(id, [new(Epoch, 5)]);
+
+        (await points.LoadSeriesAsync(id))!.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 5),
+            new TimeSeriesPoint<double>(Epoch.AddHours(1), 3));
+    }
+
+    [Fact]
     public async Task ZonedDaysRequirePointsAndRetainBothSidesOfAClockChange()
     {
         await using var db = CreateContext();
@@ -166,6 +184,22 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
         var invalid = () => db.UpsertPointsAsync(id, [new(Epoch, 2), new(Epoch.AddMinutes(1), 3)]);
         await invalid.Should().ThrowAsync<ArgumentException>();
         (await db.LoadSeriesAsync(id, to: Epoch.AddHours(1)))!.GetValues().Should().Equal(6);
+    }
+
+    [Fact]
+    public async Task UpsertFillsAGapInsideAnExistingChunk()
+    {
+        await using var db = CreateContext();
+        var id = Guid.NewGuid();
+        var series = TimeSeries<double>.Create(Granularity.Hour);
+        series.Set(Epoch, 2);
+        series.Set(Epoch.AddHours(3), 9);
+        await db.SaveSeriesAsync(id, series, SeriesStorage.Chunks);
+
+        await db.UpsertPointsAsync(id, [new(Epoch.AddHours(1), 0)]);
+
+        (await db.LoadSeriesAsync(id))!.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 2),
+            new TimeSeriesPoint<double>(Epoch.AddHours(1), 0), new TimeSeriesPoint<double>(Epoch.AddHours(3), 9));
     }
 
     [Fact]

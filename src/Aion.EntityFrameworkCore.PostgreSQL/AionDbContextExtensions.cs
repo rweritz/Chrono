@@ -32,7 +32,7 @@ public static partial class AionDbContextExtensions
             var selected = storage ?? existing;
             SeriesCalendarStorage.ValidateLayout(selected, series.Granularity, zone);
 
-            await using var remove = session.Command($"DELETE FROM {TableFor(session, existing)} WHERE series_id = @id", id);
+            await using var remove = session.Command($"DELETE FROM {session.LayoutFor(existing).Table} WHERE series_id = @id", id);
             await remove.ExecuteNonQueryAsync(cancellationToken);
             await using var metadata = session.Command($"""
                 UPDATE {session.Headers}
@@ -58,32 +58,21 @@ public static partial class AionDbContextExtensions
     public static Task<TimeSeries<double>?> LoadSeriesAsync(this DbContext context, Guid id,
         DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default)
     {
-        if (from > to)
-            throw new ArgumentException("The upper bound must not precede the lower bound.", nameof(to));
+        SeriesReader.ValidateRange(from, to);
 
-        return SeriesSession.RunAsync<TimeSeries<double>?>(context, write: false, async session =>
-        {
-            while (await session.ReadHeaderAsync(id, lockHeader: false, cancellationToken) is { } revision)
+        return SeriesSession.RunAsync(context, write: false, session =>
+            SeriesReader.ReadConsistentAsync(session, id, async revision =>
             {
                 var header = revision.Header;
                 var series = TimeSeries<double>.RestoreWithCalendar(header.Granularity, TimeSeriesProfile.MemoryEfficient,
                     SeriesCalendarStorage.RestoreZone(header.TimeZoneId), header.IsUtcRollup);
-                if (from.HasValue && from == to)
-                    return series;
-
-                try
+                if (!from.HasValue || from != to)
                 {
                     await foreach (var point in SeriesReader.ReadAsync(session, revision, from, to, cancellationToken))
                         series.Set(point.Timestamp, point.Value);
-                    return series;
                 }
-                catch (SeriesChangedException)
-                {
-                    // A read-committed caller may see a replacement between the header and range queries.
-                }
-            }
-            return null;
-        }, cancellationToken);
+                return series;
+            }, cancellationToken), cancellationToken);
     }
 
     /// <summary>Immediately deletes a series and its observations; an absent ID is a no-op.</summary>
@@ -94,20 +83,12 @@ public static partial class AionDbContextExtensions
             return await command.ExecuteNonQueryAsync(cancellationToken);
         }, cancellationToken);
 
-    private static string TableFor(SeriesSession session, SeriesStorage storage) => storage switch
-    {
-        SeriesStorage.Chunks => session.Chunks,
-        SeriesStorage.Points => session.Points,
-        _ => throw new InvalidOperationException($"Unknown series storage layout {storage}."),
-    };
-
     private static async Task CopyAsync(SeriesSession session, SeriesHeader header, TimeSeries<double> series,
         CancellationToken cancellationToken)
     {
-        var chunks = header.Storage == SeriesStorage.Chunks;
-        var columns = chunks ? "chunk_start, \"values\"" : "timestamp, value";
+        var (table, time, value, chunks) = session.LayoutFor(header.Storage);
         await using var writer = await session.Connection.BeginBinaryImportAsync(
-            $"COPY {TableFor(session, header.Storage)} (series_id, {columns}) FROM STDIN (FORMAT BINARY)", cancellationToken);
+            $"COPY {table} (series_id, {time}, {value}) FROM STDIN (FORMAT BINARY)", cancellationToken);
 
         if (chunks)
         {

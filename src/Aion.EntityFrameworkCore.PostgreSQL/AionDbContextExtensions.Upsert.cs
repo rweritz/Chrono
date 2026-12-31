@@ -19,7 +19,7 @@ public static partial class AionDbContextExtensions
                 ?? throw new KeyNotFoundException($"Series '{id}' does not exist.");
             var header = revision.Header;
             var zone = SeriesCalendarStorage.RestoreZone(header.TimeZoneId);
-            var chunks = header.Storage == SeriesStorage.Chunks;
+            var (table, _, _, chunks) = session.LayoutFor(header.Storage);
             var grid = chunks ? new SeriesChunkGrid(header) : default;
             var observations = new Dictionary<(DateTime Timestamp, int Index), double>();
             foreach (var point in points)
@@ -47,7 +47,7 @@ public static partial class AionDbContextExtensions
             {
                 var (slot, value) = observations.Single();
                 await using var single = session.Command($"""
-                    INSERT INTO {session.Chunks} (series_id, chunk_start, "values")
+                    INSERT INTO {table} (series_id, chunk_start, "values")
                     VALUES (@id, @start, array_fill(NULL::float8, ARRAY[@slot - 1]) || ARRAY[@value])
                     ON CONFLICT (series_id, chunk_start) DO UPDATE SET "values"[@slot] = @value
                     """, id);
@@ -58,22 +58,14 @@ public static partial class AionDbContextExtensions
                 return true;
             }
 
-            var sql = header.Storage switch
-            {
-                SeriesStorage.Points => $"""
-                    INSERT INTO {session.Points} (series_id, timestamp, value)
-                    SELECT @id, timestamp, value
-                    FROM unnest(@timestamps, @values) AS input(timestamp, value)
-                    ORDER BY timestamp
-                    ON CONFLICT (series_id, timestamp) DO UPDATE SET value = EXCLUDED.value
-                    """,
-                SeriesStorage.Chunks => $"""
+            var sql = chunks
+                ? $"""
                     WITH input AS (
                         SELECT * FROM unnest(@timestamps, @slots, @values) AS p(start, slot, value)
                     ), bounds AS (
                         SELECT start, max(slot) AS last_slot FROM input GROUP BY start
                     )
-                    INSERT INTO {session.Chunks} AS target (series_id, chunk_start, "values")
+                    INSERT INTO {table} AS target (series_id, chunk_start, "values")
                     SELECT @id, bounds.start, array_agg(input.value ORDER BY slots.slot)
                     FROM bounds
                     CROSS JOIN LATERAL generate_series(1, bounds.last_slot) AS slots(slot)
@@ -85,9 +77,14 @@ public static partial class AionDbContextExtensions
                         FROM generate_series(1, greatest(cardinality(EXCLUDED."values"), cardinality(target."values"))) AS slots(slot)
                         ORDER BY slot
                     )
-                    """,
-                _ => throw new InvalidOperationException($"Unknown series storage layout {header.Storage}."),
-            };
+                    """
+                : $"""
+                    INSERT INTO {table} (series_id, timestamp, value)
+                    SELECT @id, timestamp, value
+                    FROM unnest(@timestamps, @values) AS input(timestamp, value)
+                    ORDER BY timestamp
+                    ON CONFLICT (series_id, timestamp) DO UPDATE SET value = EXCLUDED.value
+                    """;
             await using var command = session.Command(sql, id);
             var timestamps = new DateTime[observations.Count];
             var values = new double[observations.Count];

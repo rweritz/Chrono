@@ -10,8 +10,16 @@ internal sealed class SeriesSession(DbContext context, NpgsqlConnection connecti
 {
     public NpgsqlConnection Connection { get; } = connection;
     public string Headers { get; } = Table<SeriesHeader>(context);
-    public string Chunks { get; } = Table<SeriesChunk>(context);
-    public string Points { get; } = Table<SeriesPoint>(context);
+    private string Chunks { get; } = Table<SeriesChunk>(context);
+    private string Points { get; } = Table<SeriesPoint>(context);
+
+    public (string Table, string TimeColumn, string ValueColumn, bool IsChunked) LayoutFor(SeriesStorage storage) =>
+        storage switch
+        {
+            SeriesStorage.Chunks => (Chunks, "chunk_start", "\"values\"", true),
+            SeriesStorage.Points => (Points, "timestamp", "value", false),
+            _ => throw new InvalidOperationException($"Unknown series storage layout {storage}."),
+        };
 
     public NpgsqlCommand Command(string sql, Guid id)
     {

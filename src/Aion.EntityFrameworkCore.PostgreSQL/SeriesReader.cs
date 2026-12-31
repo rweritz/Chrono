@@ -7,19 +7,37 @@ internal static class SeriesReader
 {
     private static readonly long _lastMicrosecond = DateTime.MaxValue.Ticks / 10 * 10;
 
+    public static void ValidateRange(DateTimeOffset? from, DateTimeOffset? to)
+    {
+        if (from > to)
+            throw new ArgumentException("The upper bound must not precede the lower bound.", nameof(to));
+    }
+
+    public static async Task<TResult?> ReadConsistentAsync<TResult>(SeriesSession session, Guid id,
+        Func<SeriesRevision, Task<TResult>> read, CancellationToken cancellationToken) where TResult : class
+    {
+        while (await session.ReadHeaderAsync(id, lockHeader: false, cancellationToken) is { } revision)
+        {
+            try
+            {
+                return await read(revision);
+            }
+            catch (SeriesChangedException)
+            {
+                // A read-committed caller may see a replacement between the header and range queries.
+            }
+        }
+
+        return null;
+    }
+
     public static async IAsyncEnumerable<TimeSeriesPoint<double>> ReadAsync(SeriesSession session,
         SeriesRevision revision, DateTimeOffset? from, DateTimeOffset? to,
         [EnumeratorCancellation] CancellationToken cancellationToken, int? pointLimit = null)
     {
         var header = revision.Header;
-        var chunks = header.Storage == SeriesStorage.Chunks;
+        var (table, time, value, chunks) = session.LayoutFor(header.Storage);
         var grid = chunks ? new SeriesChunkGrid(header) : default;
-        var (table, time, value) = header.Storage switch
-        {
-            SeriesStorage.Chunks => (session.Chunks, "chunk_start", "\"values\""),
-            SeriesStorage.Points => (session.Points, "timestamp", "value"),
-            _ => throw new InvalidOperationException($"Unknown series storage layout {header.Storage}."),
-        };
         var lower = from.HasValue ? $" AND {time} >= @from" : "";
         var upper = to?.UtcTicks <= _lastMicrosecond ? $" AND {time} < @to" : "";
         var limit = pointLimit.HasValue ? $" ORDER BY {time} LIMIT @limit" : "";

@@ -21,14 +21,13 @@ public static partial class AionDbContextExtensions
 
 internal sealed class SeriesDataSource(DbContext context) : ISeriesDataSource<double>
 {
-    private const int PageSize = 1024;
+    private const int MaxTimestampsPerPage = 1024;
 
     public async IAsyncEnumerable<SeriesBatch<double>> ReadAsync(IReadOnlyCollection<Guid> seriesIds,
         DateTimeOffset? from, DateTimeOffset? to, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(seriesIds);
-        if (from > to)
-            throw new ArgumentException("The upper bound must not precede the lower bound.", nameof(to));
+        SeriesReader.ValidateRange(from, to);
         cancellationToken.ThrowIfCancellationRequested();
 
         var ids = seriesIds.Distinct().ToArray();
@@ -58,18 +57,18 @@ internal sealed class SeriesDataSource(DbContext context) : ISeriesDataSource<do
             var output = new List<Point>();
             inputs.Add(id, output);
             var candidates = await ReadCandidatesAsync(session, id, from, to, cancellationToken);
-            if (candidates.Count != 0)
+            if (candidates is { Count: > 0 })
                 queue.Enqueue((candidates, 0, output), candidates[0].Timestamp);
         }
 
-        // The first PageSize points of any one series suffice: each has a distinct timestamp.
+        // A series contributes at most one point per timestamp, regardless of its stored layout.
         DateTimeOffset? last = null;
         var groups = 0;
         while (queue.TryDequeue(out var next, out var time))
         {
             if (time != last)
             {
-                if (groups == PageSize)
+                if (groups == MaxTimestampsPerPage)
                     break;
                 cancellationToken.ThrowIfCancellationRequested();
                 groups++;
@@ -84,33 +83,22 @@ internal sealed class SeriesDataSource(DbContext context) : ISeriesDataSource<do
 
         if (last is not { } end)
             return (null, null);
-        return (new(inputs), groups == PageSize && end < DateTimeOffset.MaxValue ? end.AddTicks(1) : null);
+        return (new(inputs), groups == MaxTimestampsPerPage && end < DateTimeOffset.MaxValue ? end.AddTicks(1) : null);
     }
 
-    private static async Task<List<Point>> ReadCandidatesAsync(SeriesSession session, Guid id,
-        DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken)
-    {
-        while (await session.ReadHeaderAsync(id, lockHeader: false, cancellationToken) is { } revision)
+    private static Task<List<Point>?> ReadCandidatesAsync(SeriesSession session, Guid id,
+        DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken) =>
+        SeriesReader.ReadConsistentAsync(session, id, async revision =>
         {
             var candidates = new List<Point>();
-            try
+            await foreach (var point in SeriesReader.ReadAsync(session, revision, from, to,
+                cancellationToken, pointLimit: MaxTimestampsPerPage))
             {
-                await foreach (var point in SeriesReader.ReadAsync(session, revision, from, to,
-                    cancellationToken, pointLimit: PageSize))
-                {
-                    candidates.Add(point);
-                    if (candidates.Count == PageSize)
-                        break;
-                }
-
-                return candidates;
+                candidates.Add(point);
+                if (candidates.Count == MaxTimestampsPerPage)
+                    break;
             }
-            catch (SeriesChangedException)
-            {
-                // A read-committed caller may see a replacement between the header and range queries.
-            }
-        }
 
-        return [];
-    }
+            return candidates;
+        }, cancellationToken);
 }

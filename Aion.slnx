@@ -2,7 +2,6 @@
   <Folder Name="/examples/">
     <Project Path="examples/PostgreSQL/PostgreSQL.csproj" />
   </Folder>
-  <Folder Name="/src/" />
   <Project Path="benchmarks/Aion.Benchmark/Aion.Benchmark.csproj" />
   <Project Path="benchmarks/Aion.Formulas.Benchmark/Aion.Formulas.Benchmark.csproj" />
   <Project Path="benchmarks/Aion.PostgreSQL.Benchmark/Aion.PostgreSQL.Benchmark.csproj" />
