@@ -307,20 +307,19 @@ public class BalancedTimeSeriesTest
     }
 
     [Fact]
-    public void CalendarTruncation_ShouldFloorSegmentAndPointTimestampsOnUtcGrid()
+    public void CalendarFloorTo_ShouldFloorSegmentAndPointTimestampsOnUtcGrid()
     {
-        var series = TimeSeries<int>.Create(Granularity.Month, new TimeSeriesOptions { AlignMode = AlignMode.Truncate, Profile = TimeSeriesProfile.Balanced });
+        var series = TimeSeries<int>.Create(Granularity.Month, new TimeSeriesOptions { Profile = TimeSeriesProfile.Balanced });
         var epoch = DateTimeOffset.UnixEpoch;
         var december = epoch.AddMinutes(-1).ToOffset(TimeSpan.FromHours(2));
-        series.SetSegment(december, epoch.AddMonths(3).AddDays(2), 5);
+        series.SetSegment(december.FloorTo(Granularity.Month), epoch.AddMonths(3).AddDays(2).FloorTo(Granularity.Month), 5);
         series.Optimize();
         series.MinDate.Should().Be(epoch.AddMonths(-1));
         series.MaxDate.Should().Be(epoch.AddMonths(2));
-        series[december].Should().Be(5);
-        series.Remove(epoch.AddDays(12)).Should().BeTrue();
-        series[epoch.AddMonths(2).AddDays(3)] = 2;
+        series[december.FloorTo(Granularity.Month)].Should().Be(5);
+        series.Remove(epoch.AddDays(12).FloorTo(Granularity.Month)).Should().BeTrue();
+        series[epoch.AddMonths(2).AddDays(3).FloorTo(Granularity.Month)] = 2;
         var result = TimeSeriesAggregation.Sum(series, Granularity.Year);
-        result.AlignMode.Should().Be(AlignMode.Strict);
         result.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(epoch.AddYears(-1), 5),
             new TimeSeriesPoint<int>(epoch, 7));

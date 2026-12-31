@@ -13,8 +13,7 @@ public class SnapshotStorageTest
     {
         var native = TimeSeries<int>.Create(Granularity.Hour, new TimeSeriesOptions
         {
-            Profile = profile,
-            AlignMode = AlignMode.Truncate
+            Profile = profile
         });
 
         var epoch = DateTimeOffset.UnixEpoch;
@@ -35,7 +34,7 @@ public class SnapshotStorageTest
         native[epoch.AddHours(3099)] = 10;
         noda.AsDateTimeOffsetSeries().GetPoints().Should().Equal(expected);
 
-        noda[Instant.FromUnixTimeSeconds(60)] = 200;
+        noda[Instant.FromUnixTimeSeconds(60).FloorTo(Granularity.Hour)] = 200;
         noda.Remove(Instant.FromUnixTimeSeconds(3600));
         noda[Instant.FromUnixTimeSeconds(2000 * 3600)] = 9;
         native[epoch].Should().Be(100);
@@ -45,9 +44,8 @@ public class SnapshotStorageTest
         native.Clear();
         noda.Clear();
         roundTrip.Profile.Should().Be(profile);
-        roundTrip.AlignMode.Should().Be(AlignMode.Truncate);
         roundTrip.GetPoints().Should().Equal(expected);
-        roundTrip[epoch.AddMinutes(1)].Should().Be(0);
+        roundTrip[epoch.AddMinutes(1).FloorTo(Granularity.Hour)].Should().Be(0);
         roundTrip.TryGetValue(epoch.AddHours(3072), out _).Should().BeFalse();
     }
 }

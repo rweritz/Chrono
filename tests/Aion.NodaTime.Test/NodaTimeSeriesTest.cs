@@ -35,7 +35,7 @@ public class NodaTimeSeriesTest
     [Fact]
     public void AllTimestampInputs_RejectSubTickAndOutOfRangeBeforeMutation()
     {
-        var series = NodaTimeSeries<int>.Create(Granularity.Hour, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
+        var series = NodaTimeSeries<int>.Create(Granularity.Hour);
         series[_epoch] = 8;
         var irregular = NodaTimeSeries<int>.CreateIrregular();
         foreach (var invalid in new[]
@@ -45,6 +45,7 @@ public class NodaTimeSeriesTest
             Instant.MaxValue
         })
         {
+            FluentActions.Invoking(() => invalid.FloorTo(Granularity.Hour)).Should().Throw<ArgumentOutOfRangeException>();
             FluentActions.Invoking(() => irregular.Set(invalid, 6)).Should().Throw<ArgumentOutOfRangeException>();
             FluentActions.Invoking(() => series[invalid] = 6).Should().Throw<ArgumentOutOfRangeException>();
             FluentActions.Invoking(() => series[invalid]).Should().Throw<ArgumentOutOfRangeException>();

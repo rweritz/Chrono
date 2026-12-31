@@ -10,13 +10,12 @@ var meters = TimeSeries<double>.Create(Granularity.FiveMinutes, TimeSeriesProfil
 var tariff = TimeSeries<decimal>.Create(Granularity.Hour, new TimeSeriesOptions
 {
     Profile = TimeSeriesProfile.MemoryEfficient,
-    AlignMode = AlignMode.Strict,
     Capacity = 8760
 });
 var events = TimeSeries<double>.CreateIrregular(capacity: 500);
 ```
 
-[Choose a profile](choosing-a-time-series.md) based on the distribution of values, length of gaps and frequency of edits. Capacity is an initial hint in slots or irregular observations. It never limits future growth. The default profile is `Performance` and the default alignment is strict.
+[Choose a profile](choosing-a-time-series.md) based on the distribution of values, length of gaps and frequency of edits. Capacity is an initial hint in slots or irregular observations. It never limits future growth. The default profile is `Performance`. All regular series require aligned timestamps. Use [explicit flooring](periods-and-alignment.md#migrating-to-explicit-flooring) to select a containing UTC slot.
 
 `Granularity.NonStandard` selects internal sorted arrays regardless of the supplied profile. Use `CreateIrregular()` for this case. UTC and elapsed grids select internal slot storage. Zoned calendar grids retain the exact UTC starts of their buckets. A profile changes the storage cost and preserves the same observations.
 
@@ -26,7 +25,7 @@ Pass `timeZone:` to `Create`, `CreateIrregular` or a bounded constructor to sele
 
 - An indexer assignment or `Set(timestamp, value)` writes one observation. Writing the same timestamp again replaces the previous value.
 - `Count` counts present observations, including zeroes. `GetPoints()` and `foreach` enumerate them in UTC order.
-- Use `TryGetValue` to distinguish a gap from a stored zero. The indexer throws `KeyNotFoundException` on a gap. Strict regular grids reject misaligned timestamps even on reads.
+- Use `TryGetValue` to distinguish a gap from a stored zero. The indexer throws `KeyNotFoundException` on a gap. Regular grids reject misaligned timestamps even on reads.
 - `MinDate` and `MaxDate` describe the earliest and latest present observations. Both throw `InvalidOperationException` for an empty series.
 - `Remove` returns whether the observation existed. `RemoveSegment(start, end)` deletes all observations in a half-open interval, including on irregular series. `Clear()` removes everything.
 

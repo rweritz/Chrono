@@ -44,7 +44,7 @@ var monthly = daily.Sum(Granularity.Month);
 
 For readings created without a zone, `readings.Sum(Granularity.Day, berlin)` gives the same local result and leaves the input in UTC. Reading either projection preserves the calendar for the monthly roll-up.
 
-A plan is immutable. Reuse it across profiles, numeric types, custom aggregators and independently read series with the same `Period`, `AlignMode`, source calendar rules and inclusive `MinDate` and `MaxDate`. Empty plans require empty inputs. Values and gaps may change inside the window. Build another plan when an endpoint moves. A plan captures no values or observation indices. The caller must synchronize writes to a series or its live views.
+A plan is immutable. Reuse it across profiles, numeric types, custom aggregators and independently read series with the same `Period`, source calendar rules and inclusive `MinDate` and `MaxDate`. Empty plans require empty inputs. Values and gaps may change inside the window. Build another plan when an endpoint moves. A plan captures no values or observation indices. The caller must synchronize writes to a series or its live views.
 
 | Target | Boundary |
 | --- | --- |
