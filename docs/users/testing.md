@@ -41,10 +41,11 @@ Both static APIs check count, emptiness, granularity, first and last present tim
 exact and tolerant point values, absence, inclusive range, strict lower bound, positivity,
 finiteness, and nondecreasing or nonincreasing order. Universal checks pass on an empty series
 and skip gaps, not stored zeros. A bounded stepwise check (`HasChangePointCount`) verifies the
-first and last observations and counts the first observation and each value change through the
-inclusive end, using Aion's run equality (which distinguishes positive and negative zero).
-An unchanged end is not a new change point. This check assumes contiguous input; it does not
-establish continuity.
+first and last observations and counts the points returned by the public `GetChangePoints()`
+through the inclusive end: the first observation, each value change, and each observation after
+a gap. Run equality distinguishes positive and negative zero. An unchanged end is not a new change
+point. The check does not establish continuity, and it throws `NotSupportedException` for
+irregular series.
 
 The sum of an empty series is zero; missing extrema, mean, or requested endpoints fail.
 Summaries use Aion's accumulators and numeric type `T`, including its normal rounding and overflow

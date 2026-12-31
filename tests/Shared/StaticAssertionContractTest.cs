@@ -189,6 +189,20 @@ public sealed class StaticAssertionContractTest
     }
 
     [Fact]
+    public void BoundedChangePointsStartANewRunAfterAGap()
+    {
+        var series = Create<int>();
+        series[At(0)] = 5;
+        series[At(1)] = 5;
+        series[At(3)] = 5;
+
+        SeriesAssert.HasChangePointCount(series, At(0), At(3), 2);
+        SeriesAssert.HasChangePointCount(new ReadOnlyProjection<int>(series), At(0), At(3), 2);
+        Fails(() => SeriesAssert.HasChangePointCount(series, At(0), At(3), 1),
+            "change-point count mismatch", "Expected 1", "Actual 2");
+    }
+
+    [Fact]
     public void BoundedChangePointsPreserveDistinctStoredRepresentations()
     {
         var series = Create<double>();

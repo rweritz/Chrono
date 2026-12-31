@@ -157,16 +157,19 @@ public static partial class NodaTimeSeriesAssert
 
     /// <summary>Asserts the bounds and number of change points in a bounded stepwise series.</summary>
     /// <remarks>
-    /// Assumes contiguous observations. Counts the first observation and each value change through the
-    /// inclusive end; an unchanged last value is not a separate change point. Does not check continuity.
+    /// Counts the points returned by <see cref="NodaTimeSeries{T}.GetChangePoints"/> through the inclusive end:
+    /// the first observation, each value change and each observation after a gap. An unchanged last value
+    /// is not a separate change point. Does not check continuity.
     /// </remarks>
+    /// <exception cref="NotSupportedException">The series is irregular or its calendar rules are unavailable.</exception>
     public static void HasChangePointCount<T>(
         IReadOnlyNodaTimeSeries<T> series, Instant startInclusive, Instant endInclusive, int expectedCount)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
         AssertionContract.HasChangePointCount(series.Count, () => series.MinDate, () => series.MaxDate,
-            series.GetValues, startInclusive, endInclusive, expectedCount, FormatTimestamp);
+            () => (series as NodaTimeSeries<T> ?? series.ToDateTimeOffsetSeries().AsNodaTimeSeries()).GetChangePoints(),
+            startInclusive, endInclusive, expectedCount, FormatTimestamp);
     }
 
     private static IEnumerable<(Instant Timestamp, T Value)> Points<T>(IReadOnlyNodaTimeSeries<T> series)

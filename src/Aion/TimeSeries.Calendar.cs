@@ -78,7 +78,7 @@ public sealed partial class TimeSeries<T>
         T current = default;
         foreach (var point in _sorted!.GetPoints())
         {
-            if (point.Timestamp != end || !SameRunValue(current, point.Value))
+            if (point.Timestamp != end || !AdaptiveBlock<T>.SameValue(current, point.Value))
             {
                 if (start.HasValue)
                     yield return new(start.Value, end, current);

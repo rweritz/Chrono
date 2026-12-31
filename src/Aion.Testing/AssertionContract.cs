@@ -163,26 +163,18 @@ internal static class AssertionContract
         CloseTo($"{summary} mismatch", expected, aggregator.Complete(count), tolerance);
     }
 
-    internal static void HasChangePointCount<TStamp, T>(
-        int count, Func<TStamp> getFirst, Func<TStamp> getLast, Func<IEnumerable<T>> values,
+    // The bounds equal the observed range, so every public change point lies within them.
+    internal static void HasChangePointCount<TStamp, TPoint>(
+        int count, Func<TStamp> getFirst, Func<TStamp> getLast, Func<IEnumerable<TPoint>> changePoints,
         TStamp startInclusive, TStamp endInclusive, int expectedCount, Func<TStamp, string> format)
         where TStamp : IComparable<TStamp>
-        where T : struct, INumber<T>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(expectedCount);
         if (endInclusive.CompareTo(startInclusive) < 0)
             throw new ArgumentException("End must not be earlier than start.", nameof(endInclusive));
         HasDateRange(count, getFirst, getLast, startInclusive, endInclusive, format);
 
-        var actual = 0;
-        var previous = default(T);
-        foreach (var value in values())
-        {
-            if (actual == 0 || !TimeSeries<T>.SameRunValue(previous, value))
-                actual++;
-            previous = value;
-        }
-
+        var actual = changePoints().Count();
         if (actual != expectedCount)
             Fail(FormattableString.Invariant($"Time series change-point count mismatch over [{format(startInclusive)}, {format(endInclusive)}]. Expected {expectedCount}. Actual {actual}."));
     }

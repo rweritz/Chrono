@@ -116,16 +116,36 @@ public static partial class TimeSeriesAssert
 
     /// <summary>Asserts the bounds and number of change points in a bounded stepwise series.</summary>
     /// <remarks>
-    /// Assumes contiguous observations. Counts the first observation and each value change through the
-    /// inclusive end; an unchanged last value is not a separate change point. Does not check continuity.
+    /// Counts the points returned by <see cref="TimeSeries{T}.GetChangePoints"/> through the inclusive end:
+    /// the first observation, each value change and each observation after a gap. An unchanged last value
+    /// is not a separate change point. Does not check continuity.
     /// </remarks>
+    /// <exception cref="NotSupportedException">The series is irregular or its calendar rules are unavailable.</exception>
     public static void HasChangePointCount<T>(
         IReadOnlyTimeSeries<T> series, DateTimeOffset startInclusive, DateTimeOffset endInclusive, int expectedCount)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
         AssertionContract.HasChangePointCount(series.Count, () => series.MinDate, () => series.MaxDate,
-            series.GetValues, startInclusive, endInclusive, expectedCount, FormatTimestamp);
+            () => Owner(series).GetChangePoints(), startInclusive, endInclusive, expectedCount, FormatTimestamp);
+    }
+
+    // Third-party projections are copied so runs follow the same grid as the native series.
+    private static TimeSeries<T> Owner<T>(IReadOnlyTimeSeries<T> series)
+        where T : struct, INumber<T>
+    {
+        if (series is TimeSeries<T> owner)
+            return owner;
+        if (series is ISeriesView<T> view)
+            return Owner(view.Data);
+
+        var calendar = CalendarOf(series, out var rulesAvailable);
+        if (!rulesAvailable && series.Granularity >= Granularity.HalfDay)
+            throw new NotSupportedException($"Calendar rules for {series.CalendarId} are unavailable for {series.Granularity} change points.");
+        var copy = new TimeSeries<T>(series.Granularity, TimeSeriesProfile.Performance, series.Count, calendar);
+        foreach (var point in series.GetUtcPoints())
+            copy[point.Timestamp] = point.Value;
+        return copy;
     }
 
     /// <summary>

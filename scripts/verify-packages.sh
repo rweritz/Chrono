@@ -21,7 +21,7 @@ cat > "$work/NuGet.Config" <<'EOF'
 </configuration>
 EOF
 
-for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation NodaTimeGeneration GenerationAndTesting; do
+for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation NodaTimeGeneration GenerationAndTesting NodaTimeGenerationAndTesting; do
     project="$work/$example"
     mkdir "$project"
     cp "examples/PackageContracts/$example.cs" "$project/Program.cs"
@@ -37,6 +37,7 @@ for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation 
             NodaTimeTesting) packages=(Aion.NodaTime.Testing) ;;
             NodaTimeGeneration) packages=(Aion.NodaTime.Generation) ;;
             GenerationAndTesting) packages=(Aion.Generation Aion.Testing) ;;
+            NodaTimeGenerationAndTesting) packages=(Aion.NodaTime.Generation Aion.NodaTime.Testing) ;;
         esac
         for package in "${packages[@]}"; do
             echo "<PackageReference Include=\"$package\" Version=\"$version\" />"
@@ -45,7 +46,8 @@ for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation 
     } > "$project/$example.csproj"
     dotnet restore "$project"
     assets="$project/obj/project.assets.json"
-    if [[ $example != Noda && $example != Combined && $example != NodaTimeGeneration && $example != NodaTimeTesting ]] &&
+    if [[ $example != Noda && $example != Combined && $example != NodaTimeGeneration && $example != NodaTimeTesting &&
+        $example != NodaTimeGenerationAndTesting ]] &&
         grep -Eiq '"(Aion\.)?NodaTime[./]' "$assets"; then
         echo "Unexpected NodaTime dependency in native graph" >&2
         exit 1
