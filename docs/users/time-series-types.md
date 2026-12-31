@@ -22,12 +22,14 @@ var events = TimeSeries<double>.CreateIrregular(capacity: 500);
 
 Pass `timeZone:` to `Create` or `CreateIrregular` to select a [series time zone](aggregation.md#local-calendars-and-reusable-plans). Neither the host zone nor the offset of a write changes it. Two offsets representing one instant address one observation.
 
-In the preview, omitting the zone or supplying a UTC-equivalent zone gives `CalendarId == "UTC"`, a null `CalendarVersion` and the API's own UTC `TimeZone`. All of these series use the same grid and can be combined in arithmetic. Conversion keeps a non-UTC zone's original rules, ID and version; `TimeZone` is null only on the API that cannot expose that zone type. See [NodaTime interop](nodatime.md).
+In the preview, omitting the zone or supplying a UTC-equivalent zone gives `CalendarId == "UTC"`, a null `CalendarVersion` and the API's own UTC `TimeZone`. All of these series use the same grid and can be combined in arithmetic. `CalendarId` is never null.
+
+Views and copies in the other API, such as `AsNodaTimeSeries()`, `ToNodaTimeSeries()` and the reverse `AsDateTimeOffsetSeries()`, keep a non-UTC zone's original rules, ID and version. `TimeZone` returns the typed rules only in the API that owns that zone type and is null in the other one. A converted zone or a zone looked up by the same name could disagree with the retained rules, so Aion does not supply one. Writes, roll-ups, coverage checks and `GetZonedPoints()` still use the retained rules, and returning to the original API restores `TimeZone`. Use `CalendarId` to identify the zone. See [NodaTime interop](nodatime.md).
 
 ## Observations and gaps
 
 - An indexer assignment or `Set(timestamp, value)` writes one observation. Writing the same timestamp again replaces the previous value.
-- `Count` counts present observations, including zeroes. `GetPoints()` and `foreach` enumerate them in UTC order.
+- `Count` counts present observations, including zeroes. In the preview, read them in timestamp order with `GetUtcPoints()` for +00:00 timestamps or `GetZonedPoints()` for offsets in the series time zone. `GetValues()` skips timestamps. A series is not enumerable itself.
 - Use `TryGetValue` to distinguish a gap from a stored zero. The indexer throws `KeyNotFoundException` on a gap. Regular grids reject misaligned timestamps even on reads.
 - `MinDate` and `MaxDate` describe the earliest and latest present observations. Both throw `InvalidOperationException` for an empty series.
 - `Remove` returns whether the observation existed. `RemoveSegment(start, end)` deletes all observations in a half-open interval, including on irregular series. `Clear()` removes everything.
@@ -112,9 +114,22 @@ Upgrading from Aion 0.1.0 breaks source and binary compatibility. Update all Aio
 
 Implement `Granularity Granularity { get; }` in custom implementations and test doubles of `IReadOnlyTimeSeries<T>` and `IReadOnlyNodaTimeSeries<T>`. Return `Granularity.NonStandard` for irregular timestamps. Update reflection lookups and map any persisted `Period` fields explicitly if your serializer derives names from properties. Workbench keeps its existing field names, canonical formula JSON and revision hashes. Enum values, time zones and `NodaTime.Period` are unchanged.
 
+### Choose UTC or zoned point reads (preview)
+
+`GetPoints()` and direct enumeration of a series are removed without an alias, so every caller states which timestamps it reads. This is a source and binary break for callers and for custom implementations of the read contracts.
+
+| Previous use | Preview replacement |
+| --- | --- |
+| Native `series.GetPoints()` | `series.GetZonedPoints()`, which returns the same local offsets |
+| NodaTime `series.GetPoints()` | `series.GetUtcPoints()`, which returns the same `Instant` readings |
+| `foreach (var point in series)` in either API | `foreach (var point in series.GetUtcPoints())` |
+| Implementing `GetPoints()` in a custom `IReadOnlyTimeSeries<T>` or `IReadOnlyNodaTimeSeries<T>` | Implement `GetUtcPoints()`; `GetZonedPoints()` and `GetValues()` are derived from it |
+
+Native enumeration returned the same points as `GetPoints()`, so code that relied on local offsets from `foreach` on a zoned native series should use `GetZonedPoints()` instead. Both readers are lazy and preserve observation order.
+
 ### Reading zoned timestamps
 
-Native zoned results now return the local date and offset at each instant. This affects `MinDate`, `MaxDate`, `GetPoints()`, `foreach`, run endpoints and change points. For example, a Berlin day previously displayed as March 28 at 23:00 UTC now starts at March 29 at 00:00 +01:00. The instant is unchanged. Check serializers, date grouping and code that compares clock fields.
+Native zoned results now return the local date and offset at each instant. This affects `MinDate`, `MaxDate`, `GetZonedPoints()`, run endpoints and change points. For example, a Berlin day previously displayed as March 28 at 23:00 UTC now starts at March 29 at 00:00 +01:00. The instant is unchanged. Check serializers, date grouping and code that compares clock fields.
 
 Use `GetUtcPoints()` for the previous zero-offset timestamps or `GetValues()` to skip timestamp conversion. Both are lazy and preserve observation order, including zeros. Native local reads throw `ArgumentException` or a derived exception if the local date overflows or the offset exceeds ±14 hours or includes seconds. UTC and value enumeration remain available, including on read-only views. The [NodaTime API](nodatime.md) keeps `Instant` and offers `GetZonedPoints()` for local readings.
 

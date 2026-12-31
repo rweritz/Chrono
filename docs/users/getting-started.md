@@ -55,10 +55,10 @@ if (series.TryGetValue(start, out double v))
 
 ### Enumerating observations
 
-Use `GetPoints()` to read observations in UTC order.
+A series is not enumerable itself. In the preview, choose the timestamps you want: `GetUtcPoints()` returns observations at +00:00, and `GetZonedPoints()` returns the same instants with the offset of the series time zone. Both read in timestamp order. This series uses UTC, so both give the same output.
 
 ```csharp
-foreach (var point in series.GetPoints())
+foreach (var point in series.GetUtcPoints())
     Console.WriteLine($"{point.Timestamp:O} => {point.Value}");
 ```
 

@@ -30,9 +30,9 @@ Console.WriteLine(nativeView.Count); // 22
 Console.WriteLine(snapshot.Count);   // 23
 ```
 
-Pass `timeZone:` to either factory. `TimeZone` defaults to `DateTimeZone.Utc`. Bounds, runs, lookups, change-points and `GetPoints()` use `Instant`. Each `GetZonedPoints()` reading carries a `ZonedDateTime` and a value. Both this enumeration and `GetValues()` are lazy.
+Pass `timeZone:` to either factory. `TimeZone` defaults to `DateTimeZone.Utc`. Bounds, runs, lookups, change-points and `GetUtcPoints()` use `Instant`. Each `GetZonedPoints()` reading carries a `ZonedDateTime` and a value. Both point readers and `GetValues()` are lazy. In the preview, a series is not enumerable itself, so `foreach` must name one of the readers.
 
-For non-UTC series, views and copies in the other API expose a null `TimeZone` because a matching name cannot guarantee equivalent rules. They retain the provider, `CalendarId` and `CalendarVersion`. Native `GetPoints()` uses the retained offset where representable. Use `GetUtcPoints()` for UTC or for historical offsets with seconds. In the other direction, each NodaTime zoned point uses a fixed-offset zone computed from the original `TimeZoneInfo` at that instant. Returning to the original API restores the typed zone.
+**Time zone after conversion (preview).** `CalendarId` always names the series time zone and is never null. `TimeZone` returns the typed rules only when they belong to the API in use. For non-UTC series, views and copies in the other API expose a null `TimeZone`: a converted zone or a zone with the same name in the other provider can disagree with the rules Aion uses, so Aion does not supply one. They retain the original provider, rules, `CalendarId` and `CalendarVersion`, and writes, roll-ups, coverage checks and zoned points keep using those rules. Native `GetZonedPoints()` uses the retained offset where representable. Use `GetUtcPoints()` for UTC or for historical offsets with seconds. In the other direction, each NodaTime zoned point uses a fixed-offset zone computed from the original `TimeZoneInfo` at that instant. Returning to the original API restores the typed zone.
 
 In the preview, UTC is canonical: omitting the zone or passing an equivalent zone such as `Etc/UTC` gives `CalendarId == "UTC"` and no rule version. Both views and copies report `DateTimeZone.Utc` in NodaTime and `TimeZoneInfo.Utc` in the native API.
 
@@ -64,7 +64,7 @@ readings[start] = 2m;
 Console.WriteLine($"{labeled[start]} {labeled.Metadata.Unit}"); // 2 kW
 ```
 
-Arithmetic between views with matching numeric and metadata types, granularities and calendars returns a plain `NodaTimeSeries<T>` at timestamps present in both inputs. Custom sources must be unzoned and enumerate observations in timestamp order. Converting a labeled view drops its metadata. `AsDateTimeOffsetSeries()` shares Aion storage and stays read-only; `ToDateTimeOffsetSeries()` makes an independent copy. Use the copy method for custom sources that meet the copy requirements above.
+Arithmetic between views with matching numeric and metadata types, granularities and calendars returns a plain `NodaTimeSeries<T>` at timestamps present in both inputs. Custom sources must be unzoned and return observations from `GetUtcPoints()` in timestamp order. Converting a labeled view drops its metadata. `AsDateTimeOffsetSeries()` shares Aion storage and stays read-only; `ToDateTimeOffsetSeries()` makes an independent copy. Use the copy method for custom sources that meet the copy requirements above.
 
 ## UTC grid helpers (preview)
 

@@ -32,8 +32,8 @@ var readings = TimeSeries<decimal>.Create(Granularity.Hour, timeZone: berlin);
 var first = new DateTimeOffset(2026, 3, 28, 23, 0, 0, TimeSpan.Zero);
 readings.SetSegment(first, first.AddHours(23), 1m);
 var daily = readings.Sum(Granularity.Day);
-var local = daily.GetPoints().Single();    // 2026-03-29 00:00 +01:00
-var utc = daily.GetUtcPoints().Single();   // 2026-03-28 23:00 +00:00
+var local = daily.GetZonedPoints().Single(); // 2026-03-29 00:00 +01:00
+var utc = daily.GetUtcPoints().Single();     // 2026-03-28 23:00 +00:00
 Console.WriteLine(daily.GetValues().Single()); // 23
 
 var plan = readings.CreateAggregationPlan(targetGranularity: Granularity.Day);
