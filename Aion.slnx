@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="benchmarks/Aion.Benchmark/Aion.Benchmark.csproj" />
   <Project Path="benchmarks/Aion.Formulas.Benchmark/Aion.Formulas.Benchmark.csproj" />
+  <Project Path="benchmarks/Aion.PostgreSQL.Benchmark/Aion.PostgreSQL.Benchmark.csproj" />
   <Project Path="benchmarks/Aion.Workbench.Scale/Aion.Workbench.Scale.csproj" />
   <Project Path="tests/Aion.Testing.Test/Aion.Testing.Test.csproj" />
   <Project Path="tests/Aion.NodaTime.Test/Aion.NodaTime.Test.csproj" />
