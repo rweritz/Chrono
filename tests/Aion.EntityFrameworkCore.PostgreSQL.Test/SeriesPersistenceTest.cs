@@ -29,7 +29,7 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
 
         loaded!.Granularity.Should().Be(Granularity.Hour);
         loaded.CalendarId.Should().Be(berlin.Id);
-        loaded.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch.AddHours(-1), 0),
+        loaded.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch.AddHours(-1), 0),
             new TimeSeriesPoint<double>(Epoch.AddHours(1), 4));
     }
 
@@ -48,22 +48,22 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
         await db.SaveChangesAsync();
         await points.SaveSeriesAsync(id, series);
         (await LayoutAsync()).Should().Be(SeriesStorage.Chunks);
-        (await points.LoadSeriesAsync(id, to: Epoch))!.GetPoints()
+        (await points.LoadSeriesAsync(id, to: Epoch))!.GetUtcPoints()
             .Should().Equal(new TimeSeriesPoint<double>(Epoch.AddMonths(-1), 6));
 
         await points.SaveSeriesAsync(id, series, SeriesStorage.Points);
         (await LayoutAsync()).Should().Be(SeriesStorage.Points);
-        (await db.LoadSeriesAsync(id))!.GetPoints().Should().Equal(series.GetPoints());
+        (await db.LoadSeriesAsync(id))!.GetUtcPoints().Should().Equal(series.GetUtcPoints());
         await points.SaveSeriesAsync(id, series, SeriesStorage.Chunks);
         (await LayoutAsync()).Should().Be(SeriesStorage.Chunks);
-        (await db.LoadSeriesAsync(id, from: Epoch))!.GetPoints()
+        (await db.LoadSeriesAsync(id, from: Epoch))!.GetUtcPoints()
             .Should().Equal(new TimeSeriesPoint<double>(Epoch.AddMonths(1), 8));
 
         var emptyId = Guid.NewGuid();
         await points.SaveSeriesAsync(emptyId, TimeSeries<double>.Create(Granularity.Month));
         (await points.Set<SeriesHeader>().AsNoTracking().SingleAsync(h => h.Id == emptyId)).Storage
             .Should().Be(SeriesStorage.Points);
-        (await db.LoadSeriesAsync(emptyId))!.GetPoints().Should().BeEmpty();
+        (await db.LoadSeriesAsync(emptyId))!.GetUtcPoints().Should().BeEmpty();
 
         async Task<SeriesStorage> LayoutAsync() =>
             (await db.Set<SeriesHeader>().AsNoTracking().SingleAsync(h => h.Id == id)).Storage;
@@ -83,7 +83,7 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
         (await points.LoadSeriesAsync(id))!.GetValues().Should().Equal(2, 3);
         await points.UpsertPointsAsync(id, [new(Epoch, 5)]);
 
-        (await points.LoadSeriesAsync(id))!.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 5),
+        (await points.LoadSeriesAsync(id))!.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 5),
             new TimeSeriesPoint<double>(Epoch.AddHours(1), 3));
     }
 
@@ -105,8 +105,8 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
         var loaded = (await db.LoadSeriesAsync(id))!;
 
         loaded.CalendarId.Should().Be(berlin.Id);
-        loaded.GetPoints().Should().Equal(series.GetPoints());
-        loaded.GetPoints().Select(p => p.Timestamp.Offset).Should().Equal(before.Offset, after.Offset);
+        loaded.GetUtcPoints().Should().Equal(series.GetUtcPoints());
+        loaded.GetZonedPoints().Select(p => p.Timestamp.Offset).Should().Equal(before.Offset, after.Offset);
     }
 
     [Fact]
@@ -125,17 +125,33 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
         await using var transaction = await db.Database.BeginTransactionAsync();
         var replace = () => db.SaveSeriesAsync(id, series);
         await replace.Should().ThrowAsync<ArgumentException>().WithMessage("*microsecond*");
-        (await db.LoadSeriesAsync(id, to: timestamp.AddTicks(1)))!.GetPoints()
+        (await db.LoadSeriesAsync(id, to: timestamp.AddTicks(1)))!.GetUtcPoints()
             .Should().Equal(new TimeSeriesPoint<double>(timestamp, 2));
-        (await db.LoadSeriesAsync(id, from: timestamp.AddTicks(1)))!.GetPoints().Should().BeEmpty();
+        (await db.LoadSeriesAsync(id, from: timestamp.AddTicks(1)))!.GetUtcPoints().Should().BeEmpty();
         await transaction.CommitAsync();
     }
 
     [Fact]
-    public async Task SaveRejectsANodaTimeCalendarEvenThroughItsNativeView()
+    public async Task ExplicitNodaTimeUtcRoundTripsOnTheDefaultDailyGrid()
     {
         await using var db = CreateContext();
-        var series = NodaTimeSeries<double>.Create(Granularity.Hour, timeZone: DateTimeZone.Utc);
+        var id = Guid.NewGuid();
+        var series = NodaTimeSeries<double>.Create(Granularity.Day, timeZone: DateTimeZone.Utc);
+        series[Instant.FromDateTimeOffset(Epoch)] = 2;
+
+        await db.SaveSeriesAsync(id, series.AsDateTimeOffsetSeries(), SeriesStorage.Chunks);
+        var loaded = (await db.LoadSeriesAsync(id))!;
+
+        loaded.CalendarId.Should().Be("UTC");
+        loaded.TimeZone.Should().BeSameAs(TimeZoneInfo.Utc);
+        loaded.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 2));
+    }
+
+    [Fact]
+    public async Task SaveRejectsNonUtcNodaTimeRulesEvenThroughANativeView()
+    {
+        await using var db = CreateContext();
+        var series = NodaTimeSeries<double>.Create(Granularity.Hour, timeZone: DateTimeZoneProviders.Tzdb["Europe/Berlin"]);
         var save = async () => await db.SaveSeriesAsync(Guid.NewGuid(), series.AsDateTimeOffsetSeries());
 
         await save.Should().ThrowAsync<NotSupportedException>().WithMessage("*native TimeZoneInfo calendar*");
@@ -154,7 +170,7 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
         await db.SaveSeriesAsync(id, series.Sum(Granularity.Day), storage);
         var loaded = (await db.LoadSeriesAsync(id))!;
 
-        loaded.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 5));
+        loaded.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 5));
         var regroup = () => loaded.Sum(Granularity.Month, TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
         regroup.Should().Throw<InvalidOperationException>();
     }
@@ -175,7 +191,7 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
             new(Epoch.AddHours(1025), 7), new(Epoch, 6)]);
         await db.UpsertPointsAsync(id, [new(Epoch.AddHours(7), 8)]);
 
-        (await db.LoadSeriesAsync(id))!.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 6),
+        (await db.LoadSeriesAsync(id))!.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 6),
             new TimeSeriesPoint<double>(Epoch.AddHours(3), 9), new TimeSeriesPoint<double>(Epoch.AddHours(5), 4),
             new TimeSeriesPoint<double>(Epoch.AddHours(7), 8), new TimeSeriesPoint<double>(Epoch.AddHours(1025), 7));
         var unknown = () => db.UpsertPointsAsync(Guid.NewGuid(), [new(Epoch, 1)]);
@@ -198,7 +214,7 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
 
         await db.UpsertPointsAsync(id, [new(Epoch.AddHours(1), 0)]);
 
-        (await db.LoadSeriesAsync(id))!.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 2),
+        (await db.LoadSeriesAsync(id))!.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch, 2),
             new TimeSeriesPoint<double>(Epoch.AddHours(1), 0), new TimeSeriesPoint<double>(Epoch.AddHours(3), 9));
     }
 
@@ -217,7 +233,7 @@ public sealed class SeriesPersistenceTest(PostgreSqlFixture postgres) : IClassFi
         await transaction.CommitAsync(timeout.Token);
         await update;
 
-        (await db.LoadSeriesAsync(id))!.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch.AddHours(2), 4),
+        (await db.LoadSeriesAsync(id))!.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(Epoch.AddHours(2), 4),
             new TimeSeriesPoint<double>(Epoch.AddHours(4), 2), new TimeSeriesPoint<double>(Epoch.AddHours(8), 3));
     }
 
