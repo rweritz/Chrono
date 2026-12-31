@@ -5,10 +5,15 @@
   <ItemGroup>
     <PackageVersion Include="NodaTime" Version="3.3.9" />
 
+    <!-- PostgreSQL persistence -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageVersion Include="Npgsql" Version="10.0.4" />
+
     <!-- Workbench -->
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="$(AspireVersion)" />
-    <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="CsvHelper" Version="33.1.0" />
     <PackageVersion Include="Parlot" Version="2.5.1" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.14" />

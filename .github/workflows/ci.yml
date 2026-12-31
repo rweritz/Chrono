@@ -91,6 +91,7 @@ jobs:
 
       - name: Test all projects including PostgreSQL and Aspire restart
         env:
+          AION_TEST_POSTGRES: Host=127.0.0.1;Database=postgres;Username=postgres;Password=local-test
           WORKBENCH_TEST_POSTGRES: Host=127.0.0.1;Database=postgres;Username=postgres;Password=local-test
         run: dotnet test Aion.slnx -m:1 --no-build -c Release --logger trx --results-directory TestResults -- RunConfiguration.TreatNoTestsAsError=true
 

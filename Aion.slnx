@@ -7,11 +7,13 @@
   <Project Path="tests/Aion.NodaTime.Testing.Test/Aion.NodaTime.Testing.Test.csproj" />
   <Project Path="tests/Aion.Test/Aion.Test.csproj" />
   <Project Path="tests/Aion.Formulas.Test/Aion.Formulas.Test.csproj" />
+  <Project Path="tests/Aion.EntityFrameworkCore.PostgreSQL.Test/Aion.EntityFrameworkCore.PostgreSQL.Test.csproj" />
   <Project Path="src/Aion.Testing/Aion.Testing.csproj" />
   <Project Path="src/Aion.NodaTime/Aion.NodaTime.csproj" />
   <Project Path="src/Aion.NodaTime.Testing/Aion.NodaTime.Testing.csproj" />
   <Project Path="src/Aion/Aion.csproj" />
   <Project Path="src/Aion.Formulas/Aion.Formulas.csproj" />
+  <Project Path="src/Aion.EntityFrameworkCore.PostgreSQL/Aion.EntityFrameworkCore.PostgreSQL.csproj" />
   <Project Path="examples/Workbench/Aion.Workbench.Api/Aion.Workbench.Api.csproj" />
   <Project Path="examples/Workbench/Aion.Workbench.AppHost/Aion.Workbench.AppHost.csproj" />
   <Project Path="examples/Workbench/Aion.Workbench.Migrations/Aion.Workbench.Migrations.csproj" />
