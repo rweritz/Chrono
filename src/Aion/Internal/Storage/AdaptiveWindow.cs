@@ -55,6 +55,14 @@ internal sealed partial class AdaptiveWindow<T> where T : struct, INumber<T>
         }
     }
 
+    internal ulong ReadMask(long blockStart)
+    {
+        var number = blockStart >> 6;
+        return _pages.TryGetValue(number >> PageShift, out var page)
+            ? page[page.Length == 1 ? 0 : number & BlockMask].Present
+            : 0;
+    }
+
     public bool TryGetValue(long slot, out T value)
     {
         var number = slot >> 6;

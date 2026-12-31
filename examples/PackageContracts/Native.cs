@@ -6,6 +6,9 @@ var readings = TimeSeries<int>.Create(granularity: Granularity.Hour, timeZone: z
 var firstReading = start.AddMinutes(37);
 readings.SetSegment(firstReading.FloorTo(granularity: Granularity.Hour), firstReading.AddHours(23).FloorTo(granularity: Granularity.Hour), 1);
 IReadOnlyTimeSeries<int> daily = readings.Sum(targetGranularity: Granularity.Day);
+if (!readings.IsContiguous || !readings.HasCompleteCoverage(start, start.AddHours(23)) ||
+    readings.GetGaps().Any() || readings.GetChangePoints().Single().Timestamp != start)
+    throw new Exception("Unexpected hourly coverage.");
 var local = daily.GetPoints().Single();
 if (daily.Granularity != Granularity.Day || daily.TimeZone != zone || local.Value != 23 ||
     !local.Timestamp.EqualsExact(start.ToOffset(TimeSpan.FromHours(1))) ||

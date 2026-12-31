@@ -30,10 +30,10 @@ public class TimeSeriesInteropTest
     }
 
     [Fact]
-    public void BoundedViewsExposeTheSameGranularityInBothDirections()
+    public void DailyViewsExposeTheSameGranularityInBothDirections()
     {
-        var series = new NodaStepwiseTimeSeries<int>(granularity: Granularity.Day, _epoch, _epoch, 0);
-        IReadOnlyNodaStepwiseTimeSeries<int> noda = series;
+        var series = NodaTimeSeries<int>.Create(granularity: Granularity.Day);
+        IReadOnlyNodaTimeSeries<int> noda = series;
         var native = noda.AsDateTimeOffsetSeries();
         series.Granularity.Should().Be(Granularity.Day);
         series.AsDateTimeOffsetSeries().Granularity.Should().Be(Granularity.Day);
@@ -42,11 +42,12 @@ public class TimeSeriesInteropTest
     }
 
     [Fact]
-    public void BoundedNativeViewAndSnapshotKeepOffsetsAcrossSkippedDate()
+    public void NativeViewAndSnapshotKeepOffsetsAcrossSkippedDate()
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Pacific/Apia");
         var first = new DateTimeOffset(2011, 12, 30, 9, 0, 0, TimeSpan.Zero);
-        var source = new StepwiseTimeSeries<int>(Granularity.Hour, first, first.AddHours(1), 1, timeZone: zone);
+        var source = TimeSeries<int>.Create(Granularity.Hour, timeZone: zone);
+        source.SetSegment(first, first.AddHours(2), 1);
         var view = source.AsNodaTimeSeries();
         var copy = source.ToNodaTimeSeries();
         var live = view.GetZonedPoints();
@@ -66,15 +67,15 @@ public class TimeSeriesInteropTest
     {
         var zone = DateTimeZone.ForOffset(Offset.FromSeconds(871));
         var start = _epoch - Duration.FromSeconds(871);
-        var source = new NodaStepwiseTimeSeries<int>(Granularity.Day, start, start + Duration.FromDays(1), 2,
-            timeZone: zone);
-        IReadOnlyNodaStepwiseTimeSeries<int> readOnly = source;
+        var source = NodaTimeSeries<int>.Create(Granularity.Day, timeZone: zone);
+        source.SetSegment(start, start + Duration.FromDays(2), 2);
+        IReadOnlyNodaTimeSeries<int> readOnly = source;
         var native = readOnly.AsDateTimeOffsetSeries();
         var copy = native.ToNodaTimeSeries();
         var points = native.GetPoints();
         native.TimeZone.Should().BeNull();
         native.CalendarId.Should().Be(zone.Id);
-        native.ChangePointCount.Should().Be(2);
+        source.IsContiguous.Should().BeTrue();
         native.GetUtcPoints().First().Timestamp.EqualsExact(start.ToDateTimeOffset()).Should().BeTrue();
         native.GetValues().Should().Equal(2, 2);
         FluentActions.Invoking(() => points.First()).Should().Throw<ArgumentException>();
@@ -84,7 +85,7 @@ public class TimeSeriesInteropTest
         copy.GetValues().Should().Equal(2, 2);
         copy.TimeZone.Should().BeSameAs(zone);
         copy.GetRuns().Single().StartInclusive.Should().Be(start);
-        readOnly.GetChangePoints().First().Timestamp.Should().Be(start);
+        source.GetChangePoints().First().Timestamp.Should().Be(start);
         readOnly.GetZonedPoints().First().Timestamp.Offset.Seconds.Should().Be(871);
         var month = source.CreateAggregationPlan(Granularity.Month);
         source.Sum(month).Single().Value.Should().Be(6);

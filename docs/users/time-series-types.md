@@ -20,7 +20,7 @@ var events = TimeSeries<double>.CreateIrregular(capacity: 500);
 
 `Granularity.NonStandard` selects internal sorted arrays regardless of the supplied profile. Use `CreateIrregular()` for this case. UTC and elapsed grids select internal slot storage. Zoned calendar grids retain the exact UTC starts of their buckets. A profile changes the storage cost and preserves the same observations.
 
-Pass `timeZone:` to `Create`, `CreateIrregular` or a bounded constructor to select a [series time zone](aggregation.md#local-calendars-and-reusable-plans). The read-only `TimeZone` defaults to UTC with null `CalendarId` and `CalendarVersion`. Neither the host zone nor the offset of a write changes it. Two offsets representing one instant address one observation.
+Pass `timeZone:` to `Create` or `CreateIrregular` to select a [series time zone](aggregation.md#local-calendars-and-reusable-plans). The read-only `TimeZone` defaults to UTC with null `CalendarId` and `CalendarVersion`. Neither the host zone nor the offset of a write changes it. Two offsets representing one instant address one observation.
 
 ## Observations and gaps
 
@@ -67,23 +67,30 @@ Call `Optimize()` after bulk edits to repack adaptive blocks or trim irregular a
 
 `GetStatistics()` reports the number of allocated blocks by encoding. One uniform page stored as a single constant block contributes one physical block. `BufferBytes` counts block, mask, timestamp, selector and value array payloads at capacity. Object headers, the page directory and cached page keys are excluded. The [benchmark matrix](benchmarks.md) also counts the directory and key arrays.
 
-## Bounded stepwise series
+## Inspecting coverage
 
-Use `StepwiseTimeSeries<T>` for inclusive coverage with a value at every slot. The [companion package](nodatime.md) offers the equivalent `NodaStepwiseTimeSeries<T>`.
+Use these checks on any regular profile in Aion or [Aion.NodaTime](nodatime.md). The tariff above has two missing hours.
 
 ```csharp
-var first = DateTimeOffset.UnixEpoch;
-var boundedTariff = new StepwiseTimeSeries<decimal>(Granularity.Hour, first, first.AddHours(23), 0.19m);
-boundedTariff.SetSegment(first.AddHours(8), first.AddHours(10), 0.25m);
-Console.WriteLine(boundedTariff.Count); // 24
-Console.WriteLine(boundedTariff.ChangePointCount); // 4, including both endpoints
+Console.WriteLine(tariff.IsContiguous); // False
+var gap = tariff.GetGaps().Single();
+Console.WriteLine($"{gap.StartInclusive:HH:mm} to {gap.EndExclusive:HH:mm}"); // 08:00 to 10:00
+Console.WriteLine(tariff.GetChangePoints().Count()); // 2, one at each run start
+tariff.SetSegment(gap.StartInclusive, gap.EndExclusive, 0.25m);
+Console.WriteLine(tariff.HasCompleteCoverage(start, start.AddDays(1))); // True
+Console.WriteLine(tariff.GetChangePoints().Count()); // 3
 ```
 
-`Count`, `LogicalSlotCount` and enumeration cover all slots. `GetChangePoints()` emits each run start and includes the final slot once. A point write changes one slot. Segments are half-open. Writes may extend coverage continuously on either side. There is no removal operation. `Clear()` restores the initial value throughout the current range, including expansions. A newly computed result uses its first value as its reset value.
+- `IsContiguous` is true for a nonempty series with every slot from the first through the last observation present. A single observation qualifies.
+- `HasCompleteCoverage(start, end)` checks the requested half-open interval, including any part outside the observed range. It uses the same alignment and positive length rules as `SetSegment`.
+- `GetGaps()` enumerates maximal missing intervals between observations. Each includes its start and excludes its end. Empty and single-point series have no internal gaps.
+- `GetChangePoints()` returns the first observation of each constant run. An observation after a gap starts a run even when the value repeats. The last observation appears only if it starts a run.
 
-Construction uses the compressed `MemoryEfficient` profile. Operations on two bounded inputs and bounded roll-ups require a nonempty contiguous result. They throw if a gap would be necessary. Mixed arithmetic returns an ordinary series. `StepwiseTimeSeries<T>.TryCreate(source, out var bounded)` makes an independent copy when the source has nonempty, contiguous regular coverage.
+Zero is a present value. Local calendars use real boundaries, so a skipped date creates no gap. Irregular series have no expected spacing and throw `NotSupportedException` for all four checks.
 
 ## Migrating from the previous API
+
+The preview removes `StepwiseTimeSeries<T>`, `NodaStepwiseTimeSeries<T>` and their specialized interfaces and overloads. Use `TimeSeries<T>.Create` or `NodaTimeSeries<T>.Create` and fill the desired interval with `SetSegment`. This is a breaking change. Disjoint edits, removals and empty or gapped results are valid. `Clear()` empties the series. To restore a default value, explicitly fill the interval again.
 
 ### Use Granularity throughout the preview API
 
@@ -102,7 +109,7 @@ Implement `Granularity Granularity { get; }` in custom implementations and test 
 
 ### Reading zoned timestamps
 
-Native zoned results now return the local date and offset at each instant. This affects `MinDate`, `MaxDate`, `GetPoints()`, `foreach`, run endpoints, bounded logical limits and change-points. For example, a Berlin day previously displayed as March 28 at 23:00 UTC now starts at March 29 at 00:00 +01:00. The instant is unchanged. Check serializers, date grouping and code that compares clock fields.
+Native zoned results now return the local date and offset at each instant. This affects `MinDate`, `MaxDate`, `GetPoints()`, `foreach`, run endpoints and change points. For example, a Berlin day previously displayed as March 28 at 23:00 UTC now starts at March 29 at 00:00 +01:00. The instant is unchanged. Check serializers, date grouping and code that compares clock fields.
 
 Use `GetUtcPoints()` for the previous zero-offset timestamps or `GetValues()` to skip timestamp conversion. Both are lazy and preserve observation order, including zeros. Native local reads throw `ArgumentException` or a derived exception if the local date overflows or the offset exceeds ±14 hours or includes seconds. UTC and value enumeration remain available, including on read-only views. The [NodaTime API](nodatime.md) keeps `Instant` and offers `GetZonedPoints()` for local readings.
 
@@ -125,9 +132,9 @@ The unified factory replaces the former profile-specific constructors. Use the f
 | Sorted arrays with an aligned period | `TimeSeries<T>.Create(granularity, TimeSeriesProfile.Balanced)` for a gapped grid |
 | Converting bounded stepwise coverage to editable observations | `TimeSeries<T>.Create(granularity, TimeSeriesProfile.MemoryEfficient)` followed by explicit segment writes |
 | `ExplicitPointCount` or `LogicalSlotCount` | `Count` for the number of observations |
-| `GetChangePoints()` | `GetRuns()` for adjacent equal values with an explicit end |
+| Change points with an extra end marker | `GetChangePoints()` for run starts and `MaxDate` for the last observation of a nonempty series |
 | Mutable or family-specific interfaces | `TimeSeries<T>` for creation, editing and calculations, or `IReadOnlyTimeSeries<T>` for reading |
 | `AionSeriesShape` in test generators | [Use `WithProfile` for regular data and `Granularity.NonStandard` for irregular fixtures](testing.md) |
 | Specialized result conversion methods | [Arithmetic](arithmetic-operations.md) and [aggregation](aggregation.md) return `TimeSeries<T>` directly |
 
-To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `GranularityGrid.AddIntervals(last, granularity)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. To prohibit gaps, use the bounded type above. Enforce any fixed outer limits in the application.
+To migrate a constant bounded range with an inclusive last timestamp, advance the last timestamp one grid interval with `GranularityGrid.AddIntervals(last, granularity)` before calling `SetSegment`. If that boundary exceeds the date range, fill up to the last timestamp and set that final point separately. For a history of changes, fill each interval up to the next change. A point write never carries a value forward. Check required intervals with `HasCompleteCoverage` and enforce any fixed outer limits in the application.

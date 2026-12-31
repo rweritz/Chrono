@@ -24,15 +24,19 @@ var monthly = daily.Sum(Granularity.Month); // Inherits Berlin rules
 var nativeView = readings.AsDateTimeOffsetSeries();
 var snapshot = nativeView.ToNodaTimeSeries();
 readings.Remove(start);
+Console.WriteLine(readings.IsContiguous); // True, the remaining hours are adjacent
+Console.WriteLine(readings.HasCompleteCoverage(start, end)); // False, the first hour is missing
 Console.WriteLine(nativeView.Count); // 22
 Console.WriteLine(snapshot.Count);   // 23
 ```
 
-Pass `timeZone:` to either factory or the bounded constructor. `TimeZone` defaults to `DateTimeZone.Utc`. Bounds, runs, lookups, change-points and `GetPoints()` use `Instant`. Each `GetZonedPoints()` reading carries a `ZonedDateTime` and a value. Both this enumeration and `GetValues()` are lazy.
+Pass `timeZone:` to either factory. `TimeZone` defaults to `DateTimeZone.Utc`. Bounds, runs, lookups, change-points and `GetPoints()` use `Instant`. Each `GetZonedPoints()` reading carries a `ZonedDateTime` and a value. Both this enumeration and `GetValues()` are lazy.
 
 Native views of NodaTime rules expose a null `TimeZone` because a matching name cannot guarantee equivalent rules. They retain the provider, ID and version. `GetPoints()` uses the retained offset where representable. Use `GetUtcPoints()` for UTC or for historical offsets with seconds. In the other direction, a NodaTime view of native rules also exposes a null `TimeZone`. Each zoned point uses a fixed-offset zone computed from the original `TimeZoneInfo` at that instant. Read the series `CalendarId` for the provider name. Returning to the original API restores the typed zone.
 
-All storage profiles use the same tick precision as .NET. Instants outside UTC years 1 through 9999 or containing fractions of a 100-nanosecond tick are rejected before any flooring. Regular series require aligned inputs. Use `instant.FloorTo(Granularity.Hour)` to select the preceding or current UTC hour. `CreateIrregular()` accepts exact instants without a grid. Use `NodaStepwiseTimeSeries<T>` for a nonempty inclusive range where every grid position has a value.
+All storage profiles use the same tick precision as .NET. Instants outside UTC years 1 through 9999 or containing fractions of a 100-nanosecond tick are rejected before any flooring. Regular series require aligned inputs. Use `instant.FloorTo(Granularity.Hour)` to select the preceding or current UTC hour. `CreateIrregular()` accepts exact instants without a grid.
+
+Coverage inspection requires a regular grid. Use `IsContiguous` for the observed range and `HasCompleteCoverage(start, end)` for a specific half-open interval. `GetGaps()` returns missing intervals between observations as pairs of instants. `GetChangePoints()` returns the first observation of each run.
 
 Sub-day periods through the hour use elapsed UTC time. Half-days and longer periods follow the selected local calendar. A repeated boundary starts at the earlier occurrence. A missing boundary advances to the first valid instant. Skipped dates produce no bucket. Daily results keep their original zone rules and expose `CalendarId` and, for the bundled TZDB provider, `CalendarVersion`.
 

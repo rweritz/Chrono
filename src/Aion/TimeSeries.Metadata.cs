@@ -76,7 +76,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
         {
             while (source is ISeriesView<T> view)
                 source = view.Data;
-            return source is StepwiseTimeSeries<T> bounded ? bounded.Storage : source as TimeSeries<T>;
+            return source as TimeSeries<T>;
         }
 
         if (Storage(Data) is { } left && Storage(other.Data) is { } right)

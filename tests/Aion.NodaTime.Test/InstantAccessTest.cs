@@ -91,36 +91,52 @@ public class InstantAccessTest
         var series = NodaTimeSeries<int>.CreateIrregular();
         series[at] = 7;
         var hour = at.FloorTo(Granularity.Hour);
-        var bounded = new NodaStepwiseTimeSeries<int>(Granularity.Hour, hour, hour, 4);
+        var hourly = NodaTimeSeries<int>.Create(Granularity.Hour);
+        hourly[hour] = 4;
         for (int ns = 1; ns < NodaConstants.NanosecondsPerTick; ns++)
         {
             var invalid = at.PlusNanoseconds(ns);
             series.Invoking(x => x.Set(invalid, 5)).Should().Throw<ArgumentOutOfRangeException>();
             series.Invoking(x => x.RemoveSegment(at, invalid)).Should().Throw<ArgumentOutOfRangeException>();
-            bounded.Invoking(x => x.Set(invalid, 9)).Should().Throw<ArgumentOutOfRangeException>();
-            bounded.Invoking(x => x.TryGetValue(invalid, out _)).Should().Throw<ArgumentOutOfRangeException>();
+            hourly.Invoking(x => x.HasCompleteCoverage(hour, invalid)).Should().Throw<ArgumentOutOfRangeException>();
+            hourly.Invoking(x => x.Set(invalid, 9)).Should().Throw<ArgumentOutOfRangeException>();
+            hourly.Invoking(x => x.TryGetValue(invalid, out _)).Should().Throw<ArgumentOutOfRangeException>();
         }
         series.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(at, 7));
-        bounded.Single().Value.Should().Be(4);
+        hourly.Single().Value.Should().Be(4);
+    }
+
+    [Fact]
+    public void RollbackAcrossMidnightUsesEarliestMidnightForAPartialFirstDay()
+    {
+        var zone = DateTimeZoneProviders.Tzdb["America/St_Johns"];
+        // The clock moved back to the previous civil date one minute after midnight.
+        var first = Instant.FromUtc(2009, 11, 1, 2, 45);
+        var series = NodaTimeSeries<int>.Create(Granularity.QuaterHour);
+        series.SetSegment(first, first + Duration.FromMinutes(75), 1);
+        var plan = series.CreateAggregationPlan(Granularity.Day, zone);
+        series.Sum(plan).Single().Should().Be(new NodaTimeSeriesPoint<int>(Instant.FromUtc(2009, 11, 1, 2, 30), 5));
     }
 
     [Theory]
     [InlineData(3, 28, 23, 23)]
     [InlineData(10, 24, 22, 25)]
-    public void BoundedCalendarEditsFollowActualSuccessors(int month, int day, int hour, int hours)
+    public void CalendarEditsFollowActualSuccessors(int month, int day, int hour, int hours)
     {
         var start = Instant.FromUtc(2026, month, day, hour, 0);
         var next = start + Duration.FromHours(hours);
         var zone = DateTimeZoneProviders.Tzdb["Europe/Berlin"];
-        var input = new NodaStepwiseTimeSeries<int>(Granularity.Hour, start, next - Duration.FromHours(1), 1);
+        var input = NodaTimeSeries<int>.Create(Granularity.Hour);
+        input.SetSegment(start, next, 1);
         var days = input.Sum(Granularity.Day, zone);
         days.Invoking(x => x.Set(start + Duration.FromDays(1), 7)).Should().Throw<ArgumentException>();
         days.Set(next, 9);
         days.SetSegment(start - Duration.FromDays(1), start, 8);
         days.GetPoints().Select(p => p.Value).Should().Equal(8, hours, 9);
         days.AsDateTimeOffsetSeries()[next.ToDateTimeOffset()].Should().Be(9);
-        days.Clear();
-        days.GetPoints().Select(p => p.Value).Should().Equal(hours, hours, hours);
+        days.IsContiguous.Should().BeTrue();
         days.MaxDate.Should().Be(next);
+        days.Clear();
+        days.Count.Should().Be(0);
     }
 }

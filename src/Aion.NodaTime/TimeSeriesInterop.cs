@@ -19,7 +19,6 @@ public static class TimeSeriesInterop
         where T : struct, INumber<T> => source switch
     {
         null => throw new ArgumentNullException(nameof(source)),
-        IReadOnlyStepwiseTimeSeries<T> bounded => bounded.AsNodaTimeSeries(),
         ISeriesView<T> view => view.Data.AsNodaTimeSeries(),
         TimeSeries<T> series => new ReadOnlyNodaView<T>(series.AsNodaTimeSeries()),
         _ => throw new NotSupportedException("A live view requires Aion storage. Use ToNodaTimeSeries to copy.")
@@ -30,7 +29,6 @@ public static class TimeSeriesInterop
         where T : struct, INumber<T> => source switch
     {
         null => throw new ArgumentNullException(nameof(source)),
-        IReadOnlyNodaStepwiseTimeSeries<T> bounded => bounded.AsDateTimeOffsetSeries(),
         NodaTimeSeries<T> series => new ReadOnlyNativeView<T>(series.Source),
         ReadOnlyNodaView<T> view => new ReadOnlyNativeView<T>(view.Source.Source),
         _ => throw new NotSupportedException("A live view requires Aion storage. Use ToDateTimeOffsetSeries to copy.")
@@ -42,13 +40,7 @@ public static class TimeSeriesInterop
         ArgumentNullException.ThrowIfNull(source);
         if (source is ISeriesView<T> nativeView)
             return nativeView.Data.ToNodaTimeSeries();
-        var owner = source switch
-        {
-            TimeSeries<T> series => series,
-            IReadOnlyStepwiseTimeSeries<T> bounded => StepwiseSeriesInterop.TryGetStorage(bounded),
-            _ => null
-        };
-        if (owner is not null)
+        if (source is TimeSeries<T> owner)
             return new(owner.Snapshot());
 
         var zone = source.TimeZone ?? throw MissingRules();
@@ -67,7 +59,6 @@ public static class TimeSeriesInterop
         {
             NodaTimeSeries<T> series => series.Source,
             ReadOnlyNodaView<T> view => view.Source.Source,
-            IReadOnlyNodaStepwiseTimeSeries<T> bounded => StepwiseSeriesInterop.TryGetStorage(bounded),
             _ => null
         };
         if (owner is not null)
