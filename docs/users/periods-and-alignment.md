@@ -102,7 +102,7 @@ For `Instant`, import `Aion.NodaTime` and use the same `timestamp.FloorTo(Granul
 
 `TimeSeries<double>.CreateIrregular()` is equivalent to `TimeSeries<double>.Create(Granularity.NonStandard)`. It preserves exact UTC ticks. Calling `FloorTo(Granularity.NonStandard)` throws `NotSupportedException` because there is no grid.
 
-Use `GranularityGrid.IsAligned`, `GranularityGrid.FloorToBucket` and `GranularityGrid.AddIntervals` to check boundaries and advance timestamps on canonical UTC grids.
+Use `GranularityGrid.IsAligned` and `GranularityGrid.AddIntervals` for `DateTimeOffset`, or `InstantExtensions.IsAligned` and `InstantExtensions.AddIntervals` for [`Instant` in the preview](nodatime.md#utc-grid-helpers-preview). `AddIntervals` starts from an aligned timestamp and accepts negative counts. For calendar periods it moves between UTC calendar boundaries, not by a fixed duration. Neither API uses local calendar rules. `IsAligned` accepts any representable timestamp for `NonStandard`, but `AddIntervals` and `FloorTo` require a grid.
 
 ## Bucket Flooring for Aggregation
 

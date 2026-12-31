@@ -20,7 +20,7 @@ Console.WriteLine(net[start.AddHours(1)]); // 8
 
 ## Arithmetic with metadata
 
-Two [views](time-series-types.md#application-metadata) with the same numeric and metadata types support `+`, `-`, `*` and `/`. They require matching granularities and intersect present timestamps. Custom read-only sources must enumerate observations in timestamp order. Results are plain series. Assign properties explicitly with `(load - solar).WithMetadata(new { Label = "Net" })`.
+Two [metadata views](time-series-types.md#application-metadata) with the same numeric and metadata types support `+`, `-`, `*` and `/` in Aion and the [NodaTime preview](nodatime.md#application-metadata-preview). They require matching granularities and intersect present timestamps. Custom read-only sources must enumerate observations in timestamp order. Results are plain series: `TimeSeries<T>` for native views, or `NodaTimeSeries<T>` for NodaTime views. Assign properties explicitly with `(load - solar).WithMetadata(new { Label = "Net" })`.
 
 ## Missing values
 
