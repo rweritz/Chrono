@@ -79,7 +79,7 @@ jobs:
             dotnet pack "$project" --no-build -c Release --output artifacts/packages
           done
 
-      - name: Verify core, NodaTime, combined and Formulas NuGet consumers
+      - name: Verify isolated NuGet consumers
         run: bash scripts/verify-packages.sh
 
       - name: Build Angular

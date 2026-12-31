@@ -1,8 +1,7 @@
-using Aion.Testing;
 using FluentAssertions;
 using System.Numerics;
 
-namespace Aion.Testing.Test;
+namespace Aion.Generation.Test;
 
 public sealed class AionTimeSeriesGeneratorTest
 {
@@ -63,6 +62,8 @@ public sealed class AionTimeSeriesGeneratorTest
             start.AddHours(4));
         first.GetPoints().Should().Equal(walk.Build().GetPoints());
         first.GetPoints().Should().Equal(walk.Build().GetPoints(), "each build restarts the seeded walk");
+        first.GetValues().Select(value => decimal.Round(value, 9)).Should().Equal(
+            100m, 100.672425864m, 99.236055057m, 97.738128215m, 97.829185319m);
     }
 
     [Fact]
@@ -149,7 +150,8 @@ public sealed class AionTimeSeriesGeneratorTest
 
         first.GetPoints().Should().Equal(second.GetPoints());
         first.GetPoints().Should().NotEqual(differentSeed.GetPoints());
-        first.Count.Should().BeGreaterThan(0).And.BeLessThan(12);
+        first.GetPoints().Select(point => point.Timestamp).Should().Equal(
+            start.AddHours(1), start.AddHours(2), start.AddHours(3), start.AddHours(4), start.AddHours(9), start.AddHours(11));
 
         var explicitTimestamps = first.GetPoints().Select(point => point.Timestamp).ToHashSet();
         var missingTimestamp = Enumerable.Range(0, 12)
@@ -360,7 +362,58 @@ public sealed class AionTimeSeriesGeneratorTest
         first.Count.Should().Be(4);
         first.MinDate.Should().Be(start);
         first.MaxDate.Should().Be(start.AddHours(3));
+        first.GetValues().Should().Equal(4.0, 9.0, 3.0, 9.0);
         first.GetPoints().Should().Equal(second.GetPoints());
+    }
+
+    [Fact]
+    public void BranchingASeededBuilderDoesNotChangeItsOriginalConfigurationOrShareItsResults()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var builder = AionTimeSeriesGenerator.For<int>().WithStart(start).WithCount(4).WithSeed(1234);
+        var branch = builder.WithSeed(42);
+
+        builder.Build()[start] = -1;
+
+        builder.Build().GetValues().Should().Equal(4, 9, 3, 9);
+        branch.Build().GetValues().Should().Equal(7, 2, 2, 5);
+    }
+
+    [Fact]
+    public void CompositionKeepsItsOriginalBuildersAndSnapshotsStepLevelsAndSpikes()
+    {
+        var levels = new[] { 0, 2 };
+        var spikes = new[] { (Index: 1, Value: 10) };
+        var steps = TimeSeriesGenerator.StepFunction<int>(Granularity.Hour)
+            .WithStart(DateTimeOffset.UnixEpoch).WithCount(3).WithValues(levels);
+        var impulses = TimeSeriesGenerator.Impulse<int>(Granularity.Hour)
+            .WithStart(DateTimeOffset.UnixEpoch).WithCount(3).WithSpikes(spikes);
+        var composite = TimeSeriesGenerator.Composite(steps, impulses, static (left, right) => left + right);
+
+        levels[0] = 100;
+        spikes[0] = (0, 100);
+        var branch = steps.WithValues(7);
+        var sparse = TimeSeriesGenerator.Sparse(composite);
+        var allMissing = sparse.WithGapProbability(1);
+
+        branch.Build().GetValues().Should().Equal(7, 7, 7);
+        allMissing.Build().Should().BeEmpty();
+        sparse.Build().GetValues().Should().Equal(0, 12, 2);
+        composite.Build().GetValues().Should().Equal(0, 12, 2);
+    }
+
+    [Fact]
+    public void EmptyAndInvalidConfigurationsKeepTheirPublicBehavior()
+    {
+        AionTimeSeriesGenerator.For<int>().Build().Should().BeEmpty();
+        TimeSeriesGenerator.Constant<int>(Granularity.Hour).Build().Should().BeEmpty();
+
+        var step = TimeSeriesGenerator.StepFunction<int>(Granularity.Hour);
+        FluentActions.Invoking(() => step.WithCount(-1)).Should().Throw<ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => step.WithStepLength(0)).Should().Throw<ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => step.WithValues()).Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => step.WithStart(DateTimeOffset.UnixEpoch.AddTicks(1)).WithCount(1).Build())
+            .Should().Throw<ArgumentException>();
     }
 
     [Theory]

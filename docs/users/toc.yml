@@ -14,6 +14,10 @@
   href: aggregation.md
 - name: NodaTime
   href: nodatime.md
+- name: Generating time series
+  href: generation.md
+- name: Testing Aion code
+  href: testing.md
 - name: Application keys
   href: named.md
 - name: Formulas
