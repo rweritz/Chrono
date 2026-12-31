@@ -18,4 +18,6 @@ TimeSeriesAssert.HasCount(series, 3);
 series.Should().HaveGranularity(Granularity.Hour).And.HaveNoGaps();
 ```
 
-Static assertions throw `TimeSeriesAssertionException` on failure. Import `Aion.Testing` for the time-series-specific `Should` extensions.
+Static assertions also accept `IReadOnlyTimeSeries<T>` and do not require a runner or assertion scope.
+They throw `TimeSeriesAssertionException` for failed expectations and argument exceptions for invalid inputs.
+Import `Aion.Testing` for the time-series-specific `Should` extensions.

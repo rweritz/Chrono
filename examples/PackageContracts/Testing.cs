@@ -2,7 +2,22 @@ using Aion;
 using Aion.Testing;
 
 var series = TimeSeries<int>.Create(Granularity.Day);
-series.SetSegment(DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(2), 3);
+var start = DateTimeOffset.UnixEpoch;
+series[start] = 0;
+series[start.AddDays(1)] = 3;
 
 TimeSeriesAssert.HasGranularity(series, expectedGranularity: Granularity.Day);
-series.Should().HaveGranularity(expectedGranularity: Granularity.Day).And.HaveCount(2);
+TimeSeriesAssert.HasCount(series, expectedCount: 2);
+TimeSeriesAssert.HasNoGaps(series);
+TimeSeriesAssert.ValueAt(series, start, 0);
+TimeSeriesAssert.MeanCloseTo(series, expectedMean: 1, tolerance: 0);
+
+try
+{
+    TimeSeriesAssert.HasNoValueAt(series, start);
+    throw new InvalidOperationException("Expected a failure for the stored zero.");
+}
+catch (TimeSeriesAssertionException failure) when (failure.Message.Contains("Actual 0", StringComparison.Ordinal))
+{
+    Console.WriteLine(failure.Message);
+}

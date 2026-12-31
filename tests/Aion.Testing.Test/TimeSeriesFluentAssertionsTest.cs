@@ -5,14 +5,12 @@ namespace Aion.Testing.Test;
 
 public sealed class TimeSeriesFluentAssertionsTest
 {
-    [Theory]
-    [InlineData(double.NaN, 0)]
-    [InlineData(1, double.NaN)]
-    public void StrictLowerBoundRejectsUnorderedComparisons(double value, double threshold)
+    [Fact]
+    public void StrictLowerBoundRejectsAnUnorderedObservation()
     {
         var series = TimeSeries<double>.Create(Granularity.Hour);
-        series[DateTimeOffset.UnixEpoch] = value;
-        Assert.Throws<TimeSeriesAssertionException>(() => TimeSeriesAssert.AllValuesGreaterThan(series, threshold));
+        series[DateTimeOffset.UnixEpoch] = double.NaN;
+        Assert.Throws<TimeSeriesAssertionException>(() => TimeSeriesAssert.AllValuesGreaterThan(series, 0));
     }
 
     [Fact]

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p artifacts
 work=$(mktemp -d "$PWD/artifacts/package-check.XXXXXXXX")
 version=0.0.0-contract
-for package in Aion Aion.NodaTime Aion.Formulas Aion.Testing Aion.Generation Aion.NodaTime.Generation; do
+for package in Aion Aion.NodaTime Aion.Formulas Aion.Testing Aion.NodaTime.Testing Aion.Generation Aion.NodaTime.Generation; do
     dotnet pack "src/$package" -c Release --artifacts-path "$work/build" -o "$work/feed" -p:Version="$version"
 done
 
@@ -21,7 +21,7 @@ cat > "$work/NuGet.Config" <<'EOF'
 </configuration>
 EOF
 
-for example in Native Noda Combined Formulas Testing Generation NodaTimeGeneration GenerationAndTesting; do
+for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation NodaTimeGeneration GenerationAndTesting; do
     project="$work/$example"
     mkdir "$project"
     cp "examples/PackageContracts/$example.cs" "$project/Program.cs"
@@ -34,6 +34,7 @@ for example in Native Noda Combined Formulas Testing Generation NodaTimeGenerati
             Noda) packages=(Aion.NodaTime) ;;
             Combined) packages=(Aion Aion.NodaTime) ;;
             Formulas|Testing|Generation) packages=("Aion.$example") ;;
+            NodaTimeTesting) packages=(Aion.NodaTime.Testing) ;;
             NodaTimeGeneration) packages=(Aion.NodaTime.Generation) ;;
             GenerationAndTesting) packages=(Aion.Generation Aion.Testing) ;;
         esac
@@ -44,7 +45,7 @@ for example in Native Noda Combined Formulas Testing Generation NodaTimeGenerati
     } > "$project/$example.csproj"
     dotnet restore "$project"
     assets="$project/obj/project.assets.json"
-    if [[ $example != Noda && $example != Combined && $example != NodaTimeGeneration ]] &&
+    if [[ $example != Noda && $example != Combined && $example != NodaTimeGeneration && $example != NodaTimeTesting ]] &&
         grep -Eiq '"(Aion\.)?NodaTime[./]' "$assets"; then
         echo "Unexpected NodaTime dependency in native graph" >&2
         exit 1
@@ -54,8 +55,9 @@ for example in Native Noda Combined Formulas Testing Generation NodaTimeGenerati
         echo "Unexpected testing dependency in generation graph" >&2
         exit 1
     fi
-    if [[ $example == Testing ]] && grep -Eiq '"Aion(\.NodaTime)?\.Generation/' "$assets"; then
-        echo "Unexpected generation dependency in testing graph" >&2
+    if [[ $example == Testing || $example == NodaTimeTesting ]] &&
+        grep -Eiq '"(Aion(\.NodaTime)?\.Generation|Microsoft\.NET\.Test\.Sdk|xunit[^"/]*)/' "$assets"; then
+        echo "Unexpected generator or test runner dependency in testing graph" >&2
         exit 1
     fi
     dotnet run --no-restore -c Release --project "$project"

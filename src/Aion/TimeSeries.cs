@@ -357,6 +357,8 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         : UsesCalendarGrid ? CalendarRuns()
         : throw new NotSupportedException("Run boundaries require a regular grid.");
 
+    internal static bool SameRunValue(T left, T right) => AdaptiveBlock<T>.SameValue(left, right);
+
     private IEnumerable<TimeSeriesRun<T>> GridRuns()
     {
         long start = 0, end = 0;
@@ -370,7 +372,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
                 long slot = (number << 6) + offset;
                 var value = block.Read(offset);
                 int length = block.RunLengthAt(offset);
-                if (!active || slot != end || !AdaptiveBlock<T>.SameValue(current, value))
+                if (!active || slot != end || !SameRunValue(current, value))
                 {
                     if (active)
                         yield return new(PeriodGeometry.FromSlot(start, Granularity), PeriodGeometry.FromSlot(end, Granularity), current);
