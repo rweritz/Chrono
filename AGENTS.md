@@ -47,7 +47,7 @@ All regular profiles use explicit observations. A point assignment writes one va
 
 ## Conventions
 
-- **Namespaces**: `Aion` (core), `Aion.Formulas`, `Aion.NodaTime`
+- **Namespaces**: `Aion` (core), `Aion.Formulas`, `Aion.NodaTime`, `Aion.EntityFrameworkCore.PostgreSQL`
 - **Private fields**: underscore-prefixed (`_keys`, `_values`, `_reference`)
 - **Test classes**: named `[ClassName]Test`; use xUnit `[Fact]` with FluentAssertions
 - **Custom assertions**: `TimeSeriesAssertions<T>` in `Aion.Testing` supports `series.Should()` on `TimeSeries<T>` and `IReadOnlyTimeSeries<T>`

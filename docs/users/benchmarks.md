@@ -42,3 +42,26 @@ Without arguments the project runs every BenchmarkDotNet scenario. Filters can a
 | `RunAggregationBenchmarks` | Hourly and daily rollups over runs of 1, 32 or 960 slots |
 
 The older arithmetic, sorted-array and run-aggregation reports in the benchmark folder describe previous APIs. Their inputs and environments differ from the current matrix.
+
+## Compare PostgreSQL storage layouts (preview)
+
+Use the .NET 10 SDK and a PostgreSQL 14+ server with LZ4 support. On a disposable benchmark server, set `AION_BENCH_POSTGRES` in the process environment to an Npgsql connection string for an existing administrative database (such as `postgres`). The account needs `CREATEDB`. Supply credentials outside the command line; BenchmarkDotNet inherits the variable.
+
+```bash
+dotnet run --project benchmarks/Aion.PostgreSQL.Benchmark -c Release -- --verify
+dotnet run --project benchmarks/Aion.PostgreSQL.Benchmark -c Release -- --filter '*'
+```
+
+`--verify` checks persistence behavior without timing. Add `--job Dry` to the benchmark command to smoke-test all ten cases; use the default job for comparisons. The standalone project leaves the in-memory benchmark suite independent of PostgreSQL.
+
+Both layouts use the same UTC five-minute series: 16,512 slots with every fourth slot absent, yielding 12,384 observations. Each reported time is for the entire operation:
+
+| Workload | What one invocation measures |
+| --- | --- |
+| Bulk save | Save the whole series under an ID not currently stored |
+| Range read | Read a half-open one-day window crossing a chunk boundary (216 observations) |
+| Full read | Load all 12,384 observations |
+| Single-point update | Replace one existing observation |
+| Repeated appends | Append 64 consecutive observations, using a separate awaited one-point upsert per observation |
+
+Each case creates its own uniquely named `aion_bench_…` database, uses the public persistence methods, and drops the database on cleanup. Fixture creation, seeding and resets are outside timing; write iterations start with the same logical data. If a run is forcibly terminated, it may leave its database behind. These are warm-server workload timings, not cold reads or disk/WAL measurements. Compare layouts for the same workload on the same quiet server.
