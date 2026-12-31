@@ -9,7 +9,8 @@
             "Aion.NodaTime/Aion.NodaTime.csproj",
             "Aion.Formulas/Aion.Formulas.csproj",
             "Aion.Testing/Aion.Testing.csproj",
-            "Aion.NodaTime.Testing/Aion.NodaTime.Testing.csproj"
+            "Aion.NodaTime.Testing/Aion.NodaTime.Testing.csproj",
+            "Aion.EntityFrameworkCore.PostgreSQL/Aion.EntityFrameworkCore.PostgreSQL.csproj"
           ]
         }
       ],

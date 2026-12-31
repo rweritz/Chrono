@@ -52,6 +52,10 @@ public sealed partial class TimeSeries<T>
 
     internal TimeSeries<T> Snapshot() => new(this);
 
+    internal static TimeSeries<T> RestoreWithCalendar(Granularity granularity, TimeSeriesProfile profile,
+        SeriesCalendar? calendar, bool isUtcRollup) =>
+        new(granularity, profile, 0, calendar) { IsUtcRollup = isUtcRollup };
+
     private DateTimeOffset? NextBoundary(DateTimeOffset aligned)
     {
         foreach (var next in Calendar!.Boundaries(aligned, Granularity))

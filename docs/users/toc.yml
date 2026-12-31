@@ -22,6 +22,8 @@
   href: named.md
 - name: Formulas
   href: formulas.md
+- name: PostgreSQL storage (preview)
+  href: postgresql.md
 - name: Workbench
   href: workbench.md
 - name: Workbench operations

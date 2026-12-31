@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Aion.EntityFrameworkCore.PostgreSQL</RootNamespace>
+        <PackageId>Aion.EntityFrameworkCore.PostgreSQL</PackageId>
+        <Version>0.1.0</Version>
+        <Authors>rweritz</Authors>
+        <Description>Store Aion time series in PostgreSQL through a consumer's EF Core context.</Description>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageProjectUrl>https://github.com/rweritz/aion</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/rweritz/aion</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageTags>timeseries;time-series;postgresql;efcore;dotnet</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\Aion\Aion.csproj" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+        <None Update="README.md" Pack="true" PackagePath="\" />
+    </ItemGroup>
+</Project>
