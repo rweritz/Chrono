@@ -6,6 +6,27 @@ public class TimeSeriesMetadataTest
 {
     private static readonly DateTimeOffset _at = DateTimeOffset.UnixEpoch;
 
+    [Theory]
+    [InlineData("North meter / 1")]
+    [InlineData("Rate")]
+    [InlineData("_rate")]
+    [InlineData("1rate")]
+    [InlineData("rate-1")]
+    [InlineData("raté")]
+    public void ApplicationKeysCanIndexLiveViews(string key)
+    {
+        var data = TimeSeries<decimal>.Create(Granularity.Day);
+        var meter = data.WithMetadata(new { DeviceId = key, DisplayName = "Rate" });
+        var byDevice = new Dictionary<string, IReadOnlyTimeSeries<decimal>>
+        {
+            [meter.Metadata.DeviceId] = meter
+        };
+        data[_at] = 2.5m;
+
+        byDevice[key].Granularity.Should().Be(Granularity.Day);
+        byDevice[key][_at].Should().Be(2.5m);
+    }
+
     [Fact]
     public void IndependentViewsShareLiveDataAndRetainTheSuppliedProperties()
     {

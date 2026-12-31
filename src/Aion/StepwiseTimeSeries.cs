@@ -32,25 +32,19 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     internal TimeSeries<T> Storage { get; }
     private readonly T _initialValue;
 
-    /// <summary>Fills the inclusive logical range with the initial value on the specified UTC grid.</summary>
-    public StepwiseTimeSeries(Granularity granularity, DateTimeOffset logicalRangeStart, DateTimeOffset logicalRangeEnd,
-        T initialValue, AlignMode alignMode = AlignMode.Strict)
-        : this(granularity, logicalRangeStart.UtcTicks, logicalRangeEnd.UtcTicks, initialValue, alignMode) { }
-
     /// <summary>Fills the inclusive range using elapsed UTC slots through the hour and strict local boundaries thereafter.</summary>
-    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public StepwiseTimeSeries(Granularity granularity, DateTimeOffset logicalRangeStart, DateTimeOffset logicalRangeEnd,
-        T initialValue, AlignMode alignMode = AlignMode.Strict, TimeZoneInfo? timeZone = null)
-        : this(granularity, logicalRangeStart.UtcTicks, logicalRangeEnd.UtcTicks, initialValue, alignMode,
+        T initialValue, TimeZoneInfo? timeZone = null)
+        : this(granularity, logicalRangeStart.UtcTicks, logicalRangeEnd.UtcTicks, initialValue,
             NativeCalendar.For(timeZone)) { }
 
     internal StepwiseTimeSeries(Granularity granularity, long logicalRangeStart, long logicalRangeEnd,
-        T initialValue, AlignMode alignMode, SeriesCalendar? calendar = null)
+        T initialValue, SeriesCalendar? calendar = null)
     {
         if (granularity == Granularity.NonStandard)
             throw new NotSupportedException("Bounded coverage requires a regular grid.");
 
-        Storage = new(granularity, TimeSeriesProfile.MemoryEfficient, alignMode, 0, calendar);
+        Storage = new(granularity, TimeSeriesProfile.MemoryEfficient, 0, calendar);
         var first = Storage.KeyFromTicks(logicalRangeStart);
         var last = Storage.KeyFromTicks(logicalRangeEnd);
         if (last < first)
@@ -105,8 +99,6 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
 
     /// <inheritdoc/>
     public Granularity Granularity => Storage.Granularity;
-    /// <summary>Alignment of reads and writes.</summary>
-    public AlignMode AlignMode => Storage.AlignMode;
     /// <summary>Storage strategy of the covered grid.</summary>
     public TimeSeriesProfile Profile => Storage.Profile;
     /// <inheritdoc/>

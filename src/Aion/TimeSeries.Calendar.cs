@@ -36,7 +36,7 @@ public sealed partial class TimeSeries<T>
         _sorted = sorted;
         Calendar = calendar;
         if (granularity != Granularity.NonStandard)
-            _grid = new(granularity, AlignMode.Strict);
+            _grid = new(granularity);
     }
 
     private TimeSeries(TimeSeries<T> source)

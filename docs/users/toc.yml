@@ -14,7 +14,7 @@
   href: aggregation.md
 - name: NodaTime
   href: nodatime.md
-- name: Named series
+- name: Application keys
   href: named.md
 - name: Formulas
   href: formulas.md

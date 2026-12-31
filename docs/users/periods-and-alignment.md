@@ -4,9 +4,9 @@ Read `series.Granularity` to identify the observation grid in both timestamp API
 
 See the [Granularity reference](xref:Aion.Granularity) for the complete list.
 
-The tables below describe the default UTC grid. Supply `timeZone:` to a factory or bounded constructor to use the [local calendar](aggregation.md#local-calendars-and-reusable-plans) from half-days onward. Local grids require strict alignment and reject `AlignMode.Truncate`. A Berlin daily series accepts both 2026-03-28 23:00Z and 2026-03-29 22:00Z as consecutive starts. Advance by local calendar boundaries instead of adding 24 hours.
+The tables below describe the default UTC grid. Supply `timeZone:` to a factory or bounded constructor to use the [local calendar](aggregation.md#local-calendars-and-reusable-plans) from half-days onward. A Berlin daily series accepts both 2026-03-28 23:00Z and 2026-03-29 22:00Z as consecutive starts. Advance by local calendar boundaries instead of adding 24 hours.
 
-Through the hour, alignment and truncation always use elapsed UTC time. Even with a fractional offset, hourly slots start on the UTC hour.
+Through the hour, alignment always uses elapsed UTC time. Even with a fractional offset, hourly slots start on the UTC hour.
 
 ## Fixed vs Calendar Periods
 
@@ -79,9 +79,28 @@ series[new DateTimeOffset(2024, 1, 1, 12, 0, 0, TimeSpan.Zero)] = 1.0;
 series[new DateTimeOffset(2024, 1, 1, 12, 30, 0, TimeSpan.Zero)] = 2.0;
 ```
 
-Pass `new TimeSeriesOptions { AlignMode = AlignMode.Truncate }` to `Create` to floor point inputs and both segment boundaries. The default `AlignMode.Strict` rejects off-grid inputs. A segment must still have a positive width after truncation.
+## Migrating to explicit flooring
 
-`TimeSeries<double>.CreateIrregular()` is equivalent to `TimeSeries<double>.Create(Granularity.NonStandard)`. It preserves exact UTC ticks. Truncation requires a grid and is rejected for irregular data.
+The preview removes `AlignMode` from both timestamp packages. This is a source and binary break. Remove explicit `AlignMode.Strict` arguments, option initializers and mode properties from custom implementations. Upgrade the packages together and rebuild callers. Regular series require aligned timestamps for reads (including `TryGetValue`), writes, removals, bounded construction and both segment endpoints.
+
+If you used `AlignMode.Truncate`, call `FloorTo` at each input where you want the containing UTC slot. It returns the latest boundary at or before the timestamp. A `DateTimeOffset` result has zero offset.
+
+```csharp
+using Aion;
+
+var hourly = TimeSeries<double>.Create(Granularity.Hour);
+var start = DateTimeOffset.UnixEpoch.AddHours(10).AddMinutes(37);
+var end = start.AddHours(2);
+hourly[start.FloorTo(Granularity.Hour)] = 42; // 10:00 UTC
+var value = hourly[DateTimeOffset.UnixEpoch.AddHours(10)];
+hourly.SetSegment(start.FloorTo(Granularity.Hour), end.FloorTo(Granularity.Hour), 7);
+```
+
+The example fills 10:00 and 11:00. The end is exclusive and must still follow the start after flooring. Assignments to the same slot overwrite earlier values. To combine several observations, retain their original timestamps and use [aggregation](aggregation.md).
+
+For `Instant`, import `Aion.NodaTime` and use the same `timestamp.FloorTo(Granularity.Hour)` syntax. Aion rejects instants outside UTC years 1 through 9999 or containing fractional 100-nanosecond ticks before flooring. Both extensions always use UTC. For local calendar series, supply the actual local boundaries.
+
+`TimeSeries<double>.CreateIrregular()` is equivalent to `TimeSeries<double>.Create(Granularity.NonStandard)`. It preserves exact UTC ticks. Calling `FloorTo(Granularity.NonStandard)` throws `NotSupportedException` because there is no grid.
 
 Use `GranularityGrid.IsAligned`, `GranularityGrid.FloorToBucket` and `GranularityGrid.AddIntervals` to check boundaries and advance timestamps on canonical UTC grids.
 
@@ -100,4 +119,4 @@ var ts = new DateTimeOffset(2024, 3, 15, 14, 30, 0, TimeSpan.Zero);
 // Year     → 2024-01-01T00:00:00Z
 ```
 
-For fixed-length periods, truncation uses the same UTC anchor and duration as slot validation. Weekly flooring therefore always returns Monday at 00:00 UTC, including for dates before the 1970 anchor.
+For fixed-length periods, flooring uses the same UTC anchor and duration as slot validation. Weekly flooring therefore always returns Monday at 00:00 UTC, including for dates before the 1970 anchor.

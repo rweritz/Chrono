@@ -6,9 +6,9 @@ namespace Aion.Formulas.Test;
 
 public sealed class FormulaRollupTest
 {
-    private static readonly SeriesDescriptor _a = new(Guid.NewGuid(), "a", "A", "m", Granularity.Hour);
-    private static readonly SeriesDescriptor _b = new(Guid.NewGuid(), "b", "B", "m", Granularity.Hour);
-    private static readonly FormulaEngine _engine = new(new SeriesCatalog([_a, _b]));
+    private static readonly FormulaBinding _a = new(Guid.NewGuid(), "a", Granularity.Hour, "m");
+    private static readonly FormulaBinding _b = new(Guid.NewGuid(), "b", Granularity.Hour, "m");
+    private static readonly FormulaEngine _engine = FormulaEngine.FromBindings([_a, _b], checkUnits: true);
     private static readonly DateTime _start = new(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private static FormulaPoint P(int hour, double value) => new(_start.AddHours(hour), value);
@@ -130,8 +130,8 @@ public sealed class FormulaRollupTest
     [Fact]
     public void RejectsIrregularInputsAndReportsOverflowAtTheContributingPoint()
     {
-        var irregular = new SeriesDescriptor(_a.Id, "a", "A", "m", Granularity.NonStandard);
-        Assert.Throws<FormulaException>(() => new FormulaEngine(new SeriesCatalog([irregular])).Compile("count(a, 1h)"));
+        var irregular = new FormulaBinding(_a.Id, "a", Granularity.NonStandard, "m");
+        Assert.Throws<FormulaException>(() => FormulaEngine.FromBindings([irregular], checkUnits: true).Compile("count(a, 1h)"));
         var diagnostic = Assert.Throws<FormulaException>(() =>
             Run("sum(a, 1d)", [P(0, double.MaxValue), P(8, double.MaxValue)])).Diagnostic;
         (diagnostic.At, diagnostic.Start, diagnostic.Length).Should().Be((P(8, 0).Timestamp.UtcDateTime, 0, 3));

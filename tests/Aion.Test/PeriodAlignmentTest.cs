@@ -66,36 +66,36 @@ public class PeriodAlignmentTest
     }
 
     [Fact]
-    public void WeeklyPeriods_ShouldRoundTripAndTruncateBeforeTheEpoch()
+    public void WeeklyPeriods_ShouldRoundTripAndFloorBeforeTheEpoch()
     {
         var mondayBeforeEpoch = new DateTimeOffset(1969, 12, 29, 0, 0, 0, TimeSpan.Zero);
         var sundayBeforeEpoch = new DateTimeOffset(1970, 1, 4, 23, 59, 59, TimeSpan.Zero);
         var strict = TimeSeries<int>.Create(Granularity.Week);
-        var truncate = TimeSeries<int>.Create(Granularity.Week, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
+        var floored = TimeSeries<int>.Create(Granularity.Week);
 
         strict[mondayBeforeEpoch] = 3;
-        truncate[sundayBeforeEpoch] = 5;
+        floored[sundayBeforeEpoch.FloorTo(Granularity.Week)] = 5;
 
         strict.GetPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(mondayBeforeEpoch);
-        truncate.GetPoints().Should().ContainSingle()
+        floored.GetPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(mondayBeforeEpoch);
     }
 
     [Fact]
-    public void CalendarPeriods_ShouldRoundTripAndTruncateBeforeTheEpoch()
+    public void CalendarPeriods_ShouldRoundTripAndFloorBeforeTheEpoch()
     {
         var quarterBeforeEpoch = new DateTimeOffset(1969, 10, 1, 0, 0, 0, TimeSpan.Zero);
         var timestampBeforeEpoch = new DateTimeOffset(1969, 12, 31, 23, 59, 59, TimeSpan.Zero);
         var strict = TimeSeries<int>.Create(Granularity.QuaterYear);
-        var truncate = TimeSeries<int>.Create(Granularity.QuaterYear, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
+        var floored = TimeSeries<int>.Create(Granularity.QuaterYear);
 
         strict[quarterBeforeEpoch] = 3;
-        truncate[timestampBeforeEpoch] = 5;
+        floored[timestampBeforeEpoch.FloorTo(Granularity.QuaterYear)] = 5;
 
         strict.GetPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(quarterBeforeEpoch);
-        truncate.GetPoints().Should().ContainSingle()
+        floored.GetPoints().Should().ContainSingle()
             .Which.Timestamp.Should().Be(quarterBeforeEpoch);
     }
 

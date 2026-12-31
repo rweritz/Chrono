@@ -5,7 +5,6 @@
   <Project Path="tests/Aion.Testing.Test/Aion.Testing.Test.csproj" />
   <Project Path="tests/Aion.NodaTime.Test/Aion.NodaTime.Test.csproj" />
   <Project Path="tests/Aion.Test/Aion.Test.csproj" />
-  <Project Path="tests/Aion.Named.Test/Aion.Named.Test.csproj" />
   <Project Path="tests/Aion.Formulas.Test/Aion.Formulas.Test.csproj" />
   <Project Path="src/Aion.Testing/Aion.Testing.csproj" />
   <Project Path="src/Aion.NodaTime/Aion.NodaTime.csproj" />

@@ -68,17 +68,16 @@ internal static class PeriodGeometry
             $"Timestamp {new DateTimeOffset(timestamp, TimeSpan.Zero):O} is not aligned to the canonical UTC grid for {granularity}.",
             parameterName);
 
-    /// <summary>Cached UTC addressing for a series with a single granularity and alignment mode.</summary>
+    /// <summary>Cached UTC addressing for a series with a single granularity.</summary>
     internal readonly struct SlotGrid
     {
         private readonly long _ticks;
         private readonly long _origin;
         private readonly int _months;
 
-        public SlotGrid(Granularity granularity, AlignMode alignMode)
+        public SlotGrid(Granularity granularity)
         {
             Granularity = granularity;
-            AlignMode = alignMode;
             if (TryGetFixedTicks(granularity, out _ticks))
                 _origin = GetAnchorUtcTicks(granularity);
             else if (!TryGetCalendarMonths(granularity, out _months))
@@ -86,55 +85,46 @@ internal static class PeriodGeometry
         }
 
         public Granularity Granularity { get; }
-        public AlignMode AlignMode { get; }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public long ToSlot(DateTimeOffset timestamp) => ToSlot(timestamp.UtcTicks);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public long ToSlot(long utcTicks) => _ticks != 0
-            ? FixedPeriodIndex(utcTicks, Granularity, AlignMode, _origin, _ticks)
-            : CalendarSlotIndex(utcTicks, Granularity, AlignMode, _months);
+            ? FixedPeriodIndex(utcTicks, Granularity, _origin, _ticks)
+            : CalendarSlotIndex(utcTicks, Granularity, _months);
+
+        // Aggregation and run limits need the containing slot even between grid lines.
+        public long FloorSlot(DateTimeOffset timestamp) => _ticks != 0
+            ? DivideWithPositiveRemainder(timestamp.UtcTicks - _origin, _ticks).Quotient
+            : DivideWithPositiveRemainder(MonthsSinceEpoch(timestamp.ToUniversalTime()), _months).Quotient;
 
         public long UtcTicksFromSlot(long slot) => _ticks != 0
             ? checked(_origin + slot * _ticks)
             : CalendarTicksFromSlot(slot, _months);
     }
 
-    public static long ToSlot(DateTimeOffset timestamp, Granularity granularity)
-    {
-        if (TryGetFixedTicks(granularity, out var ticks))
-            return FixedPeriodIndex(timestamp.UtcTicks, granularity, AlignMode.Strict, GetAnchorUtcTicks(granularity), ticks);
-
-        if (TryGetCalendarMonths(granularity, out var months))
-            return CalendarSlotIndex(timestamp.UtcTicks, granularity, AlignMode.Strict, months);
-
-        throw new NotSupportedException($"Granularity {granularity} does not have canonical slots.");
-    }
+    public static long ToSlot(DateTimeOffset timestamp, Granularity granularity) =>
+        new SlotGrid(granularity).ToSlot(timestamp);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static long FixedPeriodIndex(long timestamp, Granularity granularity, AlignMode mode, long origin, long ticks)
+    private static long FixedPeriodIndex(long timestamp, Granularity granularity, long origin, long ticks)
     {
         var slot = Math.DivRem(timestamp - origin, ticks, out var remainder);
-        if (remainder == 0)
-            return slot;
-        if (mode != AlignMode.Truncate)
+        if (remainder != 0)
             ThrowMisaligned(timestamp, granularity, nameof(timestamp));
-
-        // Integer division rounds toward zero. Truncation needs the earlier boundary.
-        return remainder < 0 ? slot - 1 : slot;
+        return slot;
     }
 
-    private static long CalendarSlotIndex(long timestamp, Granularity granularity, AlignMode mode, int months)
+    private static long CalendarSlotIndex(long timestamp, Granularity granularity, int months)
     {
         var utc = new DateTime(timestamp, DateTimeKind.Utc);
         var month = (utc.Year - _epochYear) * 12 + utc.Month - 1;
         var slot = Math.DivRem(month, months, out var remainder);
-        if (mode != AlignMode.Truncate &&
-            (remainder != 0 || utc.Day != 1 || utc.TimeOfDay != TimeSpan.Zero))
+        if (remainder != 0 || utc.Day != 1 || utc.TimeOfDay != TimeSpan.Zero)
             ThrowMisaligned(timestamp, granularity, nameof(timestamp));
 
-        return remainder < 0 ? slot - 1 : slot;
+        return slot;
     }
 
     // Express target slot zero in source slots. Weeks start on Monday, four

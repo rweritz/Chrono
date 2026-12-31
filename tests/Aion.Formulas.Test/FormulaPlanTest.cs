@@ -28,10 +28,10 @@ public sealed class FormulaPlanTest
     [InlineData(MissingValuePolicy.Throw, "87DFD09DE57C7BC53A2B53967D6B59EA76A6A8384150A11E22D9E391B285A7D8")]
     public void CompilesAndEvaluatesVersionOnePlansWithoutChangingTheirIdentity(MissingValuePolicy policy, string hash)
     {
-        var engine = new FormulaEngine(new SeriesCatalog([
-            new(_load, "load", "Load", "kW", Granularity.Hour),
-            new(_solar, "solar", "Solar", "kW", Granularity.Hour)
-        ]));
+        var engine = FormulaEngine.FromBindings([
+            new(_load, "load", Granularity.Hour, "kW"),
+            new(_solar, "solar", Granularity.Hour, "kW")
+        ], checkUnits: true);
         var compiled = engine.Compile("sum(-solar + load * 2, 1d)", new FormulaOptions(policy));
         compiled.CanonicalJson.Should().Be(SavedPlan);
         Convert.ToHexString(compiled.Hash).Should().Be(hash);
@@ -95,6 +95,32 @@ public sealed class FormulaPlanTest
         source.Token.Should().Be(cancellation.Token);
         source.BatchesRead.Should().Be(2);
         source.Closed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CheckedPlanRestoredAfterRenameMatchesLiveInputs()
+    {
+        var original = FormulaEngine.FromBindings([
+            new(_load, "load", Granularity.Hour, "kW"),
+            new(_solar, "solar", Granularity.Hour, "kW")
+        ], checkUnits: true).Compile("load - solar");
+        var load = TimeSeries<double>.Create(Granularity.Hour);
+        var solar = TimeSeries<double>.Create(Granularity.Hour);
+        load[_start] = 5;
+        solar[_start] = 3;
+        var engine = new FormulaEngine(checkUnits: true);
+        engine.Register(new FormulaBinding(_load, "heat", load.Granularity, "kW"), load);
+        engine.Register(new FormulaBinding(_solar, "roof", solar.Granularity, "kW"), solar);
+        var renamed = engine.Compile("heat - roof");
+        renamed.Hash.Should().Equal(original.Hash);
+
+        var restored = FormulaEngine.Restore(original.CanonicalJson, original.MissingValuePolicy);
+        var source = new Source(Batch([new(_start, 5)], [new(_start, 3)]));
+        var points = new List<Point>();
+        await foreach (var point in FormulaEngine.EvaluateAsync(restored, source))
+            points.Add(point);
+        points.Should().Equal(engine.Evaluate(renamed).GetPoints());
+        points.Single().Value.Should().Be(2);
     }
 
     [Fact]

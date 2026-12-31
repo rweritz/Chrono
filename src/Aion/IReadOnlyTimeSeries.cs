@@ -7,8 +7,6 @@ public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
 {
     /// <summary>The observation grid, or NonStandard for exact irregular instants.</summary>
     Granularity Granularity { get; }
-    /// <summary>Timestamp alignment, strict by default.</summary>
-    AlignMode AlignMode => AlignMode.Strict;
     /// <summary>Preferred storage for a copy.</summary>
     TimeSeriesProfile Profile => TimeSeriesProfile.Performance;
     /// <summary>UTC by default. Null when the retained rules have no native zone.</summary>
@@ -28,8 +26,10 @@ public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
     /// <exception cref="ArgumentException">The local timestamp cannot be represented exactly.</exception>
     DateTimeOffset MaxDate { get; }
     /// <summary>Returns true for a present observation. Missing timestamps yield false and zero.</summary>
+    /// <exception cref="ArgumentException">The timestamp is off the regular grid.</exception>
     bool TryGetValue(DateTimeOffset timestamp, out T value);
     /// <summary>Reads a single observation. Missing timestamps throw KeyNotFoundException.</summary>
+    /// <exception cref="ArgumentException">The timestamp is off the regular grid.</exception>
     T this[DateTimeOffset timestamp] { get; }
     /// <summary>Enumerates observations in instant order with the series offset at each instant.
     /// Throws ArgumentException if a local timestamp cannot be represented exactly.</summary>

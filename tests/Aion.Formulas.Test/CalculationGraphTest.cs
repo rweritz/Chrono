@@ -28,16 +28,18 @@ public sealed class CalculationGraphTest
     [Fact]
     public void ReplacingAnEarlierDefinitionCanReorderThePlanWithoutRebindingConsumers()
     {
-        var catalog = new SeriesCatalog<double>();
+        var engine = new FormulaEngine(checkUnits: true);
         var data = TimeSeries<double>.Create(Granularity.Hour);
         data[_at] = 4;
-        catalog.Add("load", "Load", "kW", data);
-        var graph = new CalculationGraph(catalog);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", data.Granularity, "kW"), data);
+        var graph = new CalculationGraph(engine);
         var first = graph.Define("first", "load + 1");
         var total = graph.Define("total", "first + load");
         var later = graph.Define("later", "load * 2");
 
-        graph.Define("first", "later + 1").Should().Be(first);
+        first.Unit.Should().Be("kW");
+        first.Granularity.Should().Be(Granularity.Hour);
+        graph.Define("first", "later + 1").Should().BeSameAs(first);
         graph.Plan().Should().Equal(later, first, total);
         var results = graph.Calculate();
         results.Keys.Should().BeEquivalentTo("first", "total", "later");
@@ -50,10 +52,10 @@ public sealed class CalculationGraphTest
     [Fact]
     public void AffectedPlanIncludesEachConsumerOnceAndSkipsIndependentBranches()
     {
-        var catalog = new SeriesCatalog<double>();
-        var load = catalog.Add("load", "Load", "kW", TimeSeries<double>.Create(Granularity.Hour));
-        catalog.Add("solar", "Solar", "kW", TimeSeries<double>.Create(Granularity.Hour));
-        var graph = new CalculationGraph(catalog);
+        var load = new FormulaBinding(Guid.NewGuid(), "load", Granularity.Hour, "kW");
+        var solar = new FormulaBinding(Guid.NewGuid(), "solar", Granularity.Hour, "kW");
+        var engine = FormulaEngine.FromBindings([load, solar], checkUnits: true);
+        var graph = new CalculationGraph(engine);
         var first = graph.Define("first", "load + 1");
         var second = graph.Define("second", "load + solar");
         graph.Define("independent", "solar * 2");
@@ -69,27 +71,31 @@ public sealed class CalculationGraphTest
         graph.PlanAffected([load.Id]).Should().Equal(second, total);
     }
 
-    [Fact]
-    public void AddedSourcesCannotSilentlyShadowDerivedSeries()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AddedSourcesCannotSilentlyShadowDerivedSeries(bool duplicateId)
     {
-        var catalog = new SeriesCatalog<double>();
+        var engine = new FormulaEngine(checkUnits: true);
         var data = TimeSeries<double>.Create(Granularity.Hour);
-        catalog.Add("load", "Load", "kW", data);
-        var graph = new CalculationGraph(catalog);
-        graph.Define("net", "load + 1");
-        catalog.Add("net", "New source", "kW", data);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", data.Granularity, "kW"), data);
+        var graph = new CalculationGraph(engine);
+        var net = graph.Define("net", "load + 1");
+        var conflict = new FormulaBinding(duplicateId ? net.Id : Guid.NewGuid(),
+            duplicateId ? "other" : "net", data.Granularity, "kW");
+        engine.Register(conflict, data);
         Assert.Throws<InvalidOperationException>(() => graph.Calculate());
     }
 
     [Fact]
     public void InvalidEditsLeaveTheCurrentGraphIntact()
     {
-        var catalog = new SeriesCatalog<double>();
+        var engine = new FormulaEngine(checkUnits: true);
         var data = TimeSeries<double>.Create(Granularity.Hour);
         data[_at] = 2;
-        catalog.Add("load", "Load", "kW", data);
-        catalog.Add("price", "Price", "USD", TimeSeries<double>.Create(Granularity.Hour));
-        var graph = new CalculationGraph(catalog);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", data.Granularity, "kW"), data);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "price", data.Granularity, "USD"), data);
+        var graph = new CalculationGraph(engine);
         graph.Define("first", "load + 1");
         graph.Define("second", "first * 2");
 

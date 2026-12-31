@@ -12,7 +12,7 @@ Welcome to the Aion time series library documentation. Aion provides high-perfor
 6. [Testing Aion Code](testing.md) — deterministic test data generators and assertion helpers from `Aion.Testing`
 7. [Benchmarks](benchmarks.md) — performance characteristics, results, and guidance
 8. [Choosing a Profile](choosing-a-time-series.md) — benchmark-informed storage selection by workload shape
-9. [Named series](named.md) — register numeric data and look up metadata by name or ID
+9. [Application keys](named.md) — index live views and choose formula aliases
 10. [Formulas](formulas.md) — evaluate expressions and plan dependent calculations
 11. [Aion Workbench](workbench.md) — import CSV data, compare versions and save formulas in a local workspace
 12. [NodaTime](nodatime.md) — instants, zone rules, shared views and copies

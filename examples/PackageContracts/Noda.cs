@@ -8,6 +8,8 @@ var start = zone.AtStartOfDay(date).ToInstant();
 var end = zone.AtStartOfDay(date + Period.FromDays(1)).ToInstant();
 var readings = NodaTimeSeries<decimal>.Create(granularity: Granularity.Hour, timeZone: zone);
 readings.SetSegment(start, end, 1m);
+if (readings[start.PlusTicks(1).FloorTo(granularity: Granularity.Hour)] != 1m)
+    throw new Exception("Unexpected hourly reading.");
 var plan = readings.CreateAggregationPlan(targetGranularity: Granularity.Day);
 var totals = readings.Sum(plan);
 var point = totals.GetZonedPoints().Single();

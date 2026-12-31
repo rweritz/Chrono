@@ -15,8 +15,6 @@ public sealed class AggregationPlan
 
     /// <summary>Required input granularity.</summary>
     public Granularity SourceGranularity { get; }
-    /// <summary>Required input alignment.</summary>
-    public AlignMode AlignMode { get; }
     /// <summary>First included observation in UTC, or null for an empty window.</summary>
     public DateTimeOffset? MinDate { get; }
     /// <summary>Last included observation in UTC, or null for an empty window.</summary>
@@ -28,7 +26,7 @@ public sealed class AggregationPlan
     /// <summary>Provider rule version when available.</summary>
     public string? CalendarVersion => Calendar?.Version;
 
-    private AggregationPlan(Granularity source, AlignMode alignment, SeriesCalendar? sourceCalendar,
+    private AggregationPlan(Granularity source, SeriesCalendar? sourceCalendar,
         DateTimeOffset? min, DateTimeOffset? max, Granularity target, SeriesCalendar? calendar)
     {
         if (target == Granularity.NonStandard || !Enum.IsDefined(target))
@@ -40,7 +38,6 @@ public sealed class AggregationPlan
             throw new InvalidOperationException("The requested grid could split existing calendar buckets.");
 
         SourceGranularity = source;
-        AlignMode = alignment;
         _sourceCalendar = sourceCalendar;
         MinDate = min;
         MaxDate = max;
@@ -55,7 +52,7 @@ public sealed class AggregationPlan
         }
 
         bool ticks = source == Granularity.NonStandard || (sourceCalendar is not null && source >= Granularity.HalfDay);
-        var grid = ticks ? default : new PeriodGeometry.SlotGrid(source, AlignMode.Truncate);
+        var grid = ticks ? default : new PeriodGeometry.SlotGrid(source);
         var buckets = new List<Bucket>();
         foreach (var boundary in Calendar.Boundaries(min.Value, target))
         {
@@ -68,7 +65,7 @@ public sealed class AggregationPlan
             long key = boundary.UtcTicks;
             if (!ticks)
             {
-                key = grid.ToSlot(boundary);
+                key = grid.FloorSlot(boundary);
                 if (PeriodGeometry.FromSlot(key, source) < boundary)
                     key++; // First slot on or after a fractional offset boundary.
             }
@@ -81,7 +78,7 @@ public sealed class AggregationPlan
         where T : struct, INumber<T>
     {
         RequireCompatibleRollup(source, calendar);
-        return new(source.Granularity, source.AlignMode, source.Calendar,
+        return new(source.Granularity, source.Calendar,
             source.Count == 0 ? null : new(source.MinUtcTicks, TimeSpan.Zero),
             source.Count == 0 ? null : new(source.MaxUtcTicks, TimeSpan.Zero), targetGranularity, calendar);
     }
@@ -96,7 +93,7 @@ public sealed class AggregationPlan
     internal void Validate<T>(TimeSeries<T> source) where T : struct, INumber<T>
     {
         RequireCompatibleRollup(source, Calendar);
-        if (SourceGranularity != source.Granularity || AlignMode != source.AlignMode ||
+        if (SourceGranularity != source.Granularity ||
             !SeriesCalendar.Compatible(_sourceCalendar, source.Calendar) ||
             (source.Count == 0 ? MinDate.HasValue
                 : MinDate?.UtcTicks != source.MinUtcTicks || MaxDate?.UtcTicks != source.MaxUtcTicks))

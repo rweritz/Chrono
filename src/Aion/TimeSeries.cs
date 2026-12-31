@@ -14,32 +14,24 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     private readonly SortedArrayStorage<T>? _sorted;
     private readonly PeriodGeometry.SlotGrid _grid;
 
-    internal TimeSeries(Granularity granularity, TimeSeriesProfile profile, AlignMode alignment, int capacity,
+    internal TimeSeries(Granularity granularity, TimeSeriesProfile profile, int capacity,
         SeriesCalendar? calendar = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(capacity);
         if (!Enum.IsDefined(profile))
             throw new ArgumentOutOfRangeException(nameof(profile));
-        if (!Enum.IsDefined(alignment))
-            throw new ArgumentOutOfRangeException(nameof(alignment));
 
         Profile = profile;
         Calendar = calendar;
         if (granularity == Granularity.NonStandard)
         {
-            if (alignment != AlignMode.Strict)
-                throw new ArgumentException("Irregular timestamps have no grid to truncate to.", nameof(alignment));
             _sorted = new(capacity);
             return;
         }
 
-        _grid = new(granularity, alignment);
+        _grid = new(granularity);
         if (UsesCalendarGrid)
-        {
-            if (alignment != AlignMode.Strict)
-                throw new ArgumentException("Local calendar grids require strict alignment.", nameof(alignment));
             _sorted = new(capacity);
-        }
         else if (profile == TimeSeriesProfile.Performance)
             _window = new(capacity);
         else
@@ -48,13 +40,13 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
     private TimeSeries(Granularity granularity, SlotWindow<T> window)
     {
-        _grid = new(granularity, AlignMode.Strict);
+        _grid = new(granularity);
         _window = window;
     }
 
     private TimeSeries(Granularity granularity, TimeSeriesProfile profile, AdaptiveWindow<T> adaptive)
     {
-        _grid = new(granularity, AlignMode.Strict);
+        _grid = new(granularity);
         Profile = profile;
         _adaptive = adaptive;
         if (profile == TimeSeriesProfile.MemoryEfficient)
@@ -63,16 +55,16 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
     /// <summary>Creates a series with strict alignment. NonStandard selects irregular storage.</summary>
     public static TimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
-        int capacity = 0) => new(granularity, profile, AlignMode.Strict, capacity);
+        int capacity = 0) => new(granularity, profile, capacity);
 
     /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.
     /// The zone also determines the offset of each native timestamp.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public static TimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0, TimeZoneInfo? timeZone = null) =>
-        new(granularity, profile, AlignMode.Strict, capacity, NativeCalendar.For(timeZone));
+        new(granularity, profile, capacity, NativeCalendar.For(timeZone));
 
-    /// <summary>Creates an empty series using the supplied alignment, profile and capacity hint.</summary>
+    /// <summary>Creates an empty series using the supplied profile and capacity hint.</summary>
     public static TimeSeries<T> Create(Granularity granularity, TimeSeriesOptions options) =>
         Create(granularity, options, timeZone: null);
 
@@ -84,7 +76,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     internal static TimeSeries<T> CreateWithCalendar(Granularity granularity, TimeSeriesOptions options, SeriesCalendar? calendar)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return new(granularity, options.Profile, options.AlignMode, options.Capacity, calendar);
+        return new(granularity, options.Profile, options.Capacity, calendar);
     }
 
     /// <summary>Stores exact UTC instants in sorted order, including off-grid timestamps.</summary>
@@ -97,8 +89,6 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
     /// <inheritdoc/>
     public Granularity Granularity => _grid.Granularity;
-    /// <summary>How point and segment inputs align to the grid. Local calendar boundaries require strict alignment.</summary>
-    public AlignMode AlignMode => _grid.AlignMode;
     /// <summary>The requested profile. Irregular timestamps always use sorted arrays.</summary>
     public TimeSeriesProfile Profile { get; }
     /// <inheritdoc/>
@@ -394,7 +384,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         }
         if (active)
         {
-            var last = new PeriodGeometry.SlotGrid(Granularity, AlignMode.Truncate).ToSlot(DateTimeOffset.MaxValue);
+            var last = _grid.FloorSlot(DateTimeOffset.MaxValue);
             yield return new(PeriodGeometry.FromSlot(start, Granularity),
                 end > last ? null : PeriodGeometry.FromSlot(end, Granularity), current);
         }
@@ -464,12 +454,12 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
         // Irregular observations can be centuries apart. Keep wide results paged.
         var result = TimeSeries<TOut>.Create(target, _sorted is null ? Profile : TimeSeriesProfile.Balanced);
-        var grid = new PeriodGeometry.SlotGrid(target, AlignMode.Truncate);
+        var grid = new PeriodGeometry.SlotGrid(target);
         long bucket = 0;
         int count = 0;
         foreach (var point in GetUtcPoints())
         {
-            long next = grid.ToSlot(point.Timestamp);
+            long next = grid.FloorSlot(point.Timestamp);
             if (count == 0 || bucket != next)
             {
                 if (count != 0)

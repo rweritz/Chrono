@@ -12,7 +12,7 @@ public class NodaStepwiseTimeSeriesTest
     public void LiveViewsAndCopies_ShouldPreserveTheRangeAndClearValueInBothDirections()
     {
         var native = new StepwiseTimeSeries<int>(Granularity.Hour, _start.ToDateTimeOffset(),
-            (_start + _hour).ToDateTimeOffset(), 3, AlignMode.Truncate);
+            (_start + _hour).ToDateTimeOffset(), 3);
         var noda = native.AsNodaTimeSeries();
         noda[_start] = 5;
         var nativeCopy = noda.ToDateTimeOffsetSeries();
@@ -23,7 +23,7 @@ public class NodaStepwiseTimeSeriesTest
         noda.LogicalRangeStart.Should().Be(_start - Duration.FromHours(5000));
         noda.LogicalRangeEnd.Should().Be(_start + _hour * 2);
         noda.GetChangePoints().Select(p => p.Value).Should().Equal(4, 5, 3, 6);
-        noda[_start + Duration.FromSeconds(1)].Should().Be(5);
+        noda[(_start + Duration.FromSeconds(1)).FloorTo(Granularity.Hour)].Should().Be(5);
         noda.AsDateTimeOffsetSeries().Should().BeSameAs(native);
         nativeCopy.Count.Should().Be(2);
         nodaCopy.Count.Should().Be(2);
@@ -60,9 +60,9 @@ public class NodaStepwiseTimeSeriesTest
     }
 
     [Fact]
-    public void PrecisionLoss_ShouldFailBeforeAnyMutation_EvenWithTruncation()
+    public void PrecisionLoss_ShouldFailBeforeAnyMutation()
     {
-        var series = new NodaStepwiseTimeSeries<int>(Granularity.Hour, _start, _start + _hour, 2, AlignMode.Truncate);
+        var series = new NodaStepwiseTimeSeries<int>(Granularity.Hour, _start, _start + _hour, 2);
         var invalid = _start + Duration.FromNanoseconds(1);
         var range = () => new NodaStepwiseTimeSeries<int>(Granularity.Hour, Instant.MinValue, _start, 1);
         var lookup = () => series.TryGetValue(invalid, out _);

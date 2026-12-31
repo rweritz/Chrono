@@ -5,11 +5,10 @@ namespace Aion.Test;
 public class TimeSeriesTest
 {
     [Fact]
-    public void Create_ShouldUsePerformanceAndStrictAlignmentByDefault()
+    public void Create_ShouldUsePerformanceByDefault()
     {
         var series = TimeSeries<int>.Create(Granularity.Hour, capacity: 1000);
         series.Profile.Should().Be(TimeSeriesProfile.Performance);
-        series.AlignMode.Should().Be(AlignMode.Strict);
         series.Count.Should().Be(0);
     }
 
@@ -25,7 +24,7 @@ public class TimeSeriesTest
     [InlineData(Granularity.QuaterYear)]
     [InlineData(Granularity.HalfYear)]
     [InlineData(Granularity.Year)]
-    public void StrictMode_AlignedTimestamps_ShouldRoundTrip(Granularity granularity)
+    public void AlignedTimestamps_ShouldRoundTrip(Granularity granularity)
     {
         var t1 = Aligned(granularity);
         var t2 = Next(granularity, t1);
@@ -53,7 +52,7 @@ public class TimeSeriesTest
     [InlineData(Granularity.QuaterYear)]
     [InlineData(Granularity.HalfYear)]
     [InlineData(Granularity.Year)]
-    public void StrictMode_MisalignedTimestamps_ShouldThrow(Granularity granularity)
+    public void MisalignedTimestamps_ShouldThrow(Granularity granularity)
     {
         var series = TimeSeries<int>.Create(granularity);
         var misaligned = Misaligned(granularity);
@@ -71,31 +70,31 @@ public class TimeSeriesTest
     [InlineData(Granularity.QuaterYear)]
     [InlineData(Granularity.HalfYear)]
     [InlineData(Granularity.Year)]
-    public void TruncateMode_ShouldFloorOnSetGetAndRemove(Granularity granularity)
+    public void FloorTo_ShouldFloorOnSetGetAndRemove(Granularity granularity)
     {
         var aligned = Aligned(granularity);
         var misaligned = Misaligned(granularity);
-        var series = TimeSeries<int>.Create(granularity, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
+        var series = TimeSeries<int>.Create(granularity);
 
-        series[misaligned] = 7;
+        series[misaligned.FloorTo(granularity)] = 7;
 
         series[aligned].Should().Be(7);
-        series[misaligned].Should().Be(7);
-        series.Remove(misaligned).Should().BeTrue();
+        series[misaligned.FloorTo(granularity)].Should().Be(7);
+        series.Remove(misaligned.FloorTo(granularity)).Should().BeTrue();
         series.Count.Should().Be(0);
     }
 
     [Theory]
-    [MemberData(nameof(TruncatedSegments))]
-    public void TruncateMode_SetSegment_ShouldFloorBoundariesBeforeWriting(
+    [MemberData(nameof(FlooredSegments))]
+    public void FloorTo_SetSegment_ShouldFloorBoundariesBeforeWriting(
         Granularity granularity,
         DateTimeOffset startInclusive,
         DateTimeOffset endExclusive,
         DateTimeOffset[] expectedTimestamps)
     {
-        var series = TimeSeries<int>.Create(granularity, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
+        var series = TimeSeries<int>.Create(granularity);
 
-        series.SetSegment(startInclusive, endExclusive, 7);
+        series.SetSegment(startInclusive.FloorTo(granularity), endExclusive.FloorTo(granularity), 7);
 
         series.GetPoints().Should().Equal(expectedTimestamps.Select(timestamp => new TimeSeriesPoint<int>(timestamp, 7)));
     }
@@ -172,7 +171,7 @@ public class TimeSeriesTest
             _ => throw new ArgumentOutOfRangeException(nameof(granularity), granularity, null)
         };
 
-    public static TheoryData<Granularity, DateTimeOffset, DateTimeOffset, DateTimeOffset[]> TruncatedSegments => new()
+    public static TheoryData<Granularity, DateTimeOffset, DateTimeOffset, DateTimeOffset[]> FlooredSegments => new()
     {
         {
             Granularity.FiveMinutes,

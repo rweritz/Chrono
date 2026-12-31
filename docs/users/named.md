@@ -1,31 +1,46 @@
-# Named series in Core
+# Index series by application keys
 
-Use stable IDs and names to refer to numeric Aion series. Reference only `Aion` and import the `Aion` namespace. [Browse the catalog API](xref:Aion.SeriesCatalog).
+Use [WithMetadata](xref:Aion.TimeSeriesMetadata) to attach a device ID, unit or other properties. A dictionary lets your application choose the key type, comparison rules and how to handle duplicate keys. This example needs only Aion.
 
 ```csharp
 using Aion;
 
-var load = TimeSeries<decimal>.Create(Granularity.Hour);
-load[DateTimeOffset.UnixEpoch] = 4.5m;
+var data = TimeSeries<double>.Create(Granularity.Hour);
+data[DateTimeOffset.UnixEpoch] = 8;
+var load = data.WithMetadata(new { DeviceId = "Plant A/42", Unit = "kW" });
+var byDevice = new Dictionary<string, IReadOnlyTimeSeries<double>>
+{
+    [load.Metadata.DeviceId] = load
+};
 
-var catalog = new SeriesCatalog<decimal>();
-var meter = catalog.Add("meter_1", "Main meter", "kW", load);
-var reading = catalog.GetData(catalog.Get("meter_1").Id)[DateTimeOffset.UnixEpoch];
-
-ISeriesCatalog metadata = new SeriesCatalog([meter]);
-Console.WriteLine(metadata.Get(meter.Id).Alignment); // UTC
+data[DateTimeOffset.UnixEpoch] = 9;
+Console.WriteLine(byDevice["Plant A/42"][DateTimeOffset.UnixEpoch]); // 9
 ```
 
-Names must contain at least one non-whitespace character. Lookups use ordinal, case-sensitive comparison. Each ID and name must be unique within a catalog. Display labels may repeat. Standard periods use UTC alignment. The alignment for `Granularity.NonStandard` is `Unrestricted`.
+The view retains the source and sees later writes. Arithmetic returns plain series. Call `WithMetadata` on a result to label it.
 
-To retain an existing ID, pass a `NamedTimeSeries<T>` containing its descriptor and matching data to `Add`. The catalog holds a reference to the original series, so later writes through the original object remain visible.
+## Calculate with an independent alias
 
-Implement `ISeriesDataSource<T>` to stream multiple series together over the half-open range `[from, to)`. A null bound leaves that end open. Include every requested ID in each `SeriesBatch<T>.Inputs` dictionary, using empty sequences for gaps. Order each sequence by strictly increasing timestamp. Keep all points at the same instant together across series, and start each new page after the last timestamp of the previous page.
+Add Aion.Formulas for this next step. A formula alias must match `[a-z][a-z0-9_]*`. The device ID can contain spaces and punctuation. The parameterless engine ignores the application's unit property.
 
-## Choosing a metadata model
+```csharp
+using Aion.Formulas;
 
-Use `SeriesCatalog<double>` with `new FormulaEngine(catalog)` for stable names and checked units, including empty labels. For arbitrary application properties, the core package alone provides `named.Data.WithMetadata(new { DeviceId = "Plant A/42" })`. Views retain the source and see later writes. Index them with ordinary dictionaries.
+var engine = new FormulaEngine();
+engine.Register("load", byDevice["Plant A/42"]);
+var result = engine.Evaluate("load + load");
+Console.WriteLine(result[DateTimeOffset.UnixEpoch]); // 18
+```
 
-To switch to unchecked formulas, create a parameterless engine and call `engine.Register("meter_1", named.Data, named.Descriptor.Id)` for each input. Passing the existing ID preserves bindings across restarts. Omitting it generates a new ID per registration.
+## Migrate from Named series
 
-Formula aliases must match `[a-z][a-z0-9_]*`. When using a catalog directly with the formula engine, choose names that follow this rule. Otherwise register a separate alias for each input.
+The preview removes the Named wrappers, descriptor-based catalogs and catalog constructors. This breaks source and binary compatibility with 0.1.0. Update references to Aion and Aion.Formulas together and rebuild all dependent assemblies.
+
+| Previous use | Replacement |
+| --- | --- |
+| `NamedTimeSeries<T>` and `SeriesDescriptor` | `data.WithMetadata(properties)` exposes `Data` and `Metadata`. Read the grid from `data.Granularity`. Keep persistent IDs and display names in the application. |
+| `ISeriesCatalog`, `SeriesCatalog` and `SeriesCatalog<T>` | Use dictionaries keyed by application ID or name. For ordinal names, use `StringComparer.Ordinal` and `Add` to reject duplicates. Maintain a second index only if both keys are needed. |
+| `new FormulaEngine(catalog)` | Use [checked registration](formulas.md#checked-registration) with the original ID, a valid alias, the data period and a unit label. Use `FormulaEngine.FromBindings(bindings, checkUnits: true)` to compile without data. |
+| `new CalculationGraph(catalog)` | Pass the engine to `new CalculationGraph(engine)`. `Define` returns a `FormulaBinding`. `Plan` and `PlanAffected` return ordered lists of bindings. Use `Id` to look up display names and `Name` for the alias. |
+
+The formula registry enforces unique IDs and aliases and checks any explicit period against the live input. Use `ISeriesDataLookup<double>.GetData` as an ID resolver for in-memory evaluation or implement `ISeriesDataSource<double>` for coordinated chronological pages. These contracts let applications fetch observations after compilation. Workbench keeps its own display names, IDs and saved plans.

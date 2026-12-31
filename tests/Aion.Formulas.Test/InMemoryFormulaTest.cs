@@ -10,16 +10,15 @@ public sealed class InMemoryFormulaTest
     [Fact]
     public void FormulaReadsEveryPointInASegmentAndPreservesGapsInTheOtherInput()
     {
-        var catalog = new SeriesCatalog<double>();
+        var engine = new FormulaEngine(checkUnits: true);
         var rate = TimeSeries<double>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         rate.SetSegment(_start, _start.AddHours(4), 5);
         var demand = TimeSeries<double>.Create(Granularity.Hour);
         demand[_start] = 2;
         demand[_start.AddHours(2)] = 3;
         demand[_start.AddHours(3)] = 4;
-        catalog.Add("rate", "Rate", "kW", rate);
-        catalog.Add("demand", "Demand", "kW", demand);
-        var engine = new FormulaEngine(catalog);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "rate", rate.Granularity, "kW"), rate);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "demand", demand.Granularity, "kW"), demand);
 
         var net = engine.Evaluate("rate - demand");
         net.Count.Should().Be(3);
@@ -37,12 +36,12 @@ public sealed class InMemoryFormulaTest
     public void IrregularResultsPreserveSubsecondTimestampsAcrossBatches()
     {
         var load = TimeSeries<double>.CreateIrregular();
-        var catalog = new SeriesCatalog<double>();
-        catalog.Add("load", "Load", "kW", load);
+        var engine = new FormulaEngine(checkUnits: true);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", load.Granularity, "kW"), load);
         for (int i = 0; i < 4100; i++)
             load[_start.AddTicks(3L * i + 1)] = i;
 
-        var result = new FormulaEngine(catalog).Evaluate("load * 2 + 1");
+        var result = engine.Evaluate("load * 2 + 1");
 
         result.Granularity.Should().Be(Granularity.NonStandard);
         result.Count.Should().Be(load.Count);
@@ -51,10 +50,10 @@ public sealed class InMemoryFormulaTest
     }
 
     [Fact]
-    public void MetadataOnlyCatalogCanCompileAndResolveCalendarDataOnDemand()
+    public void MetadataOnlyEngineCanCompileAndResolveCalendarDataOnDemand()
     {
-        var series = new SeriesDescriptor(Guid.NewGuid(), "sales", "Sales", "EUR", Granularity.Month);
-        var engine = new FormulaEngine(new SeriesCatalog([series]));
+        var series = new FormulaBinding(Guid.NewGuid(), "sales", Granularity.Month, "EUR");
+        var engine = FormulaEngine.FromBindings([series], checkUnits: true);
         var compiled = engine.Compile("sum(sales, 1y)");
         var data = TimeSeries<double>.Create(Granularity.Month);
         data[_start] = 10;

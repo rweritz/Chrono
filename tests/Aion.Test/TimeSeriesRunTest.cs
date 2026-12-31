@@ -105,13 +105,13 @@ public class TimeSeriesRunTest
     [InlineData(TimeSeriesProfile.Performance)]
     [InlineData(TimeSeriesProfile.Balanced)]
     [InlineData(TimeSeriesProfile.MemoryEfficient)]
-    public void CalendarRuns_ShouldUseUtcMonthBoundariesForTruncatedSegments(TimeSeriesProfile profile)
+    public void CalendarRuns_ShouldUseUtcMonthBoundariesForFlooredSegments(TimeSeriesProfile profile)
     {
         var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var series = TimeSeries<decimal>.Create(Granularity.Month,
-            new TimeSeriesOptions { Profile = profile, AlignMode = AlignMode.Truncate });
-        series.SetSegment(start.AddDays(2), start.AddMonths(4).AddHours(1), 1.5m);
-        series.RemoveSegment(start.AddMonths(1).AddDays(12), start.AddMonths(2).AddHours(6));
+            new TimeSeriesOptions { Profile = profile });
+        series.SetSegment(start.AddDays(2).FloorTo(Granularity.Month), start.AddMonths(4).AddHours(1).FloorTo(Granularity.Month), 1.5m);
+        series.RemoveSegment(start.AddMonths(1).AddDays(12).FloorTo(Granularity.Month), start.AddMonths(2).AddHours(6).FloorTo(Granularity.Month));
 
         series.GetRuns().Should().Equal(
             new TimeSeriesRun<decimal>(start, start.AddMonths(1), 1.5m),
