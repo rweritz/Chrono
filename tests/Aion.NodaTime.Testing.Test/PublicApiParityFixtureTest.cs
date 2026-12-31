@@ -12,10 +12,13 @@ public sealed class PublicApiParityFixtureTest
             [typeof(Observation), typeof(Envelope), typeof(ObservationIndex), typeof(SharedOption)],
             [typeof(NodaObservation), typeof(NodaOnly)]));
 
-        Assert.Equal(3, differences.Count);
+        Assert.Equal(4, differences.Count);
         Assert.Contains(new Difference(Side.Native, typeof(Envelope).FullName!), differences);
         Assert.Contains(new Difference(Side.Native, typeof(ObservationIndex).FullName!), differences);
         Assert.Contains(new Difference(Side.NodaTime, $"{typeof(PublicApiParityFixtureTest).FullName}+Only"), differences);
+        Assert.Contains(differences, difference => difference.Side == Side.NodaTime
+            && difference.Type == typeof(Observation).FullName
+            && difference.Signature!.StartsWith("interface: System.IComparable`1<", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -88,9 +91,15 @@ public sealed class PublicApiParityFixtureTest
         public DateTimeOffset Timestamp { get; }
     }
 
-    public sealed class NodaObservation
+    internal interface INodaObservation
+    {
+        Instant Timestamp { get; }
+    }
+
+    public sealed class NodaObservation : INodaObservation, IComparable<NodaObservation>
     {
         public Instant Timestamp { get; }
+        int IComparable<NodaObservation>.CompareTo(NodaObservation? other) => 0;
     }
 
     public sealed class Envelope
@@ -104,9 +113,14 @@ public sealed class PublicApiParityFixtureTest
         public void Add(Envelope envelope) { }
     }
 
-    public sealed class SharedOption
+    internal interface IHiddenObservation
     {
-        private DateTimeOffset HiddenTimestamp => default;
+        DateTimeOffset HiddenTimestamp { get; }
+    }
+
+    public sealed class SharedOption : IHiddenObservation
+    {
+        DateTimeOffset IHiddenObservation.HiddenTimestamp => default;
         public string Name { get; } = "";
     }
 

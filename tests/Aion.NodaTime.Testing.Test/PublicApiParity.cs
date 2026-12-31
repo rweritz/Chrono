@@ -103,7 +103,7 @@ internal static class PublicApiParity
     {
         if (type.BaseType is { } baseType)
             yield return baseType;
-        foreach (var referenced in type.GetInterfaces().Concat(GenericConstraints(type.GetGenericArguments())))
+        foreach (var referenced in PublicInterfaces(type).Concat(GenericConstraints(type.GetGenericArguments())))
             yield return referenced;
         foreach (var member in type.GetMembers(PublicDeclared))
         {
@@ -126,6 +126,9 @@ internal static class PublicApiParity
         static IEnumerable<Type> GenericConstraints(Type[] parameters) =>
             parameters.SelectMany(parameter => parameter.GetGenericParameterConstraints());
     }
+
+    private static IEnumerable<Type> PublicInterfaces(Type type) =>
+        type.GetInterfaces().Where(implemented => implemented.IsVisible);
 
     private static IEnumerable<Type> TypeParts(Type type)
     {
@@ -181,7 +184,7 @@ internal static class PublicApiParity
             yield return $"type: {kind}{Constraints(type.GetGenericArguments())}";
             if (type.BaseType is { } baseType)
                 yield return $"base: {TypeName(baseType)}";
-            foreach (var implemented in type.GetInterfaces())
+            foreach (var implemented in PublicInterfaces(type))
                 yield return $"interface: {TypeName(implemented)}";
             foreach (var member in type.GetMembers(PublicDeclared))
             {
