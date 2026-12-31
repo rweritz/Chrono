@@ -39,6 +39,80 @@ public class CalendarContractTest
         new(2026, month, day, hour, minute, 0, TimeSpan.Zero);
 
     [Theory]
+    [InlineData(TimeSeriesProfile.Performance)]
+    [InlineData(TimeSeriesProfile.Balanced)]
+    [InlineData(TimeSeriesProfile.MemoryEfficient)]
+    public void OffGridOperationsRejectEitherEndpointWithoutChangingData(TimeSeriesProfile profile)
+    {
+        var series = Series.Create(Hour, profile);
+        var start = At(Utc(3, 28, 10));
+        var inside = At(Utc(3, 28, 10, 37));
+        var end = At(Utc(3, 28, 11));
+        series[start] = 4;
+        series.Invoking(x => x[inside]).Should().Throw<ArgumentException>();
+        series.Invoking(x => x.TryGetValue(inside, out _)).Should().Throw<ArgumentException>();
+        series.Invoking(x => x.Set(inside, 5)).Should().Throw<ArgumentException>();
+        series.Invoking(x => x.Remove(inside)).Should().Throw<ArgumentException>();
+        series.Invoking(x => x.SetSegment(start, inside, 5)).Should().Throw<ArgumentException>();
+        series.Invoking(x => x.SetSegment(inside, end, 5)).Should().Throw<ArgumentException>();
+        series.Invoking(x => x.RemoveSegment(start, inside)).Should().Throw<ArgumentException>();
+        series.Invoking(x => x.RemoveSegment(inside, end)).Should().Throw<ArgumentException>();
+        series.GetPoints().Should().Equal(new Point(start, 4));
+
+        var later = At(Utc(3, 28, 10, 59));
+        series.Invoking(x => x.SetSegment(inside.FloorTo(Hour), later.FloorTo(Hour), 6))
+            .Should().Throw<ArgumentOutOfRangeException>();
+        series.Invoking(x => x.RemoveSegment(inside.FloorTo(Hour), later.FloorTo(Hour)))
+            .Should().Throw<ArgumentOutOfRangeException>();
+        series.GetPoints().Should().Equal(new Point(start, 4));
+        series[inside.FloorTo(Hour)] = 6;
+        series[later.FloorTo(Hour)] = 7;
+        series.GetPoints().Should().Equal(new Point(start, 7));
+    }
+
+    [Fact]
+    public void BoundedSeriesRequireAlignedBoundsAndEdits()
+    {
+        var start = At(Utc(3, 28, 10));
+        var inside = At(Utc(3, 28, 10, 37));
+        var end = At(Utc(3, 28, 11));
+        FluentActions.Invoking(() => new Stepwise(Hour, inside, end, 1)).Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => new Stepwise(Hour, start, inside, 1)).Should().Throw<ArgumentException>();
+        var series = new Stepwise(Hour, start, end, 1);
+        series.Invoking(x => x.Set(inside, 7)).Should().Throw<ArgumentException>();
+        series.Invoking(x => x.SetSegment(inside, end, 7)).Should().Throw<ArgumentException>();
+        series.Invoking(x => x.SetSegment(start, inside, 7)).Should().Throw<ArgumentException>();
+        series.GetPoints().Should().Equal(new Point(start, 1), new Point(end, 1));
+    }
+
+    [Fact]
+    public void FloorToFindsCanonicalUtcStartsAcrossTheEpoch()
+    {
+        var before = At(DateTimeOffset.UnixEpoch.AddTicks(-1));
+        before.FloorTo(Hour).Should().Be(At(DateTimeOffset.UnixEpoch.AddHours(-1)));
+        before.FloorTo(Week).Should().Be(At(DateTimeOffset.UnixEpoch.AddDays(-3)));
+        before.FloorTo(Month).Should().Be(At(DateTimeOffset.UnixEpoch.AddMonths(-1)));
+        before.FloorTo(QuaterYear).Should().Be(At(DateTimeOffset.UnixEpoch.AddMonths(-3)));
+        before.FloorTo(Year).Should().Be(At(DateTimeOffset.UnixEpoch.AddYears(-1)));
+        FluentActions.Invoking(() => before.FloorTo(NonStandard)).Should().Throw<NotSupportedException>();
+        FluentActions.Invoking(() => before.FloorTo((Granularity)999)).Should().Throw<NotSupportedException>();
+
+        var utc = Utc(3, 28, 10, 37);
+        var offset = utc.ToOffset(TimeSpan.FromMinutes(345));
+        foreach (var period in Enum.GetValues<Granularity>().Where(p => p != NonStandard))
+        {
+            var floor = At(offset).FloorTo(period);
+            var expected = utc.FloorTo(period);
+            floor.Should().Be(At(expected));
+            floor.FloorTo(period).Should().Be(floor);
+            offset.FloorTo(period).Offset.Should().Be(TimeSpan.Zero);
+            PeriodGrid.IsAligned(expected, period).Should().BeTrue();
+            expected.Should().BeOnOrBefore(utc);
+            PeriodGrid.AddPeriods(expected, period).Should().BeAfter(utc);
+        }
+    }
+
+    [Theory]
     [InlineData("Europe/Berlin", 2026, 3, 29, 1, 60, 120)]
     [InlineData("Europe/Berlin", 2026, 10, 25, 1, 120, 60)]
     [InlineData("Australia/Lord_Howe", 2026, 4, 4, 15, 660, 630)]
@@ -187,8 +261,6 @@ public class CalendarContractTest
         days.Profile.Should().Be(options.Profile);
         days.Invoking(x => x.Set(At(Utc(3, 29)), 4)).Should().Throw<ArgumentException>();
         days.Invoking(x => x.Remove(At(Utc(3, 29, 23)))).Should().Throw<ArgumentException>();
-        FluentActions.Invoking(() => Series.Create(Day, options with { AlignMode = AlignMode.Truncate },
-            timeZone: Berlin)).Should().Throw<ArgumentException>();
         days.RemoveSegment(first, second);
         days.GetPoints().Should().Equal(new Point(second, 2));
 
@@ -426,12 +498,12 @@ public class CalendarContractTest
     [InlineData(TimeSeriesProfile.Performance)]
     [InlineData(TimeSeriesProfile.Balanced)]
     [InlineData(TimeSeriesProfile.MemoryEfficient)]
-    public void TruncationExpansionAndSparseArithmeticUseTheSameContract(TimeSeriesProfile profile)
+    public void FlooringExpansionAndSparseArithmeticUseTheSameContract(TimeSeriesProfile profile)
     {
-        var series = Series.Create(Hour, new TimeSeriesOptions { Profile = profile, AlignMode = AlignMode.Truncate });
+        var series = Series.Create(Hour, new TimeSeriesOptions { Profile = profile });
         var start = Utc(3, 28, 23);
         series[At(start.AddHours(1000))] = 5;
-        series[At(start.AddMinutes(59))] = 0;
+        series[At(start.AddMinutes(59)).FloorTo(Hour)] = 0;
         series[At(start.AddHours(-1000))] = 6;
         series.MinDate.Should().Be(At(start.AddHours(-1000)));
         series.MaxDate.Should().Be(At(start.AddHours(1000)));
@@ -483,7 +555,7 @@ public class CalendarContractTest
     }
 
     [Fact]
-    public void PlansCheckBothEndsGranularityAlignmentAndCalendar()
+    public void PlansCheckBothEndsGranularityAndCalendar()
     {
         var a = Series.Create(Hour);
         var empty = a.CreateAggregationPlan(Day, Berlin);
@@ -494,8 +566,7 @@ public class CalendarContractTest
         a[end] = 2;
         var plan = a.CreateAggregationPlan(Day, Berlin);
         a.Invoking(x => x.Sum(empty)).Should().Throw<InvalidOperationException>();
-        foreach (var other in new[] { Series.Create(QuaterHour),
-                     Series.Create(Hour, new TimeSeriesOptions { AlignMode = AlignMode.Truncate }) })
+        foreach (var other in new[] { Series.Create(QuaterHour), Series.Create(HalfHour) })
         {
             other[start] = 1;
             other[end] = 2;

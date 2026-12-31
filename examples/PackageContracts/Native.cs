@@ -3,7 +3,8 @@ using Aion;
 var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 var start = new DateTimeOffset(2026, 3, 28, 23, 0, 0, TimeSpan.Zero);
 var readings = TimeSeries<int>.Create(Granularity.Hour, timeZone: zone);
-readings.SetSegment(start, start.AddHours(23), 1);
+var firstReading = start.AddMinutes(37);
+readings.SetSegment(firstReading.FloorTo(Granularity.Hour), firstReading.AddHours(23).FloorTo(Granularity.Hour), 1);
 IReadOnlyTimeSeries<int> daily = readings.Sum(Granularity.Day);
 var local = daily.GetPoints().Single();
 if (daily.TimeZone != zone || local.Value != 23 ||

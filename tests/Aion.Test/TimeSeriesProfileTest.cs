@@ -202,13 +202,11 @@ public class TimeSeriesProfileTest
         var source = TimeSeries<int>.Create(Granularity.Hour, new TimeSeriesOptions
         {
             Profile = profile,
-            AlignMode = AlignMode.Truncate,
             Capacity = 64
         });
         source.Profile.Should().Be(profile);
-        source.AlignMode.Should().Be(AlignMode.Truncate);
         var start = DateTimeOffset.UnixEpoch;
-        source[start.AddMinutes(40)] = 10;
+        source[start.AddMinutes(40).FloorTo(Granularity.Hour)] = 10;
         source[start.AddDays(2)] = 6;
         foreach (var result in new[]
         {
@@ -218,7 +216,7 @@ public class TimeSeriesProfileTest
         })
         {
             result.Profile.Should().Be(profile);
-            result.AlignMode.Should().Be(AlignMode.Strict);
+            result.Invoking(x => x.Remove(start.AddTicks(1))).Should().Throw<ArgumentException>();
             result.Count.Should().Be(2);
             result.MinDate.Should().Be(start);
             result.MaxDate.Should().Be(start.AddDays(2));
@@ -236,8 +234,6 @@ public class TimeSeriesProfileTest
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => TimeSeries<int>.Create(Granularity.Day, (TimeSeriesProfile)42));
         Assert.Throws<ArgumentOutOfRangeException>(() => TimeSeries<int>.Create(Granularity.Day, capacity: -1));
-        Assert.Throws<ArgumentException>(() => TimeSeries<int>.Create(Granularity.NonStandard,
-            new TimeSeriesOptions { AlignMode = AlignMode.Truncate }));
         Assert.Throws<ArgumentNullException>(() => TimeSeries<int>.Create(Granularity.Day, null!));
     }
 }

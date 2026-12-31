@@ -45,19 +45,19 @@ public class InstantAccessTest
         strict.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(first, 2), new(last, 4));
 
         var series = NodaTimeSeries<int>.Create(period, new TimeSeriesOptions
-            { Profile = profile, AlignMode = AlignMode.Truncate });
+            { Profile = profile });
         var native = series.AsDateTimeOffsetSeries();
         native[last.ToDateTimeOffset().ToOffset(TimeSpan.FromHours(-7))] = 7;
-        series[inside] = 3;
+        series[inside.FloorTo(period)] = 3;
         series.MinDate.Should().Be(first);
         series.MaxDate.Should().Be(last);
         native[first.ToDateTimeOffset()].Should().Be(3);
-        series[inside].Should().Be(3);
-        series.RemoveSegment(first.PlusTicks(1), last.PlusTicks(1));
-        series.TryGetValue(inside, out _).Should().BeFalse();
-        series.Invoking(x => x[inside]).Should().Throw<KeyNotFoundException>();
+        series[inside.FloorTo(period)].Should().Be(3);
+        series.RemoveSegment(first.PlusTicks(1).FloorTo(period), last.PlusTicks(1).FloorTo(period));
+        series.TryGetValue(inside.FloorTo(period), out _).Should().BeFalse();
+        series.Invoking(x => x[inside.FloorTo(period)]).Should().Throw<KeyNotFoundException>();
         series.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(last, 7));
-        series.Remove(last.PlusTicks(1)).Should().BeTrue();
+        series.Remove(last.PlusTicks(1).FloorTo(period)).Should().BeTrue();
         native.Count.Should().Be(0);
     }
 
@@ -90,7 +90,8 @@ public class InstantAccessTest
         var at = Instant.FromUnixTimeTicks(-1);
         var series = NodaTimeSeries<int>.CreateIrregular();
         series[at] = 7;
-        var bounded = new NodaStepwiseTimeSeries<int>(Granularity.Hour, at, at, 4, AlignMode.Truncate);
+        var hour = at.FloorTo(Granularity.Hour);
+        var bounded = new NodaStepwiseTimeSeries<int>(Granularity.Hour, hour, hour, 4);
         for (int ns = 1; ns < NodaConstants.NanosecondsPerTick; ns++)
         {
             var invalid = at.PlusNanoseconds(ns);

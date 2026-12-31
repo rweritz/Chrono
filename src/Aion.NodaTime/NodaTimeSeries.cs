@@ -22,9 +22,9 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0, DateTimeZone? timeZone = null) =>
-        new(new TimeSeries<T>(period, profile, AlignMode.Strict, capacity, NodaCalendar.For(timeZone)));
+        new(new TimeSeries<T>(period, profile, capacity, NodaCalendar.For(timeZone)));
 
-    /// <summary>Creates an empty series using the supplied alignment, profile and capacity hint.</summary>
+    /// <summary>Creates an empty series using the supplied profile and capacity hint.</summary>
     public static NodaTimeSeries<T> Create(Granularity period, TimeSeriesOptions options) =>
         new(TimeSeries<T>.Create(period, options));
 
@@ -43,8 +43,6 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
 
     /// <inheritdoc/>
     public Granularity Period => Source.Period;
-    /// <inheritdoc/>
-    public AlignMode AlignMode => Source.AlignMode;
     /// <inheritdoc/>
     public TimeSeriesProfile Profile => Source.Profile;
     /// <inheritdoc/>

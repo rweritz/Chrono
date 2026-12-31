@@ -146,22 +146,15 @@ internal sealed class ProfileWorkload
         return (right ? 3d : 1d) + (Shape.Palette == 0 ? run : run % Shape.Palette);
     }
 
-    private TimeSeries<double> Empty(bool truncate = false)
-    {
-        if (_profile is null) return TimeSeries<double>.CreateIrregular(Points);
-        if (!truncate) return TimeSeries<double>.Create(Shape.Period, _profile.Value, Shape.Span);
-        return TimeSeries<double>.Create(Shape.Period, new TimeSeriesOptions
-        {
-            Profile = _profile.Value, AlignMode = AlignMode.Truncate, Capacity = Shape.Span
-        });
-    }
+    private TimeSeries<double> Empty() => _profile is null
+        ? TimeSeries<double>.CreateIrregular(Points)
+        : TimeSeries<double>.Create(Shape.Period, _profile.Value, Shape.Span);
 
-    private TimeSeries<double> Build(int[] indices, bool right = false, DateTimeOffset[]? offGrid = null)
+    private TimeSeries<double> Build(int[] indices, bool right = false)
     {
-        var series = Empty(offGrid is not null);
-        var timestamps = offGrid ?? _times;
+        var series = Empty();
         foreach (var i in indices)
-            series.Set(timestamps[i], right ? Value(i, true) : _values[i]);
+            series.Set(_times[i], right ? Value(i, true) : _values[i]);
         return series;
     }
 
@@ -271,10 +264,20 @@ internal sealed class ProfileWorkload
         if (Shape.Period == Granularity.Month && _profile.HasValue)
         {
             var offGrid = _times.Select(t => t.AddDays(10)).ToArray();
-            var truncate = Build(_hits, offGrid: offGrid);
-            truncate.Optimize();
-            yield return new("TruncateInsert", Points, () => Build(_hits, offGrid: offGrid));
-            yield return new("TruncateLookup", Points, () => _sum = Lookup(truncate, _shuffled, offGrid));
+            yield return new("FloorInsert", Points, () =>
+            {
+                var series = Empty();
+                foreach (var i in _hits)
+                    series.Set(offGrid[i].FloorTo(Shape.Period), _values[i]);
+            });
+            yield return new("FloorLookup", Points, () =>
+            {
+                double sum = 0;
+                foreach (var i in _shuffled)
+                    if (Source.TryGetValue(offGrid[i].FloorTo(Shape.Period), out var value))
+                        sum += value;
+                _sum = sum;
+            });
         }
 
         foreach (var operation in Calculations()) yield return operation;

@@ -28,17 +28,16 @@ public class CalendarAggregationTest
     [InlineData(Granularity.Week, Granularity.Month)]
     public void Aggregate_AcrossEpochWithGaps_ShouldMatchUtcBuckets(Granularity sourcePeriod, Granularity targetPeriod)
     {
-        var series = TimeSeries<int>.Create(sourcePeriod, new TimeSeriesOptions { AlignMode = AlignMode.Truncate });
+        var series = TimeSeries<int>.Create(sourcePeriod);
         var epoch = DateTimeOffset.UnixEpoch;
         foreach (var offset in new[] { -25, -2, -1, 0, 1, 2, 25 })
-            series[epoch.AddMonths(offset).AddDays(12)] = offset;
+            series[epoch.AddMonths(offset).AddDays(12).FloorTo(sourcePeriod)] = offset;
 
         var expected = series.GetPoints()
             .GroupBy(point => PeriodGrid.FloorToBucket(point.Timestamp, targetPeriod))
             .Select(group => new TimeSeriesPoint<int>(group.Key, group.Sum(point => point.Value)));
         var actual = TimeSeriesAggregation.Sum(series, targetPeriod);
 
-        actual.AlignMode.Should().Be(AlignMode.Strict);
         actual.GetPoints().Should().Equal(expected);
     }
 

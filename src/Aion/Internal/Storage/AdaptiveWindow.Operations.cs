@@ -106,7 +106,7 @@ internal sealed partial class AdaptiveWindow<T>
     {
         var result = new AdaptiveWindow<TOut>();
         var grouped = PeriodGeometry.TryGetSlotGrouping(source, target, out int factor, out long origin);
-        var targetGrid = new PeriodGeometry.SlotGrid(target, AlignMode.Truncate);
+        var targetGrid = new PeriodGeometry.SlotGrid(target);
         long bucket = 0;
         int count = 0;
 
@@ -130,7 +130,7 @@ internal sealed partial class AdaptiveWindow<T>
                 else
                 {
                     // Irregular bucket boundaries require timestamp conversion.
-                    next = targetGrid.ToSlot(PeriodGeometry.FromSlot(slot, source));
+                    next = targetGrid.FloorSlot(PeriodGeometry.FromSlot(slot, source));
                     fragment = 1UL << (int)(slot & 63);
                 }
 

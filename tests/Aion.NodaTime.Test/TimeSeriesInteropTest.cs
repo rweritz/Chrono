@@ -242,7 +242,7 @@ public class TimeSeriesInteropTest
     public void ReadOnlyViews_CannotRecoverMutableOwnerEvenAfterRoundTrip()
     {
         var source = NodaTimeSeries<int>.Create(Granularity.Hour,
-            new TimeSeriesOptions { Profile = TimeSeriesProfile.Balanced, AlignMode = AlignMode.Truncate });
+            new TimeSeriesOptions { Profile = TimeSeriesProfile.Balanced });
         IReadOnlyNodaTimeSeries<int> readOnly = source;
         var native = readOnly.AsDateTimeOffsetSeries();
         var noda = native.AsNodaTimeSeries();
@@ -250,21 +250,19 @@ public class TimeSeriesInteropTest
         native.Should().NotBeAssignableTo<TimeSeries<int>>();
         noda.Should().NotBeAssignableTo<NodaTimeSeries<int>>();
         again.Should().NotBeAssignableTo<TimeSeries<int>>();
-        source[_epoch.PlusTicks(-1)] = 17;
-        again[_nativeEpoch.AddTicks(-1)].Should().Be(17);
+        source[_epoch.PlusTicks(-1).FloorTo(Granularity.Hour)] = 17;
+        again[_nativeEpoch.AddTicks(-1).FloorTo(Granularity.Hour)].Should().Be(17);
         noda.MinDate.Should().Be(_epoch - Duration.FromHours(1));
         native.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        noda.AlignMode.Should().Be(AlignMode.Truncate);
         var copy = native.ToNodaTimeSeries();
-        copy[_epoch.PlusTicks(-1)] = -9;
+        copy[_epoch.PlusTicks(-1).FloorTo(Granularity.Hour)] = -9;
         copy.Count.Should().Be(1);
         copy.MinDate.Should().Be(_epoch - Duration.FromHours(1));
-        source[_epoch.PlusTicks(-1)].Should().Be(17);
+        source[_epoch.PlusTicks(-1).FloorTo(Granularity.Hour)].Should().Be(17);
         var nativeCopy = noda.ToDateTimeOffsetSeries();
         source.Clear();
         again.Count.Should().Be(0);
-        nativeCopy[_nativeEpoch.AddTicks(-1)].Should().Be(17);
-        nativeCopy.AlignMode.Should().Be(AlignMode.Truncate);
+        nativeCopy[_nativeEpoch.AddTicks(-1).FloorTo(Granularity.Hour)].Should().Be(17);
     }
 
     [Fact]
