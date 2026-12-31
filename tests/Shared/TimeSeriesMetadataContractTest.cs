@@ -73,7 +73,7 @@ public class TimeSeriesMetadataContractTest
         value.Should().Be(8);
         second.MinDate.Should().Be(_at);
         second.MaxDate.Should().Be(_at);
-        first.GetPoints().Should().Equal(data.GetPoints());
+        first.GetUtcPoints().Should().Equal(data.GetUtcPoints());
         first.GetValues().Should().Equal(8);
         DecimalReadOnlySeries missing = null!;
         Assert.Throws<ArgumentNullException>("data", () => missing.WithMetadata(1));
@@ -109,12 +109,12 @@ public class TimeSeriesMetadataContractTest
         b[Hour(3)] = 2;
 
         DecimalSeries sum = left + right;
-        sum.GetPoints().Should().Equal(new DecimalPoint(Hour(1), 12), new DecimalPoint(Hour(3), 10));
+        sum.GetUtcPoints().Should().Equal(new DecimalPoint(Hour(1), 12), new DecimalPoint(Hour(3), 10));
         if (custom && !irregular)
             sum.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        (left - right).GetPoints().Should().Equal(new DecimalPoint(Hour(1), 6), new DecimalPoint(Hour(3), 6));
-        (left * right).GetPoints().Should().Equal(new DecimalPoint(Hour(1), 27), new DecimalPoint(Hour(3), 16));
-        (left / right).GetPoints().Should().Equal(new DecimalPoint(Hour(1), 3), new DecimalPoint(Hour(3), 4));
+        (left - right).GetUtcPoints().Should().Equal(new DecimalPoint(Hour(1), 6), new DecimalPoint(Hour(3), 6));
+        (left * right).GetUtcPoints().Should().Equal(new DecimalPoint(Hour(1), 27), new DecimalPoint(Hour(3), 16));
+        (left / right).GetUtcPoints().Should().Equal(new DecimalPoint(Hour(1), 3), new DecimalPoint(Hour(3), 4));
         a[Hour(1)].Should().Be(9);
         b[Hour(1)].Should().Be(3);
         var daily = DecimalSeries.Create(Granularity.Day).WithMetadata(3);
@@ -141,7 +141,24 @@ public class TimeSeriesMetadataContractTest
         sum.TimeZone.Should().BeSameAs(zone);
         sum.CalendarId.Should().Be(zone.Id);
         sum.CalendarVersion.Should().Be(data.CalendarVersion);
-        sum.Sum(Granularity.Day).GetPoints().Should().Equal(new DecimalPoint(first, 6), new DecimalPoint(second, 8));
+        sum.Sum(Granularity.Day).GetUtcPoints().Should().Equal(new DecimalPoint(first, 6), new DecimalPoint(second, 8));
+    }
+
+    [Fact]
+    public void CustomUtcReaderSuppliesValuesAndZonedPoints()
+    {
+        var series = DecimalSeries.Create(Granularity.Hour);
+        series[_at] = 4;
+        DecimalReadOnlySeries custom = new OrderedSource(series);
+        custom.TimeZone.Should().BeSameAs(Zone.Utc);
+        custom.GetValues().Should().Equal(4m);
+        var point = custom.GetZonedPoints().Single();
+        point.Value.Should().Be(4);
+#if NODATIME
+        point.Timestamp.Should().Be(_at.InUtc());
+#else
+        point.Timestamp.EqualsExact(_at).Should().BeTrue();
+#endif
     }
 
     [Fact]
@@ -152,6 +169,7 @@ public class TimeSeriesMetadataContractTest
         var labeledCustom = custom.WithMetadata(1);
         var labeledPlain = plain.WithMetadata(2);
 
+        Assert.Throws<NotSupportedException>(() => labeledCustom.GetZonedPoints().ToArray());
         Assert.Throws<InvalidOperationException>(() => labeledCustom + labeledPlain);
         Assert.Throws<InvalidOperationException>(() => labeledPlain + labeledCustom);
         custom.Reads.Should().Be(0);
@@ -169,10 +187,10 @@ public class TimeSeriesMetadataContractTest
         public Stamp MaxDate => throw new NotSupportedException();
         public decimal this[Stamp timestamp] => throw new NotSupportedException();
         public bool TryGetValue(Stamp timestamp, out decimal value) => throw new NotSupportedException();
-        public IEnumerable<DecimalPoint> GetPoints()
+        public IEnumerable<DecimalPoint> GetUtcPoints()
         {
             Reads++;
-            return data.GetPoints();
+            return data.GetUtcPoints();
         }
     }
 }

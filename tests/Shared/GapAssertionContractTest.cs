@@ -266,6 +266,29 @@ public sealed class GapAssertionContractTest
         Fails(() => SeriesAssert.IsComplete(hourly, [H(0), H(2)]), "Expected 2", "Actual 1", $"[{ShowH(2)}, {ShowH(2)}]");
     }
 
+    [Fact]
+    public void UtcNameDoesNotOverrideNonzeroRulesInReadOnlySources()
+    {
+        var native = TimeZoneInfo.CreateCustomTimeZone("UTC", TimeSpan.FromHours(1), "Test", "Test");
+#if NODATIME
+        var zone = global::NodaTime.TimeZones.BclDateTimeZone.FromTimeZoneInfo(native);
+#else
+        var zone = native;
+#endif
+        var series = Create<int>(Granularity.Day, zone: zone);
+        var first = H(-1);
+        var second = H(23);
+        series[first] = series[second] = 4;
+        var view = new ReadOnly<int>(series);
+        Assert.Equal("UTC", view.CalendarId);
+        SeriesAssert.IsCompleteBetween(view, first, H(47));
+        SeriesAssert.HasChangePointCount(view, first, second, 1);
+
+        var utc = Create<int>(Granularity.Day);
+        Assert.Throws<InvalidOperationException>(() => view.WithMetadata(1) + utc.WithMetadata(2));
+        Assert.Throws<InvalidOperationException>(() => series.WithMetadata(1) + new ReadOnly<int>(utc).WithMetadata(2));
+    }
+
     // Europe/Berlin moves from +01:00 to +02:00 at 01:00Z on 29 March 2026
     // and back at 01:00Z on 25 October 2026.
     [Theory]
@@ -410,8 +433,8 @@ public sealed class GapAssertionContractTest
         public T this[Stamp timestamp] => series[timestamp];
         public bool TryGetValue(Stamp timestamp, out T value) =>
             forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before lookups.") : series.TryGetValue(timestamp, out value);
-        public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() =>
-            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetPoints();
+        public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() =>
+            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetUtcPoints();
     }
 #else
     private sealed class ReadOnly<T>(IReadOnlyTimeSeries<T> series, bool forbidReads = false) : IReadOnlyTimeSeries<T>
@@ -426,8 +449,8 @@ public sealed class GapAssertionContractTest
         public T this[Stamp timestamp] => series[timestamp];
         public bool TryGetValue(Stamp timestamp, out T value) =>
             forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before lookups.") : series.TryGetValue(timestamp, out value);
-        public IEnumerable<TimeSeriesPoint<T>> GetPoints() =>
-            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetPoints();
+        public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() =>
+            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetUtcPoints();
     }
 #endif
 

@@ -21,7 +21,7 @@ public class NativeCalendarTest
             var first = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
             for (int i = 0; i < 365 * 24; i++)
                 series[first.AddHours(i)] = i;
-            foreach (var point in series)
+            foreach (var point in series.GetZonedPoints())
             {
                 var utc = first.AddHours(point.Value);
                 var offset = zone.GetUtcOffset(utc);
@@ -38,7 +38,7 @@ public class NativeCalendarTest
         var start = new DateTimeOffset(2026, 3, 29, 0, 0, 0, TimeSpan.Zero);
         var series = TimeSeries<int>.Create(Granularity.Hour, timeZone: berlin);
         series.SetSegment(start, start.AddHours(2), 1);
-        series.Select(p => p.Timestamp.Hour).Should().Equal(1, 3);
+        series.GetZonedPoints().Select(p => p.Timestamp.Hour).Should().Equal(1, 3);
         series.GetUtcPoints().Select(p => p.Timestamp.Offset).Should().OnlyContain(o => o == TimeSpan.Zero);
         var run = series.GetRuns().Single();
         run.StartInclusive.EqualsExact(start.ToOffset(TimeSpan.FromHours(1))).Should().BeTrue();
@@ -78,7 +78,7 @@ public class NativeCalendarTest
         source[DateTimeOffset.UnixEpoch] = 4;
         var a = source.Sum(Granularity.Day, zone);
         var b = source.Sum(Granularity.Day, fixedZone);
-        a.GetPoints().Should().Equal(b.GetPoints());
+        a.GetUtcPoints().Should().Equal(b.GetUtcPoints());
         var plan = a.CreateAggregationPlan(Granularity.Month);
         b.Invoking(x => x.Sum(plan)).Should().Throw<InvalidOperationException>();
         b.Invoking(x => TimeSeriesMath.Add(x, a)).Should().Throw<InvalidOperationException>();

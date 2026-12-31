@@ -66,13 +66,15 @@ var scaled = TimeSeriesMath.Multiply(series, 2.0);
 
 ## Local calendar totals
 
-Pass a named zone for calendar roll-ups. Without a zone, new series use UTC.
+Pass a named zone for calendar roll-ups. Every series defaults to UTC. In the preview, choose `GetUtcPoints()` to store or compare instants and `GetZonedPoints()` to display local times. Both readers return the same observations in instant order. See [how to migrate point reads from 0.1.0](docs/users/time-series-types.md#reading-zoned-timestamps).
 
 ```csharp
 var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 var plan = series.CreateAggregationPlan(Granularity.Day, berlin);
 var daily = series.Sum(plan);
 var counts = series.Count(plan);
+var utc = daily.GetUtcPoints().Single();     // 2023-12-31 23:00 +00:00
+var local = daily.GetZonedPoints().Single(); // 2024-01-01 00:00 +01:00
 var monthly = daily.Sum(Granularity.Month); // Retains Berlin boundaries
 ```
 

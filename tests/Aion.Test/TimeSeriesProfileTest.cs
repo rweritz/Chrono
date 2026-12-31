@@ -27,7 +27,7 @@ public class TimeSeriesProfileTest
         source[At(-800)] = 2;
         source[At(-300)] = 5;
         source[At(2050)] = 7;
-        source.GetPoints().Should().HaveCount(3);
+        source.GetUtcPoints().Should().HaveCount(3);
 
         source.SetSegment(At(-1024), At(1024), 3);
         source.SetSegment(At(-1024), At(0), 6);
@@ -37,7 +37,7 @@ public class TimeSeriesProfileTest
         var scaled = source * 2;
         var difference = scaled - source;
         source.RemoveSegment(At(-1024), At(1024));
-        source.GetPoints().Should().Equal(new TimeSeriesPoint<int>(At(2050), 7));
+        source.GetUtcPoints().Should().Equal(new TimeSeriesPoint<int>(At(2050), 7));
         scaled[At(0)] = 9;
         scaled[At(-1)].Should().Be(12);
         scaled[At(1)].Should().Be(6);
@@ -69,7 +69,7 @@ public class TimeSeriesProfileTest
             new TimeSeriesRun<int>(start.AddHours(2049), end, 2));
         compact.SetSegment(start.AddHours(1023), start.AddHours(2049), 2);
         compact.Optimize();
-        compact.GetPoints().Should().Equal(balanced.GetPoints());
+        compact.GetUtcPoints().Should().Equal(balanced.GetUtcPoints());
         compact.GetStatistics().BufferBytes.Should().BeLessThan(balanced.GetStatistics().BufferBytes);
     }
 
@@ -100,7 +100,7 @@ public class TimeSeriesProfileTest
             series.Remove(start.AddHours(1));
         }
 
-        TimeSeriesMath.Add(left, right, MissingValuePolicy.Throw).GetPoints().Should().Equal(
+        TimeSeriesMath.Add(left, right, MissingValuePolicy.Throw).GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 0), new TimeSeriesPoint<int>(end, 6));
         left[end.AddHours(1)] = 0;
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(left, right, MissingValuePolicy.Throw));
@@ -152,14 +152,14 @@ public class TimeSeriesProfileTest
             left.Count.Should().Be(a.Count);
             right.Count.Should().Be(b.Count);
             var intersect = (left - right) * 2 + 1;
-            intersect.GetPoints().Should().Equal(a.Keys.Intersect(b.Keys).Select(i =>
+            intersect.GetUtcPoints().Should().Equal(a.Keys.Intersect(b.Keys).Select(i =>
                 new TimeSeriesPoint<int>(At(i), (a[i] - b[i]) * 2 + 1)));
 
             var union = TimeSeriesMath.Add(left, right, MissingValuePolicy.UnionWithZero);
             var expected = a.Keys.Union(b.Keys).Order().Select(i =>
                 new TimeSeriesPoint<int>(At(i), a.GetValueOrDefault(i) + b.GetValueOrDefault(i))).ToArray();
-            union.GetPoints().Should().Equal(expected);
-            union.Sum(Granularity.Week).GetPoints().Should().Equal(expected
+            union.GetUtcPoints().Should().Equal(expected);
+            union.Sum(Granularity.Week).GetUtcPoints().Should().Equal(expected
                 .GroupBy(p => GranularityGrid.FloorTo(p.Timestamp, Granularity.Week))
                 .Select(g => new TimeSeriesPoint<int>(g.Key, g.Sum(p => p.Value))));
         }
@@ -187,7 +187,7 @@ public class TimeSeriesProfileTest
         }
         var union = TimeSeriesMath.Subtract(left, right, MissingValuePolicy.UnionWithZero);
         union.Profile.Should().Be(expectedProfile);
-        union.GetPoints().Select(p => p.Value).Should().Equal(12, 10, 10, -2);
+        union.GetUtcPoints().Select(p => p.Value).Should().Equal(12, 10, 10, -2);
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(left, right, MissingValuePolicy.Throw));
         left.Profile.Should().Be(leftProfile);
         right.Profile.Should().Be(rightProfile);

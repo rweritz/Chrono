@@ -45,7 +45,7 @@ public class RunAggregationTest
             result.MinDate.Should().Be(buckets[0].Key);
             result.MaxDate.Should().Be(buckets[^1].Key);
             var expected = buckets.Select(b => new TimeSeriesPoint<T>(b.Key, reduce(b))).ToArray();
-            result.GetPoints().Should().Equal(expected);
+            result.GetUtcPoints().Should().Equal(expected);
         }
     }
 
@@ -56,9 +56,9 @@ public class RunAggregationTest
         var source = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
         source.SetSegment(start, start.AddHours(49), 5);
         source.SetSegment(start.AddDays(1), start.AddDays(2), 3);
-        TimeSeriesAggregation.Sum(source, Granularity.Day).GetPoints().Select(p => p.Value).Should().Equal(120, 72, 5);
-        TimeSeriesAggregation.Average(source, Granularity.Day).GetPoints().Select(p => p.Value).Should().Equal(5, 3, 5);
-        TimeSeriesAggregation.Count(source, Granularity.Day).GetPoints().Select(p => p.Value).Should().Equal(24, 24, 1);
+        TimeSeriesAggregation.Sum(source, Granularity.Day).GetUtcPoints().Select(p => p.Value).Should().Equal(120, 72, 5);
+        TimeSeriesAggregation.Average(source, Granularity.Day).GetUtcPoints().Select(p => p.Value).Should().Equal(5, 3, 5);
+        TimeSeriesAggregation.Count(source, Granularity.Day).GetUtcPoints().Select(p => p.Value).Should().Equal(24, 24, 1);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class RunAggregationTest
         var source = TimeSeries<int>.Create(Granularity.Day, TimeSeriesProfile.MemoryEfficient);
         source.SetSegment(end.AddDays(-31), end, 2);
         source[end] = 2;
-        TimeSeriesAggregation.Sum(source, Granularity.Month).GetPoints().Select(p => p.Value).Should().Equal(2, 62);
+        TimeSeriesAggregation.Sum(source, Granularity.Month).GetUtcPoints().Select(p => p.Value).Should().Equal(2, 62);
     }
 
     private struct OrderedAccumulator : IAggregator<double, double>

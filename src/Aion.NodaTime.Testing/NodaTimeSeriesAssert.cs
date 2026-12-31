@@ -175,7 +175,7 @@ public static partial class NodaTimeSeriesAssert
     private static IEnumerable<(Instant Timestamp, T Value)> Points<T>(IReadOnlyNodaTimeSeries<T> series)
         where T : struct, INumber<T>
     {
-        foreach (var point in series.GetPoints())
+        foreach (var point in series.GetUtcPoints())
             yield return (point.Timestamp, point.Value);
     }
 

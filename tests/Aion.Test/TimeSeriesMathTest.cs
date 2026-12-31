@@ -42,9 +42,9 @@ public class TimeSeriesMathTest
             decimals[start.AddHours(i)] = i + 0.5m;
         }
 
-        TimeSeriesMath.Multiply(doubles, doubles).GetPoints().Select(point => point.Value)
+        TimeSeriesMath.Multiply(doubles, doubles).GetUtcPoints().Select(point => point.Value)
             .Should().Equal(Enumerable.Range(0, 33).Select(i => (i + 0.5) * (i + 0.5)));
-        TimeSeriesMath.Multiply(decimals, decimals).GetPoints().Select(point => point.Value)
+        TimeSeriesMath.Multiply(decimals, decimals).GetUtcPoints().Select(point => point.Value)
             .Should().Equal(Enumerable.Range(0, 33).Select(i => (i + 0.5m) * (i + 0.5m)));
     }
 
@@ -64,7 +64,7 @@ public class TimeSeriesMathTest
         left.Remove(start);
         right.Remove(start.AddHours(1));
 
-        sum.GetPoints().Select(point => point.Value)
+        sum.GetUtcPoints().Select(point => point.Value)
             .Should().Equal(Enumerable.Range(0, 33).Select(i => 2 * i + 0.5));
         sum[start].Should().Be(0.5);
         sum[start.AddHours(1)].Should().Be(2.5);
@@ -86,11 +86,11 @@ public class TimeSeriesMathTest
         product.MinDate.Should().Be(start.AddHours(2));
         product.MaxDate.Should().Be(start.AddHours(66));
         product.Count.Should().Be(65);
-        product.GetPoints().Select(point => point.Value)
+        product.GetUtcPoints().Select(point => point.Value)
             .Should().Equal(Enumerable.Range(2, 65).Select(i => i * (i - 1)));
 
         var difference = TimeSeriesMath.Subtract(right, left);
-        difference.GetPoints().Select(point => point.Value).Should().Equal(Enumerable.Repeat(-1, 65));
+        difference.GetUtcPoints().Select(point => point.Value).Should().Equal(Enumerable.Repeat(-1, 65));
     }
 
     [Theory]
@@ -111,7 +111,7 @@ public class TimeSeriesMathTest
 
         var sum = TimeSeriesMath.Add(left, right, MissingValuePolicy.Intersection);
         sum.Count.Should().Be(matches);
-        sum.GetPoints().Select(point => point.Value).Should().Equal(Enumerable.Range(10, matches));
+        sum.GetUtcPoints().Select(point => point.Value).Should().Equal(Enumerable.Range(10, matches));
 
         sum[start.AddHours(matches)] = 42;
         var scaled = TimeSeriesMath.Multiply(sum, 2);
@@ -226,12 +226,12 @@ public class TimeSeriesMathTest
         var product = TimeSeriesMath.Multiply(slots, 2);
         var sum = TimeSeriesMath.Add(slots, 4);
 
-        product.GetPoints().Should().Equal(
+        product.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 4),
             new TimeSeriesPoint<int>(end, 12));
         product.TryGetValue(gap, out _).Should().BeFalse();
 
-        sum.GetPoints().Should().Equal(
+        sum.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 6),
             new TimeSeriesPoint<int>(end, 10));
         sum.TryGetValue(gap, out _).Should().BeFalse();
@@ -254,7 +254,7 @@ public class TimeSeriesMathTest
         var result = TimeSeriesMath.Add(left, right);
 
         result.Count.Should().Be(130);
-        result.GetPoints().Should().HaveCount(130);
+        result.GetUtcPoints().Should().HaveCount(130);
         result[start.AddMinutes(129 * 5)].Should().Be(129 * 3);
     }
 }

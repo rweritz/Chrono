@@ -56,9 +56,9 @@ public sealed class GenerationCalendarContractTest
         var quarterHourly = Berlin(Granularity.QuaterHour).DuringLocalDay(new(2026, month, day)).Build();
 
         hourly.CalendarId.Should().Be("Europe/Berlin");
-        hourly.GetPoints().Select(p => p.Timestamp).Should().Equal(
+        hourly.GetUtcPoints().Select(p => p.Timestamp).Should().Equal(
             Enumerable.Range(0, hours).Select(i => At(start.AddHours(i))));
-        quarterHourly.GetPoints().Select(p => p.Timestamp).Should().Equal(
+        quarterHourly.GetUtcPoints().Select(p => p.Timestamp).Should().Equal(
             Enumerable.Range(0, quarters).Select(i => At(start.AddMinutes(i * 15))));
         hourly.HasCompleteCoverage(At(start), At(end)).Should().BeTrue();
         hourly.TryGetValue(At(end), out _).Should().BeFalse();
@@ -78,7 +78,7 @@ public sealed class GenerationCalendarContractTest
         series.TimeZone.Should().BeSameAs(DateTimeZoneProviders.Tzdb["Europe/Berlin"]);
         series.CalendarVersion.Should().Be(DateTimeZoneProviders.Tzdb.VersionId);
 #else
-        var repeats = series.GetPoints().Select(p => p.Timestamp).Where(t => t.Hour == 2).ToArray();
+        var repeats = series.GetZonedPoints().Select(p => p.Timestamp).Where(t => t.Hour == 2).ToArray();
         repeats.Select(t => t.Offset).Should().Equal(TimeSpan.FromHours(2), TimeSpan.FromHours(1));
         repeats.Select(t => t.ToUniversalTime()).Should().Equal(new DateTimeOffset(2026, 10, 25, 0, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 10, 25, 1, 0, 0, TimeSpan.Zero));

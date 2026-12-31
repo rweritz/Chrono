@@ -46,11 +46,22 @@ internal static class PublicApiParity
                 .Concat(pair.NodaTime.Select(type => (type, Side.NodaTime))))
             .ToDictionary(item => item.type, item => TypeKey(item.type, item.Item2));
         var timestampTypes = TimestampTypes(pairs.SelectMany(pair => pair.Native));
-        var signatures = new Signatures(typeNames);
+        // The native point represents both projections. Compare its public shape
+        // a second time with the zoned timestamp and self-references substituted.
+        var zonedKey = TypeKey(typeof(ZonedTimeSeriesPoint<>), Side.NodaTime);
+        var zoned = new Signatures(new Dictionary<Type, string>(typeNames)
+        {
+            [typeof(TimeSeriesPoint<>)] = zonedKey,
+            [typeof(DateTimeOffset)] = typeof(ZonedDateTime).FullName!
+        });
+        var nativeApi = new Signatures(typeNames, zoned);
+        var nodaApi = new Signatures(typeNames);
         var differences = new List<Difference>();
         foreach (var pair in pairs)
         {
             var native = pair.Native.ToDictionary(type => TypeKey(type, Side.Native));
+            if (pair.Native.Contains(typeof(TimeSeriesPoint<>)))
+                native.Add(zonedKey, typeof(TimeSeriesPoint<>));
             var noda = pair.NodaTime.ToDictionary(type => TypeKey(type, Side.NodaTime));
 
             differences.AddRange(native.Where(item => !noda.ContainsKey(item.Key)
@@ -59,8 +70,9 @@ internal static class PublicApiParity
             differences.AddRange(noda.Keys.Except(native.Keys).Select(key => new Difference(Side.NodaTime, key)));
             foreach (var key in native.Keys.Intersect(noda.Keys))
             {
-                var nativeSignatures = signatures.For(native[key]).ToHashSet(StringComparer.Ordinal);
-                var nodaSignatures = signatures.For(noda[key]).ToHashSet(StringComparer.Ordinal);
+                var projection = key == zonedKey ? zoned : nativeApi;
+                var nativeSignatures = projection.For(native[key]).ToHashSet(StringComparer.Ordinal);
+                var nodaSignatures = nodaApi.For(noda[key]).ToHashSet(StringComparer.Ordinal);
                 differences.AddRange(nativeSignatures.Except(nodaSignatures)
                     .Select(signature => new Difference(Side.Native, key, signature)));
                 differences.AddRange(nodaSignatures.Except(nativeSignatures)
@@ -169,7 +181,7 @@ internal static class PublicApiParity
         return ns is null ? name : $"{ns}.{name}";
     }
 
-    private sealed class Signatures(IReadOnlyDictionary<Type, string> typeNames)
+    private sealed class Signatures(IReadOnlyDictionary<Type, string> typeNames, Signatures? zoned = null)
     {
         private readonly NullabilityInfoContext _nullability = new();
 
@@ -199,7 +211,8 @@ internal static class PublicApiParity
                             : method.IsStatic ? "static " : "";
                         var generics = method.GetGenericArguments();
                         var arity = generics.Length == 0 ? "" : $"``{generics.Length}";
-                        var result = QualifiedType(method.ReturnParameter, _nullability.Create(method.ReturnParameter));
+                        var returns = method.Name == nameof(TimeSeries<int>.GetZonedPoints) ? zoned ?? this : this;
+                        var result = returns.QualifiedType(method.ReturnParameter, _nullability.Create(method.ReturnParameter));
                         foreach (var call in Calls(method.GetParameters()))
                             yield return $"{prefix}{method.Name}{arity}({call}) -> {result}{Constraints(generics)}";
                         break;

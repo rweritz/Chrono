@@ -15,6 +15,7 @@ var readings = NodaTimeSeries<decimal>.Create(Granularity.Hour, timeZone: berlin
 readings.SetSegment(start, end, 1m);
 var plan = readings.CreateAggregationPlan(Granularity.Day);
 var daily = readings.Sum(plan);
+Console.WriteLine(daily.GetUtcPoints().Single().Timestamp); // 2026-03-28T23:00:00Z (preview)
 var point = daily.GetZonedPoints().Single();
 Console.WriteLine(point.Timestamp); // 2026-03-29T00:00:00 Europe/Berlin (+01)
 Console.WriteLine(daily.GetValues().Single()); // 23
@@ -30,9 +31,18 @@ Console.WriteLine(nativeView.Count); // 22
 Console.WriteLine(snapshot.Count);   // 23
 ```
 
-Pass `timeZone:` to either factory. `TimeZone` defaults to `DateTimeZone.Utc`. Bounds, runs, lookups, change-points and `GetPoints()` use `Instant`. Each `GetZonedPoints()` reading carries a `ZonedDateTime` and a value. Both this enumeration and `GetValues()` are lazy.
+## Reading points and converting series (preview)
 
-Native views of NodaTime rules expose a null `TimeZone` because a matching name cannot guarantee equivalent rules. They retain the provider, ID and version. `GetPoints()` uses the retained offset where representable. Use `GetUtcPoints()` for UTC or for historical offsets with seconds. In the other direction, a NodaTime view of native rules also exposes a null `TimeZone`. Each zoned point uses a fixed-offset zone computed from the original `TimeZoneInfo` at that instant. Read the series `CalendarId` for the provider name. Returning to the original API restores the typed zone.
+Use `GetUtcPoints()` to read `Instant` timestamps or `GetZonedPoints()` to read `ZonedDateTime` timestamps. Both readers and `GetValues()` are lazy and skip gaps. Bounds, runs, lookups and change points use `Instant`.
+
+Pass `timeZone:` to either factory. Omitting it or choosing a zone with UTC rules gives `CalendarId` of `"UTC"` and null `CalendarVersion`. UTC series expose `DateTimeZone.Utc` in NodaTime and `TimeZoneInfo.Utc` in the native API, even after conversion.
+
+Live views and independent copies retain the original rules, `CalendarId` and `CalendarVersion`. For non-UTC series, `TimeZone` is null in the other API because zones with matching names can disagree. Converting back restores the original zone. Roll-ups and zoned reads keep using the retained rules in both directions.
+
+- In a native view or copy of NodaTime data, `GetZonedPoints()` returns `DateTimeOffset` timestamps with the retained offsets. Use `GetUtcPoints()` if an offset includes seconds.
+- In a NodaTime view or copy of native data, each zoned point uses a fixed-offset zone computed from the original `TimeZoneInfo` at that instant. Read `CalendarId` for the series zone name.
+
+## Grids and coverage
 
 All storage profiles use the same tick precision as .NET. Instants outside UTC years 1 through 9999 or containing fractions of a 100-nanosecond tick are rejected before any flooring. Regular series require aligned inputs. Use `instant.FloorTo(Granularity.Hour)` to select the preceding or current UTC hour. `CreateIrregular()` accepts exact instants without a grid.
 
@@ -40,7 +50,7 @@ Coverage inspection requires a regular grid. Use `IsContiguous` for the observed
 
 Sub-day periods through the hour use elapsed UTC time. Half-days and longer periods follow the selected local calendar. A repeated boundary starts at the earlier occurrence. A missing boundary advances to the first valid instant. Skipped dates produce no bucket. Daily results keep their original zone rules and expose `CalendarId` and, for the bundled TZDB provider, `CalendarVersion`.
 
-Use `NodaTimeSeriesGenerator` for repeatable observations. It offers the same patterns and options as `TimeSeriesGenerator` in `Aion`, and the same configuration produces the same values. The result keeps the supplied zone and its rules. Builders are immutable, so capture the value each configuration call returns.
+Use `NodaTimeSeriesGenerator` for repeatable observations. It offers the same patterns and options as `TimeSeriesGenerator` in `Aion`, and the same configuration produces the same values. The result keeps the supplied rules, normalizing equivalent UTC zones to UTC. Builders are immutable, so capture the value each configuration call returns.
 
 ```csharp
 var generated = NodaTimeSeriesGenerator.Constant(Granularity.Hour, 1)
@@ -50,7 +60,7 @@ var generated = NodaTimeSeriesGenerator.Constant(Granularity.Hour, 1)
 Console.WriteLine(generated.Count); // 25, with both instants of 02:00
 ```
 
-Use `AsNodaTimeSeries()` and `AsDateTimeOffsetSeries()` for constant-time live views of Aion storage. Read-only receivers return read-only views. The owner and views have the same synchronization requirements. Use `ToNodaTimeSeries()` and `ToDateTimeOffsetSeries()` for independent copies. A third-party read contract can be copied if it supplies ordered, aligned observations. For zoned data it must supply the typed zone with rules matching its calendar. An identifier alone cannot reconstruct those rules.
+Use `AsNodaTimeSeries()` and `AsDateTimeOffsetSeries()` for constant-time live views of Aion storage. Read-only receivers return read-only views. The owner and views have the same synchronization requirements. Use `ToNodaTimeSeries()` and `ToDateTimeOffsetSeries()` for independent copies. A third-party read contract can be copied if it supplies ordered, aligned observations. For non-UTC data it must supply the typed zone with rules matching its calendar. An identifier alone cannot reconstruct those rules.
 
 ## Application metadata (preview)
 
@@ -62,7 +72,7 @@ readings[start] = 2m;
 Console.WriteLine($"{labeled[start]} {labeled.Metadata.Unit}"); // 2 kW
 ```
 
-Arithmetic between views with matching numeric and metadata types, granularities and calendars returns a plain `NodaTimeSeries<T>` at timestamps present in both inputs. Custom sources must be unzoned and enumerate observations in timestamp order. Converting a labeled view drops its metadata. `AsDateTimeOffsetSeries()` shares Aion storage and stays read-only; `ToDateTimeOffsetSeries()` makes an independent copy. Use the copy method for custom sources that meet the copy requirements above.
+Arithmetic between views with matching numeric and metadata types, granularities and calendars returns a plain `NodaTimeSeries<T>` at timestamps present in both inputs. For arithmetic, custom sources must use UTC and return observations in instant order from `GetUtcPoints()`. Converting a labeled view drops its metadata. `AsDateTimeOffsetSeries()` shares Aion storage and stays read-only; `ToDateTimeOffsetSeries()` makes an independent copy. Use the copy method for custom sources that meet the copy requirements above.
 
 ## UTC grid helpers (preview)
 

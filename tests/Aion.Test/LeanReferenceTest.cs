@@ -51,7 +51,7 @@ public class LeanReferenceTest
 
                 series.Count.Should().Be(row.Size);
                 Enumerable.Range(0, row.Size).Select(i => series[At(i)]).Should().Equal(step.Reads);
-                series.GetPoints().Should().Equal(step.Reads.Select((v, i) => new TimeSeriesPoint<int>(At(i), v)));
+                series.GetUtcPoints().Should().Equal(step.Reads.Select((v, i) => new TimeSeriesPoint<int>(At(i), v)));
                 step.Points.Should().HaveCount(row.Size);
                 series.GetRuns().Should().Equal(ExpectedRuns(step.Points));
             }
@@ -134,7 +134,7 @@ public class LeanReferenceTest
 
     private static void CheckSparse(TimeSeries<int> series, int?[] expected, int stride)
     {
-        series.GetPoints().Should().Equal(StoredPoints(expected, stride));
+        series.GetUtcPoints().Should().Equal(StoredPoints(expected, stride));
         foreach (var (i, value) in expected.Index())
         {
             var found = series.TryGetValue(At(i * stride), out var actual);

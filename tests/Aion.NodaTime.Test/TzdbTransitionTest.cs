@@ -60,7 +60,7 @@ public class TzdbTransitionTest
             var expected = starts.Select((start, index) => new NodaTimeSeriesPoint<int>(start,
                 2 + 4 + (index + 1 < starts.Count ? 1 : 0) + (index == transitionBucket ? 8 : 0)));
 
-            source.Sum(Granularity.Day, zone).GetPoints().Should().Equal(expected,
+            source.Sum(Granularity.Day, zone).GetUtcPoints().Should().Equal(expected,
                 "the offset changed in {0} at {1}", zoneId, transition);
         }
     }

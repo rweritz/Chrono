@@ -22,7 +22,7 @@ public sealed class TimeSeriesGeneratorTest
         series.Profile.Should().Be(TimeSeriesProfile.Balanced);
         series.Granularity.Should().Be(Granularity.Day);
         series.Count.Should().Be(3);
-        series.GetPoints().Should().Equal(
+        series.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 12.5),
             new TimeSeriesPoint<double>(start.AddDays(1), 12.5),
             new TimeSeriesPoint<double>(start.AddDays(2), 12.5));
@@ -52,14 +52,14 @@ public sealed class TimeSeriesGeneratorTest
         first.Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
         first.Granularity.Should().Be(Granularity.Hour);
         first.Count.Should().Be(5);
-        first.GetPoints().Select(point => point.Timestamp).Should().Equal(
+        first.GetUtcPoints().Select(point => point.Timestamp).Should().Equal(
             start,
             start.AddHours(1),
             start.AddHours(2),
             start.AddHours(3),
             start.AddHours(4));
-        first.GetPoints().Should().Equal(walk.Build().GetPoints());
-        first.GetPoints().Should().Equal(walk.Build().GetPoints(), "each build restarts the seeded walk");
+        first.GetUtcPoints().Should().Equal(walk.Build().GetUtcPoints());
+        first.GetUtcPoints().Should().Equal(walk.Build().GetUtcPoints(), "each build restarts the seeded walk");
         first.GetValues().Select(value => decimal.Round(value, 9)).Should().Equal(
             100m, 100.672425864m, 99.236055057m, 97.738128215m, 97.829185319m);
     }
@@ -79,7 +79,7 @@ public sealed class TimeSeriesGeneratorTest
             .Build();
 
         series.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        series.GetPoints().Should().Equal(
+        series.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 10),
             new TimeSeriesPoint<int>(start.AddMonths(1), 13),
             new TimeSeriesPoint<int>(start.AddMonths(2), 16),
@@ -100,7 +100,7 @@ public sealed class TimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        series.GetPoints().Should().Equal(
+        series.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 1),
             new TimeSeriesPoint<int>(start.AddDays(1), 1),
             new TimeSeriesPoint<int>(start.AddDays(2), 5),
@@ -146,12 +146,12 @@ public sealed class TimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        first.GetPoints().Should().Equal(second.GetPoints());
-        first.GetPoints().Should().NotEqual(differentSeed.GetPoints());
-        first.GetPoints().Select(point => point.Timestamp).Should().Equal(
+        first.GetUtcPoints().Should().Equal(second.GetUtcPoints());
+        first.GetUtcPoints().Should().NotEqual(differentSeed.GetUtcPoints());
+        first.GetUtcPoints().Select(point => point.Timestamp).Should().Equal(
             start.AddHours(1), start.AddHours(2), start.AddHours(3), start.AddHours(4), start.AddHours(9), start.AddHours(11));
 
-        var explicitTimestamps = first.GetPoints().Select(point => point.Timestamp).ToHashSet();
+        var explicitTimestamps = first.GetUtcPoints().Select(point => point.Timestamp).ToHashSet();
         var missingTimestamp = Enumerable.Range(0, 12)
             .Select(offset => start.AddHours(offset))
             .First(timestamp => !explicitTimestamps.Contains(timestamp));
@@ -182,14 +182,14 @@ public sealed class TimeSeriesGeneratorTest
             .Seasonal(amplitude: 10.0, cycleLength: 4, baseline: 50.0)
             .Build();
 
-        first.GetPoints().Should().Equal(second.GetPoints());
-        first.GetPoints().Select(point => point.Timestamp).Should().Equal(
+        first.GetUtcPoints().Should().Equal(second.GetUtcPoints());
+        first.GetUtcPoints().Select(point => point.Timestamp).Should().Equal(
             start,
             start.AddHours(1),
             start.AddHours(2),
             start.AddHours(3),
             start.AddHours(4));
-        var values = first.GetPoints().Select(point => point.Value).ToArray();
+        var values = first.GetUtcPoints().Select(point => point.Value).ToArray();
         values[0].Should().BeApproximately(50.0, 0.000001);
         values[1].Should().BeApproximately(60.0, 0.000001);
         values[2].Should().BeApproximately(50.0, 0.000001);
@@ -209,7 +209,7 @@ public sealed class TimeSeriesGeneratorTest
             .Build();
 
         series.Granularity.Should().Be(Granularity.Day);
-        series.GetPoints().Should().Equal(
+        series.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 0),
             new TimeSeriesPoint<int>(start.AddDays(1), 2),
             new TimeSeriesPoint<int>(start.AddDays(2), 4),
@@ -230,7 +230,7 @@ public sealed class TimeSeriesGeneratorTest
             .Impulse(baseline: 1.5, (2, 9.0), (4, -2.0))
             .Build();
 
-        series.GetPoints().Should().Equal(
+        series.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 1.5),
             new TimeSeriesPoint<double>(start.AddMinutes(30), 1.5),
             new TimeSeriesPoint<double>(start.AddMinutes(60), 9.0),
@@ -262,7 +262,7 @@ public sealed class TimeSeriesGeneratorTest
 
         series.Profile.Should().Be(TimeSeriesProfile.Balanced);
         series.Granularity.Should().Be(Granularity.Hour);
-        series.GetPoints().Should().Equal(
+        series.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 10.0),
             new TimeSeriesPoint<double>(start.AddHours(1), 15.0),
             new TimeSeriesPoint<double>(start.AddHours(2), 10.0),
@@ -288,7 +288,7 @@ public sealed class TimeSeriesGeneratorTest
             var expected = selected.WithCount(8).WithSeed(17).Build();
             var actual = named.WithCount(8).WithSeed(17).Build();
             actual.Granularity.Should().Be(Granularity.Day);
-            actual.GetPoints().Should().Equal(expected.GetPoints());
+            actual.GetUtcPoints().Should().Equal(expected.GetUtcPoints());
         }
     }
 
@@ -321,7 +321,7 @@ public sealed class TimeSeriesGeneratorTest
         first.MinDate.Should().Be(start);
         first.MaxDate.Should().Be(start.AddHours(3));
         first.GetValues().Should().Equal(4.0, 9.0, 3.0, 9.0);
-        first.GetPoints().Should().Equal(second.GetPoints());
+        first.GetUtcPoints().Should().Equal(second.GetUtcPoints());
     }
 
     [Fact]
@@ -355,7 +355,7 @@ public sealed class TimeSeriesGeneratorTest
         var allMissing = sparse.WithGapProbability(1);
 
         branch.Build().GetValues().Should().Equal(7, 7, 7);
-        allMissing.Build().Should().BeEmpty();
+        allMissing.Build().GetUtcPoints().Should().BeEmpty();
         sparse.Build().GetValues().Should().Equal(0, 12, 2);
         composite.Build().GetValues().Should().Equal(0, 12, 2);
     }
@@ -363,8 +363,8 @@ public sealed class TimeSeriesGeneratorTest
     [Fact]
     public void EmptyAndInvalidConfigurationsKeepTheirPublicBehavior()
     {
-        TimeSeriesGenerator.For<int>().Build().Should().BeEmpty();
-        TimeSeriesGenerator.Constant(Granularity.Hour, 0).Build().Should().BeEmpty();
+        TimeSeriesGenerator.For<int>().Build().GetUtcPoints().Should().BeEmpty();
+        TimeSeriesGenerator.Constant(Granularity.Hour, 0).Build().GetUtcPoints().Should().BeEmpty();
 
         var step = TimeSeriesGenerator.StepFunction(Granularity.Hour, 1, 0);
         FluentActions.Invoking(() => step.WithCount(-1)).Should().Throw<ArgumentOutOfRangeException>();
@@ -398,7 +398,7 @@ public sealed class TimeSeriesGeneratorTest
             .Build();
 
         series.Granularity.Should().Be(Granularity.NonStandard);
-        series.GetPoints().Should().Equal(
+        series.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 42),
             new TimeSeriesPoint<int>(start.AddDays(1), 42));
     }
@@ -417,8 +417,8 @@ public sealed class TimeSeriesGeneratorTest
             .WithProfile(profile)
             .Build();
 
-        series.GetPoints().Should().HaveCount(3);
-        series.GetPoints().Select(point => point.Timestamp).Should().Equal(
+        series.GetUtcPoints().Should().HaveCount(3);
+        series.GetUtcPoints().Select(point => point.Timestamp).Should().Equal(
             start,
             start.AddHours(1),
             start.AddHours(2));
@@ -432,7 +432,7 @@ public sealed class TimeSeriesGeneratorTest
             .WithProfile(profile)
             .Build();
 
-        series.GetPoints().Should().Equal(repeated.GetPoints());
+        series.GetUtcPoints().Should().Equal(repeated.GetUtcPoints());
         series.Profile.Should().Be(profile);
     }
 }

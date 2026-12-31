@@ -23,8 +23,8 @@ for (var hour = 0; hour < 3; hour++)
 }
 
 Console.WriteLine("3. Add the available net readings into a daily bucket.");
-var daily = net.Sum(Granularity.Day);
-Console.WriteLine($"{day:yyyy-MM-dd}  {daily[day]} kWh from the two hours with both readings.");
+var daily = net.Sum(Granularity.Day).GetUtcPoints().Single();
+Console.WriteLine($"{daily.Timestamp:yyyy-MM-dd}  {daily.Value} kWh from the two hours with both readings.");
 
 Console.WriteLine("4. Find a live series by device ID.");
 var meter = net.WithMetadata(new { DeviceId = "Home / Net", DisplayName = "Net electricity use", Unit = "kWh" });

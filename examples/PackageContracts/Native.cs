@@ -9,7 +9,7 @@ IReadOnlyTimeSeries<int> daily = readings.Sum(targetGranularity: Granularity.Day
 if (!readings.IsContiguous || !readings.HasCompleteCoverage(start, start.AddHours(23)) ||
     readings.GetGaps().Any() || readings.GetChangePoints().Single().Timestamp != start)
     throw new Exception("Unexpected hourly coverage.");
-var local = daily.GetPoints().Single();
+var local = daily.GetZonedPoints().Single();
 if (daily.Granularity != Granularity.Day || daily.TimeZone != zone || local.Value != 23 ||
     !local.Timestamp.EqualsExact(start.ToOffset(TimeSpan.FromHours(1))) ||
     !daily.GetUtcPoints().Single().Timestamp.EqualsExact(start) || daily.GetValues().Single() != 23)

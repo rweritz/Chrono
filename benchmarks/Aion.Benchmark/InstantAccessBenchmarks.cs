@@ -54,7 +54,7 @@ public class InstantAccessBenchmarks
     public double Enumerate()
     {
         double total = 0;
-        foreach (var point in _series)
+        foreach (var point in _series.GetUtcPoints())
             total += point.Value;
         return total;
     }

@@ -17,7 +17,7 @@ public sealed class GenerationScenariosTest
         var series = TimeSeriesGenerator.Sparse(TimeSeriesGenerator.Composite(baseline, waveform, (l, r) => l + r))
             .WithSeed(42).WithGapProbability(0.25).Build();
 
-        series.GetPoints().Should().Equal(new TimeSeriesPoint<double>(_start, 10),
+        series.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(_start, 10),
             new TimeSeriesPoint<double>(_start.AddHours(3), 13));
     }
 
@@ -28,7 +28,7 @@ public sealed class GenerationScenariosTest
         var gapped = TimeSeriesGenerator.Sparse(baseline).WithSeed(1234).WithGapProbability(0)
             .WithGap(_start.AddMinutes(30), _start.AddHours(4));
 
-        gapped.Build().GetPoints().Should().Equal(
+        gapped.Build().GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(_start, 0),
             new TimeSeriesPoint<int>(_start.AddHours(4), 8),
             new TimeSeriesPoint<int>(_start.AddHours(5), 10));
@@ -43,7 +43,7 @@ public sealed class GenerationScenariosTest
             .WithGap(_start, _start.AddTicks(3));
         stamps[0] = _start;
 
-        builder.Build().GetPoints().Should().Equal(
+        builder.Build().GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(_start.AddTicks(-3), 0),
             new TimeSeriesPoint<int>(_start.AddHours(3).AddTicks(7), 6));
         FluentActions.Invoking(() => TimeSeriesGenerator.Irregular<int>(_start, _start))

@@ -320,11 +320,11 @@ public sealed class StaticAssertionContractTest
         }
 
 #if NODATIME
-        public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() =>
+        public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() =>
 #else
-        public IEnumerable<TimeSeriesPoint<T>> GetPoints() =>
+        public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() =>
 #endif
-            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetPoints();
+            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetUtcPoints();
     }
 
     private static void Fails(Action assertion, params string[] fragments)

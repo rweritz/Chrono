@@ -43,7 +43,7 @@ All regular profiles support calendar periods as source grids and aggregation ta
 
 ## Canonical UTC Alignment
 
-Without an explicit zone, every standard period uses the same canonical UTC grid across all profiles. Alignment is determined by the represented UTC instant, so a timestamp with a non-zero offset is accepted when its UTC instant lies on the grid. Use `GetUtcPoints()` for an explicit UTC projection.
+In the preview, the default zone and any explicit zone with UTC rules use the same canonical UTC grid across all profiles. Alignment is determined by the represented UTC instant, so a timestamp with a non-zero offset is accepted when its UTC instant lies on the grid. Use `GetUtcPoints()` for an explicit UTC projection.
 
 Fixed-length periods compute an **absolute slot index** using:
 

@@ -20,18 +20,18 @@ public class TimeSeriesOperatorTest
         solar[Hour(0)] = 3;
         solar[Hour(2)] = 6;
         solar[Hour(3)] = 2;
-        var originalLoad = load.GetPoints().ToArray();
-        var originalSolar = solar.GetPoints().ToArray();
+        var originalLoad = load.GetUtcPoints().ToArray();
+        var originalSolar = solar.GetUtcPoints().ToArray();
 
         var result = (load - solar) * 2d;
         AssertSame(result, TimeSeriesMath.Multiply(TimeSeriesMath.Subtract(load, solar), 2d));
-        result.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Hour(0), 18), new TimeSeriesPoint<double>(Hour(3), 12));
+        result.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(Hour(0), 18), new TimeSeriesPoint<double>(Hour(3), 12));
         result[Hour(0)] = -1;
 
         CheckOperators(load, solar);
         (load - 2d)[Hour(1)].Should().Be(3);
-        load.GetPoints().Should().Equal(originalLoad);
-        solar.GetPoints().Should().Equal(originalSolar);
+        load.GetUtcPoints().Should().Equal(originalLoad);
+        solar.GetUtcPoints().Should().Equal(originalSolar);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class TimeSeriesOperatorTest
 
         CheckOperators(left, right);
         var result = (left / right) - 2d;
-        result.GetPoints().Should().Equal(new TimeSeriesPoint<double>(Hour(0), 1));
+        result.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(Hour(0), 1));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class TimeSeriesOperatorTest
         series[Hour(2)] = 7;
         var result = TimeSeriesMath.Subtract(series, 3);
 
-        result.GetPoints().Should().Equal(new TimeSeriesPoint<int>(Hour(0), -2), new TimeSeriesPoint<int>(Hour(2), 4));
+        result.GetUtcPoints().Should().Equal(new TimeSeriesPoint<int>(Hour(0), -2), new TimeSeriesPoint<int>(Hour(2), 4));
     }
 
     [Fact]
@@ -120,10 +120,10 @@ public class TimeSeriesOperatorTest
         right[middle] = 3;
         right[start.AddMinutes(10)] = 20;
 
-        (left + right).GetPoints().Should().Equal(new TimeSeriesPoint<double>(middle, 15));
-        (left - right).GetPoints().Should().Equal(new TimeSeriesPoint<double>(middle, 9));
-        (left * right).GetPoints().Should().Equal(new TimeSeriesPoint<double>(middle, 36));
-        (left / right).GetPoints().Should().Equal(new TimeSeriesPoint<double>(middle, 4));
+        (left + right).GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(middle, 15));
+        (left - right).GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(middle, 9));
+        (left * right).GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(middle, 36));
+        (left / right).GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(middle, 4));
         left[middle].Should().Be(12);
         right[middle].Should().Be(3);
     }
@@ -179,6 +179,6 @@ public class TimeSeriesOperatorTest
     {
         actual.Profile.Should().Be(expected.Profile);
         actual.Granularity.Should().Be(expected.Granularity);
-        actual.GetPoints().Should().Equal(expected.GetPoints());
+        actual.GetUtcPoints().Should().Equal(expected.GetUtcPoints());
     }
 }

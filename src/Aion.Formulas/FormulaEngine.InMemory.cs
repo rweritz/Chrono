@@ -50,7 +50,7 @@ public sealed partial class FormulaEngine
             var data = resolve(id);
             if (data.Granularity != formula.InputPeriods[id])
                 throw new ArgumentException($"The period of series '{id}' differs from its binding.", nameof(resolve));
-            return data.GetPoints();
+            return data.GetUtcPoints();
         });
         // Results arrive in order, sometimes with large gaps. Balanced storage
         // allocates populated pages and compacts completed blocks during the load.

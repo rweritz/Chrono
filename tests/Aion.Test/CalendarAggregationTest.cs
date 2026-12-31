@@ -33,12 +33,12 @@ public class CalendarAggregationTest
         foreach (var offset in new[] { -25, -2, -1, 0, 1, 2, 25 })
             series[epoch.AddMonths(offset).AddDays(12).FloorTo(sourceGranularity)] = offset;
 
-        var expected = series.GetPoints()
+        var expected = series.GetUtcPoints()
             .GroupBy(point => GranularityGrid.FloorTo(point.Timestamp, targetGranularity))
             .Select(group => new TimeSeriesPoint<int>(group.Key, group.Sum(point => point.Value)));
         var actual = TimeSeriesAggregation.Sum(series, targetGranularity);
 
-        actual.GetPoints().Should().Equal(expected);
+        actual.GetUtcPoints().Should().Equal(expected);
     }
 
     [Fact]

@@ -1,11 +1,10 @@
-using System.Collections;
 using System.Numerics;
 
 namespace Aion;
 
 /// <summary>Numeric observations on a UTC grid, calendar boundaries or arbitrary instants.
 /// An individual write sets exactly one observation. Missing values stay missing.</summary>
-public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<TimeSeriesPoint<T>>
+public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>
     where T : struct, INumber<T>
 {
     // Exactly one store is active. Bulk operations dispatch once per series.
@@ -254,7 +253,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         _window?.GetStatistics() ?? _adaptive?.GetStatistics() ?? _sorted!.GetStatistics();
 
     /// <inheritdoc/>
-    public IEnumerable<TimeSeriesPoint<T>> GetPoints() =>
+    public IEnumerable<TimeSeriesPoint<T>> GetZonedPoints() =>
         Calendar is null ? GetUtcPoints() : ProjectPoints<TimeSeriesPoint<T>, LocalProjection>(new(Calendar));
 
     private struct LocalProjection(SeriesCalendar calendar) : IPointProjection<TimeSeriesPoint<T>>
@@ -334,12 +333,6 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     {
         public TimeSeriesPoint<T> Project(long ticks, T value) => new(new DateTimeOffset(ticks, TimeSpan.Zero), value);
     }
-
-    /// <summary>Enumerates observations in instant order with the series offset at each instant.</summary>
-    /// <exception cref="ArgumentException">A local timestamp cannot be represented exactly.</exception>
-    public IEnumerator<TimeSeriesPoint<T>> GetEnumerator() => GetPoints().GetEnumerator();
-
-    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     /// <summary>Enumerates maximal constant runs, applying the series offset at each endpoint.
     /// A gap always ends a run.</summary>

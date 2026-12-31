@@ -27,7 +27,10 @@ internal sealed class NodaCalendar : SeriesCalendar
             Version = DateTimeZoneProviders.Tzdb.VersionId;
     }
 
-    internal override bool IsUtc => Zone.MinOffset == Offset.Zero && Zone.MaxOffset == Offset.Zero;
+    internal static bool HasUtcRules(DateTimeZone zone) =>
+        zone.MinOffset == Offset.Zero && zone.MaxOffset == Offset.Zero;
+
+    internal override bool IsUtc => HasUtcRules(Zone);
     internal override string Id => Zone.Id;
     internal override string? Version { get; }
 

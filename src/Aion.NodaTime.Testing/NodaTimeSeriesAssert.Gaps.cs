@@ -151,7 +151,7 @@ public static partial class NodaTimeSeriesAssert
             () => series.Count,
             () => InstantConversion.ToUtcTicks(series.MinDate),
             () => InstantConversion.ToUtcTicks(series.MaxDate),
-            () => series.GetPoints().Select(point => InstantConversion.ToUtcTicks(point.Timestamp)),
+            () => series.GetUtcPoints().Select(point => InstantConversion.ToUtcTicks(point.Timestamp)),
             ticks => FormatTimestamp(InstantConversion.FromUtcTicks(ticks)));
     }
 
@@ -159,13 +159,11 @@ public static partial class NodaTimeSeriesAssert
         where T : struct, INumber<T>
     {
         rulesAvailable = true;
-        if (series is NodaTimeSeries<T> concrete)
+        if (MetadataViews.Unwrap(series) is NodaTimeSeries<T> concrete)
             return concrete.Source.Calendar;
-        if (series.CalendarId == "UTC")
-            return null;
         if (series.TimeZone is { } zone)
-            return NodaCalendar.For(zone);
-        rulesAvailable = false;
+            return SeriesCalendar.Normalize(NodaCalendar.For(zone));
+        rulesAvailable = series.CalendarId == "UTC";
         return null;
     }
 }
