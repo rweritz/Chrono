@@ -9,6 +9,8 @@ series[start.AddDays(1)] = 3;
 TimeSeriesAssert.HasGranularity(series, expectedGranularity: Granularity.Day);
 TimeSeriesAssert.HasCount(series, expectedCount: 2);
 TimeSeriesAssert.HasNoGaps(series);
+TimeSeriesAssert.IsCompleteBetween(series, start, start.AddDays(2));
+TimeSeriesAssert.HasGapBetween(series, start.AddDays(2), start.AddDays(3));
 TimeSeriesAssert.ValueAt(series, start, 0);
 TimeSeriesAssert.MeanCloseTo(series, expectedMean: 1, tolerance: 0);
 

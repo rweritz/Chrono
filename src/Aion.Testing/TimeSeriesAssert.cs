@@ -8,7 +8,7 @@ namespace Aion.Testing;
 /// </summary>
 /// <remarks>Unmet expectations throw <see cref="TimeSeriesAssertionException"/>.
 /// Invalid inputs throw argument exceptions.</remarks>
-public static class TimeSeriesAssert
+public static partial class TimeSeriesAssert
 {
     /// <summary>
     /// Asserts that two time series have the same metadata and values within the supplied tolerance.
@@ -208,34 +208,6 @@ public static class TimeSeriesAssert
     }
 
     /// <summary>
-    /// Asserts that every adjacent time-series point is separated by exactly one grid interval.
-    /// </summary>
-    public static void HasNoGaps<T>(IReadOnlyTimeSeries<T> series)
-        where T : struct, INumber<T>
-    {
-        ArgumentNullException.ThrowIfNull(series);
-
-        using var points = series.GetPoints().GetEnumerator();
-        if (!points.MoveNext())
-            return;
-
-        var previous = points.Current.Timestamp;
-        while (points.MoveNext())
-        {
-            var expectedNext = AddPeriod(previous, series.Granularity);
-            var actualNext = points.Current.Timestamp;
-
-            if (actualNext != expectedNext)
-            {
-                Fail(
-                    $"Time series gap detected. Expected next timestamp {FormatTimestamp(expectedNext)} after {FormatTimestamp(previous)}. Actual {FormatTimestamp(actualNext)}.");
-            }
-
-            previous = actualNext;
-        }
-    }
-
-    /// <summary>
     /// Asserts that a time series has a value at the timestamp within the finite, nonnegative absolute tolerance.
     /// </summary>
     public static void ValueAtCloseTo<T>(
@@ -274,23 +246,6 @@ public static class TimeSeriesAssert
     private static string FormatValue<T>(T value)
         where T : struct, INumber<T> =>
         value.ToString(null, CultureInfo.InvariantCulture);
-
-    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Granularity granularity) =>
-        granularity switch
-        {
-            Granularity.FiveMinutes => timestamp.AddMinutes(5),
-            Granularity.QuaterHour => timestamp.AddMinutes(15),
-            Granularity.HalfHour => timestamp.AddMinutes(30),
-            Granularity.Hour => timestamp.AddHours(1),
-            Granularity.HalfDay => timestamp.AddHours(12),
-            Granularity.Day => timestamp.AddDays(1),
-            Granularity.Week => timestamp.AddDays(7),
-            Granularity.Month => timestamp.AddMonths(1),
-            Granularity.QuaterYear => timestamp.AddMonths(3),
-            Granularity.HalfYear => timestamp.AddMonths(6),
-            Granularity.Year => timestamp.AddYears(1),
-            _ => throw new NotSupportedException($"Granularity {granularity} does not support gap checks.")
-        };
 
     private static void Fail(string message) => throw new TimeSeriesAssertionException(message);
 }

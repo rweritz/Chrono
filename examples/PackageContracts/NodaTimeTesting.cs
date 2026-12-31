@@ -15,6 +15,8 @@ NodaTimeSeriesAssert.HasDateRange(readings, first, second);
 NodaTimeSeriesAssert.ValueAt(readings, first, 0);
 NodaTimeSeriesAssert.ValueAt(readings, second, 7);
 NodaTimeSeriesAssert.HasChangePointCount(readings, first, second, expectedCount: 2);
+NodaTimeSeriesAssert.IsCompleteBetween(readings, first, second + Duration.FromHours(1));
+NodaTimeSeriesAssert.HasGapCount(readings, expectedCount: 0);
 
 try
 {

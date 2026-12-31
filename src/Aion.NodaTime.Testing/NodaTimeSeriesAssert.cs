@@ -8,7 +8,7 @@ namespace Aion.NodaTime.Testing;
 /// <summary>Provides framework-independent assertions for Aion series with NodaTime timestamps.</summary>
 /// <remarks>Unmet expectations throw <see cref="TimeSeriesAssertionException"/>.
 /// Invalid inputs throw argument exceptions.</remarks>
-public static class NodaTimeSeriesAssert
+public static partial class NodaTimeSeriesAssert
 {
     /// <summary>Asserts that a time series has the expected number of present observations.</summary>
     public static void HasCount<T>(IReadOnlyNodaTimeSeries<T> series, int expectedCount)

@@ -52,6 +52,58 @@ behavior. Integer means truncate toward zero. Point and summary tolerances are a
 nonnegative and finite. For those comparisons, equal infinities match and NaN never matches.
 Use `AllValuesFinite` when nonfinite observations are not allowed.
 
+## Gaps, continuity and completeness
+
+A gap is a maximal run of consecutive missing expected slots. A stored zero is present, and a value
+change never counts as absence. Two kinds of check answer different questions:
+
+- **Internal continuity** (`HasNoGaps`, `HasGaps`, `HasGapCount`, `HasMissingObservationCount`) looks
+  only from the first through the last present observation. Empty and single-observation series have
+  no internal gaps, so a truncated series can still pass.
+- **Completeness over a window** (`IsCompleteBetween`) requires every expected slot in an aligned,
+  nonempty half-open window, including the leading and trailing slots. `HasGapBetween` requires every
+  slot in its window to be missing, and `HasSameGapsAs` compares the missing slots of two series over
+  the same window while ignoring their values. Observations outside a window are ignored.
+
+```csharp
+using Aion;
+using Aion.Testing;
+
+var dayStart = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
+var meter = TimeSeries<int>.Create(Granularity.Hour);
+meter[dayStart] = 0;
+meter[dayStart.AddHours(3)] = 7;
+meter[dayStart.AddHours(5)] = 0;
+
+TimeSeriesAssert.HasGapCount(meter, expectedCount: 2);
+TimeSeriesAssert.HasMissingObservationCount(meter, expectedCount: 3);
+TimeSeriesAssert.HasGapBetween(meter, dayStart.AddHours(1), dayStart.AddHours(3));
+
+var copy = TimeSeries<int>.Create(Granularity.Hour, TimeSeriesProfile.MemoryEfficient);
+copy[dayStart] = 10;
+copy[dayStart.AddHours(3)] = 70;
+copy[dayStart.AddHours(5)] = 10;
+TimeSeriesAssert.HasSameGapsAs(meter, copy, dayStart, dayStart.AddHours(6));
+
+var shift = TimeSeries<int>.Create(Granularity.Hour);
+shift.SetSegment(dayStart.AddHours(1), dayStart.AddHours(4), value: 1);
+TimeSeriesAssert.HasNoGaps(shift);
+TimeSeriesAssert.IsCompleteBetween(shift, dayStart.AddHours(1), dayStart.AddHours(4));
+// IsCompleteBetween(shift, dayStart, dayStart.AddHours(5)) fails: the first and last hours are missing.
+```
+
+Slots follow Aion's grid rules. Through the hour they advance on elapsed UTC time, so a Europe/Berlin
+day has 23 hourly or 92 quarter-hour slots on 29 March 2026 and 25 or 100 on 25 October 2026. From
+half-days onward they follow the series calendar, so local days, months and leap days use their actual
+boundaries. Both instants of a repeated local hour are separate slots. Failures report expected and
+actual counts, the window, the first missing interval or conflicting slot, and the calendar. Invalid
+windows, negative counts and unaligned timestamps throw argument exceptions.
+
+An irregular series has no grid of its own. Pass an explicit, strictly increasing grid to `IsComplete`,
+`HasGapCount`, `HasMissingObservationCount` or `HasSameGapsAs`. Observations at other instants do not
+fill a missing expected timestamp. A bounded stepwise series keeps its inclusive limits: one covering
+`a` through `b` is complete over `[a, next slot after b)`.
+
 ## Fluent assertions
 
 Import `Aion.Testing` to use Aion-specific FluentAssertions extensions.
@@ -86,4 +138,9 @@ IReadOnlyNodaTimeSeries<int> readings = zoned;
 NodaTimeSeriesAssert.HasDateRange(readings, first, second);
 NodaTimeSeriesAssert.ValueAt(readings, first, 0);
 NodaTimeSeriesAssert.ValueAt(readings, second, 7);
+NodaTimeSeriesAssert.HasNoGaps(readings);
+NodaTimeSeriesAssert.IsCompleteBetween(readings, first, second + Duration.FromHours(1));
 ```
+
+`NodaTimeSeriesAssert` provides the same gap, continuity and completeness checks with `Instant`
+windows and expected grids. Sub-tick instants are rejected.
