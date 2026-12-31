@@ -80,10 +80,10 @@ internal static class SeriesComparison
 
     // The calendar metadata a read-only series exposes: zone ID, rule version and whether the
     // timestamp API's own zone type can supply the rules.
-    internal readonly record struct CalendarIdentity(string? Id, string? Version, bool RulesAvailable, string RulesType)
+    internal readonly record struct CalendarIdentity(string Id, string? Version, bool RulesAvailable, string RulesType)
     {
         public override string ToString() =>
-            $"{Id ?? "canonical UTC"} (version {Version ?? "unspecified"}, {RulesType} rules {(RulesAvailable ? "available" : "unavailable")})";
+            $"{Id} (version {Version ?? "unspecified"}, {RulesType} rules {(RulesAvailable ? "available" : "unavailable")})";
     }
 
     // Walks both ordered sequences once. Equal instants (regardless of offset) are paired.

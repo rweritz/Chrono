@@ -150,11 +150,9 @@ public static partial class TimeSeriesAssert
         rulesAvailable = true;
         if (series is TimeSeries<T> concrete)
             return concrete.Calendar;
-        if (series.CalendarId is null)
-            return null;
         if (series.TimeZone is { } zone)
-            return new NativeCalendar(zone);
-        rulesAvailable = false;
+            return NativeCalendar.For(zone);
+        rulesAvailable = series.CalendarId == SeriesCalendar.UtcId;
         return null;
     }
 

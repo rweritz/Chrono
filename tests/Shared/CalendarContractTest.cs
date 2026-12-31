@@ -38,6 +38,56 @@ public class CalendarContractTest
     private static DateTimeOffset Utc(int month, int day, int hour = 0, int minute = 0) =>
         new(2026, month, day, hour, minute, 0, TimeSpan.Zero);
 
+    [Theory]
+    [InlineData(TimeSeriesProfile.Performance)]
+    [InlineData(TimeSeriesProfile.Balanced)]
+    [InlineData(TimeSeriesProfile.MemoryEfficient)]
+    public void EquivalentUtcZonesUseTheDefaultCalendarAndGrid(TimeSeriesProfile profile)
+    {
+        var plain = Series.Create(HalfDay, profile);
+        var explicitUtc = Series.Create(HalfDay, profile, timeZone: Zone.Utc);
+        var alias = Series.Create(HalfDay, profile, timeZone: Find("Etc/UTC"));
+        var start = At(Utc(3, 28, 12));
+        var end = At(Utc(4, 2));
+        foreach (var series in new[] { plain, explicitUtc, alias })
+        {
+            series.SetSegment(start, end, 12);
+            series.Optimize();
+            series.TimeZone.Should().BeSameAs(Zone.Utc);
+            series.CalendarVersion.Should().BeNull();
+            series.CalendarId.Should().Be("UTC");
+            series.GetStatistics().Should().Be(plain.GetStatistics());
+            series.HasCompleteCoverage(start, end).Should().BeTrue();
+        }
+
+        (plain + explicitUtc)[start].Should().Be(24);
+        (plain - alias)[start].Should().Be(0);
+        (alias * explicitUtc)[start].Should().Be(144);
+        (alias / plain)[start].Should().Be(1);
+    }
+
+    [Fact]
+    public void ExplicitUtcRollupMatchesTheDefaultAndStillRejectsRebucketing()
+    {
+        var source = Series.Create(Hour, TimeSeriesProfile.MemoryEfficient);
+        source[At(Utc(3, 28, 23))] = 2;
+        source[At(Utc(3, 29))] = 5;
+        var alias = Find("Etc/UTC");
+        var plan = source.CreateAggregationPlan(Day, alias);
+        var days = source.Sum(plan);
+        days.GetPoints().Should().Equal(new Point(At(Utc(3, 28)), 2), new Point(At(Utc(3, 29)), 5));
+        days.GetStatistics().Should().Be(source.Sum(Day).GetStatistics());
+        days.TimeZone.Should().BeSameAs(Zone.Utc);
+        days.CalendarId.Should().Be("UTC");
+        plan.CalendarId.Should().Be("UTC");
+        days.Sum(Month, alias).GetPoints().Should().Equal(new Point(At(Utc(3, 1)), 7));
+        days.Invoking(x => x.Sum(Month, Berlin)).Should().Throw<InvalidOperationException>();
+
+        var berlin = source.Sum(Day, Berlin);
+        berlin.Sum(Month).TimeZone.Should().BeSameAs(Berlin);
+        berlin.Invoking(x => x.Sum(Month, alias)).Should().Throw<InvalidOperationException>();
+    }
+
     [Fact]
     public void IsAlignedChecksCanonicalUtcBoundaries()
     {
@@ -321,7 +371,7 @@ public class CalendarContractTest
         daily.GetPoints().Should().Equal(explicitZone.GetPoints());
         zoned.Count(Day)[At(start)].Should().Be(hours);
         input.TimeZone.Should().BeSameAs(Zone.Utc);
-        input.CalendarId.Should().BeNull();
+        input.CalendarId.Should().Be("UTC");
 #if NODATIME
         var local = daily.GetZonedPoints().Single().Timestamp.ToDateTimeOffset();
         explicitZone.GetZonedPoints().Should().Equal(daily.GetZonedPoints());

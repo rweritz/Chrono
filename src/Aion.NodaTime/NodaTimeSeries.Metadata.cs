@@ -37,7 +37,7 @@ public sealed class NodaTimeSeries<T, TMetadata>(IReadOnlyNodaTimeSeries<T> data
     /// <inheritdoc/>
     public DateTimeZone? TimeZone => Data.TimeZone;
     /// <inheritdoc/>
-    public string? CalendarId => Data.CalendarId;
+    public string CalendarId => Data.CalendarId;
     /// <inheritdoc/>
     public string? CalendarVersion => Data.CalendarVersion;
     /// <inheritdoc/>

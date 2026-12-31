@@ -149,6 +149,16 @@ public sealed class GapAssertionContractTest
     }
 
     [Fact]
+    public void ReadOnlyUtcDayGridMatchesTheStorageBackedGrid()
+    {
+        var days = Create<int>(Granularity.Day);
+        days[H(0)] = 2;
+        days[H(48)] = 3;
+
+        SeriesAssert.HasSameGapsAs(days, new ReadOnly<int>(days), H(0), H(72));
+    }
+
+    [Fact]
     public void CompletenessRequiresEndpointsThatInternalContinuityIgnores()
     {
         var series = Create<int>(Granularity.Hour);
@@ -403,7 +413,7 @@ public sealed class GapAssertionContractTest
     {
         public Granularity Granularity => series.Granularity;
         public DateTimeZone? TimeZone => series.TimeZone;
-        public string? CalendarId => series.CalendarId;
+        public string CalendarId => series.CalendarId;
         public int Count => series.Count;
         public Stamp MinDate => series.MinDate;
         public Stamp MaxDate => series.MaxDate;
@@ -419,7 +429,7 @@ public sealed class GapAssertionContractTest
     {
         public Granularity Granularity => series.Granularity;
         public TimeZoneInfo? TimeZone => series.TimeZone;
-        public string? CalendarId => series.CalendarId;
+        public string CalendarId => series.CalendarId;
         public int Count => series.Count;
         public Stamp MinDate => series.MinDate;
         public Stamp MaxDate => series.MaxDate;

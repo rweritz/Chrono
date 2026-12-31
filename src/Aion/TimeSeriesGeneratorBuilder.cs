@@ -90,7 +90,7 @@ public sealed class TimeSeriesGeneratorBuilder<T>
         return builder;
     }
 
-    /// <summary>Selects the time zone for calendar boundaries and timestamp offsets. Null uses UTC.</summary>
+    /// <summary>Selects the time zone for calendar boundaries and timestamp offsets. Null and UTC-equivalent zones use canonical UTC.</summary>
     public TimeSeriesGeneratorBuilder<T> WithTimeZone(TimeZoneInfo? timeZone)
     {
         var builder = Copy();

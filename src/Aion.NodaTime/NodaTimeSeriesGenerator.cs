@@ -121,7 +121,8 @@ public sealed class NodaTimeSeriesGeneratorBuilder<T> : INodaTimeSeriesGenerator
         return With(_configuration.WithInstants(instants.Select(ToNative).ToArray()));
     }
 
-    /// <summary>Selects the actual zone used for local windows, calendar grids and zoned timestamps. Null uses UTC.</summary>
+    /// <summary>Selects the zone used for local windows, calendar grids and zoned timestamps.
+    /// Null and UTC-equivalent zones use canonical UTC.</summary>
     public NodaTimeSeriesGeneratorBuilder<T> WithTimeZone(DateTimeZone? timeZone) => new(_configuration, timeZone);
 
     /// <summary>Generates every grid slot in the selected local day, excluding the next day's start.</summary>
@@ -208,7 +209,7 @@ public sealed class BoundedStepwiseNodaTimeSeriesGeneratorBuilder<T> : INodaTime
     public BoundedStepwiseNodaTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile) =>
         new(_configuration.WithProfile(profile), _timeZone);
 
-    /// <summary>Returns a builder with the selected zone. Null uses UTC.</summary>
+    /// <summary>Returns a builder with the selected zone. Null and UTC-equivalent zones use canonical UTC.</summary>
     public BoundedStepwiseNodaTimeSeriesGeneratorBuilder<T> WithTimeZone(DateTimeZone? timeZone) =>
         new(_configuration, timeZone);
 

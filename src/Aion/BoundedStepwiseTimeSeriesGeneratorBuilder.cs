@@ -47,7 +47,7 @@ public sealed class BoundedStepwiseTimeSeriesGeneratorBuilder<T> : ITimeSeriesGe
         return builder;
     }
 
-    /// <summary>Returns a builder with the selected time zone. Null uses UTC.</summary>
+    /// <summary>Returns a builder with the selected time zone. Null and UTC-equivalent zones use canonical UTC.</summary>
     public BoundedStepwiseTimeSeriesGeneratorBuilder<T> WithTimeZone(TimeZoneInfo? timeZone)
     {
         var builder = (BoundedStepwiseTimeSeriesGeneratorBuilder<T>)MemberwiseClone();

@@ -83,7 +83,7 @@ public static partial class NodaTimeSeriesAssert
 
     /// <summary>Asserts that two series retain the same calendar: zone ID, rule version and
     /// <see cref="DateTimeZone"/> rule availability. Observations are not read.</summary>
-    /// <remarks>A null <see cref="IReadOnlyNodaTimeSeries{T}.CalendarId"/> denotes the canonical UTC grid.</remarks>
+    /// <remarks>The canonical UTC calendar has the identifier UTC and no rule version.</remarks>
     public static void CalendarEqual<T>(IReadOnlyNodaTimeSeries<T> expected, IReadOnlyNodaTimeSeries<T> actual)
         where T : struct, INumber<T>
     {

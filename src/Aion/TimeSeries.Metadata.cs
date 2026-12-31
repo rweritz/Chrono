@@ -30,7 +30,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     /// <inheritdoc/>
     public TimeZoneInfo? TimeZone => Data.TimeZone;
     /// <inheritdoc/>
-    public string? CalendarId => Data.CalendarId;
+    public string CalendarId => Data.CalendarId;
     /// <inheritdoc/>
     public string? CalendarVersion => Data.CalendarVersion;
     /// <inheritdoc/>

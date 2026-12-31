@@ -9,10 +9,10 @@ public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
     Granularity Granularity { get; }
     /// <summary>Preferred storage for a copy.</summary>
     TimeSeriesProfile Profile => TimeSeriesProfile.Performance;
-    /// <summary>UTC by default. Null when the retained rules have no native zone.</summary>
-    TimeZoneInfo? TimeZone => CalendarId is null ? TimeZoneInfo.Utc : null;
-    /// <summary>Retained calendar zone, or null for a canonical UTC grid.</summary>
-    string? CalendarId => null;
+    /// <summary>The series zone, UTC by default. Null when the retained rules have no native zone.</summary>
+    TimeZoneInfo? TimeZone => CalendarId == SeriesCalendar.UtcId ? TimeZoneInfo.Utc : null;
+    /// <summary>The retained calendar zone identifier. Defaults to UTC.</summary>
+    string CalendarId => SeriesCalendar.UtcId;
     /// <summary>Provider rule version when available.</summary>
     string? CalendarVersion => null;
     /// <summary>The number of present observations, including zero values.</summary>

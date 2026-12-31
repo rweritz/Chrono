@@ -13,10 +13,11 @@ public static class TimeSeriesAggregation
         where TAggregator : struct, IAggregator<TIn, TOut>
         => source.Aggregate<TOut, TAggregator>(targetGranularity, aggregator);
 
-    /// <summary>Resolves boundaries once for repeated aggregation on a compatible grid and window.</summary>
+    /// <summary>Resolves boundaries once for repeated aggregation on a compatible grid and window.
+    /// An omitted zone inherits the source calendar; a UTC-equivalent zone explicitly selects UTC.</summary>
     public static AggregationPlan CreateAggregationPlan<T>(this TimeSeries<T> source,
         Granularity targetGranularity, TimeZoneInfo? zone = null) where T : struct, INumber<T> =>
-        AggregationPlan.Create(source, targetGranularity, NativeCalendar.For(zone));
+        AggregationPlan.Create(source, targetGranularity, zone is null ? source.Calendar : NativeCalendar.For(zone));
 
     /// <summary>Runs a custom aggregator using the requested calendar.</summary>
     public static TimeSeries<TOut> Aggregate<TIn, TOut, TAggregator>(

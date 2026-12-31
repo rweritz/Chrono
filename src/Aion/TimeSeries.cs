@@ -58,7 +58,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         int capacity = 0) => new(granularity, profile, capacity);
 
     /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.
-    /// The zone also determines the offset of each native timestamp.</summary>
+    /// The zone also determines the offset of each native timestamp. UTC-equivalent zones use the canonical UTC grid.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public static TimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0, TimeZoneInfo? timeZone = null) =>

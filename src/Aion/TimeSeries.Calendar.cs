@@ -22,8 +22,8 @@ public sealed partial class TimeSeries<T>
 
     internal DateTimeOffset Project(DateTimeOffset utc) => Calendar?.Project(utc) ?? utc;
 
-    /// <summary>Retained calendar zone, or null for the canonical UTC grid.</summary>
-    public string? CalendarId => Calendar?.Id;
+    /// <summary>Retained calendar zone identifier, or UTC for the canonical UTC grid.</summary>
+    public string CalendarId => Calendar?.Id ?? SeriesCalendar.UtcId;
     /// <summary>Retained calendar rule version when available.</summary>
     public string? CalendarVersion => Calendar?.Version;
 

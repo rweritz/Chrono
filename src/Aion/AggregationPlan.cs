@@ -21,8 +21,8 @@ public sealed class AggregationPlan
     public DateTimeOffset? MaxDate { get; }
     /// <summary>Output granularity.</summary>
     public Granularity TargetGranularity { get; }
-    /// <summary>Provider zone identifier, or null for the canonical UTC grid.</summary>
-    public string? CalendarId => Calendar?.Id;
+    /// <summary>Target zone identifier, or UTC for the canonical UTC grid.</summary>
+    public string CalendarId => Calendar?.Id ?? SeriesCalendar.UtcId;
     /// <summary>Provider rule version when available.</summary>
     public string? CalendarVersion => Calendar?.Version;
 
@@ -31,7 +31,7 @@ public sealed class AggregationPlan
     {
         if (target == Granularity.NonStandard || !Enum.IsDefined(target))
             throw new NotSupportedException("Aggregation requires a regular target granularity.");
-        if (sourceCalendar is not null && calendar is not null && !sourceCalendar.SameRules(calendar))
+        if (sourceCalendar is not null && !SeriesCalendar.Compatible(sourceCalendar, calendar))
             throw new InvalidOperationException("Reconcile calendar rules before changing calendars.");
         if (sourceCalendar is not null && source >= Granularity.HalfDay &&
             (target < source || (source == Granularity.Week && target != source)))
@@ -42,7 +42,7 @@ public sealed class AggregationPlan
         MinDate = min;
         MaxDate = max;
         TargetGranularity = target;
-        Calendar = calendar ?? sourceCalendar;
+        Calendar = calendar;
 
         if (Calendar is null || target <= Granularity.Hour || min is null)
         {
@@ -86,7 +86,7 @@ public sealed class AggregationPlan
     private static void RequireCompatibleRollup<T>(TimeSeries<T> source, SeriesCalendar? calendar)
         where T : struct, INumber<T>
     {
-        if (source.IsUtcRollup && calendar is { IsUtc: false })
+        if (source.IsUtcRollup && calendar is not null)
             throw new InvalidOperationException("Reaggregate the original observations to change UTC calendar buckets.");
     }
 

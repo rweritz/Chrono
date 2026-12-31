@@ -6,10 +6,11 @@ namespace Aion.NodaTime;
 /// <summary>Bucket operations over observations. A missing zone inherits the input calendar or defaults to UTC.</summary>
 public static class NodaTimeSeriesAggregation
 {
-    /// <summary>Resolves boundaries once for repeated aggregation on a compatible grid and window.</summary>
+    /// <summary>Resolves boundaries once for repeated aggregation on a compatible grid and window.
+    /// An omitted zone inherits the source calendar; a UTC-equivalent zone explicitly selects UTC.</summary>
     public static AggregationPlan CreateAggregationPlan<T>(this NodaTimeSeries<T> source,
         Granularity targetGranularity, DateTimeZone? zone = null) where T : struct, INumber<T> =>
-        AggregationPlan.Create(source.Source, targetGranularity, NodaCalendar.For(zone));
+        AggregationPlan.Create(source.Source, targetGranularity, zone is null ? source.Source.Calendar : NodaCalendar.For(zone));
 
     /// <summary>Applies an aggregator to each nonempty bucket using the series calendar.</summary>
     public static NodaTimeSeries<TOut> Aggregate<TIn, TOut, TAggregator>(

@@ -20,7 +20,9 @@ var events = TimeSeries<double>.CreateIrregular(capacity: 500);
 
 `Granularity.NonStandard` selects internal sorted arrays regardless of the supplied profile. Use `CreateIrregular()` for this case. UTC and elapsed grids select internal slot storage. Zoned calendar grids retain the exact UTC starts of their buckets. A profile changes the storage cost and preserves the same observations.
 
-Pass `timeZone:` to `Create` or `CreateIrregular` to select a [series time zone](aggregation.md#local-calendars-and-reusable-plans). The read-only `TimeZone` defaults to UTC with null `CalendarId` and `CalendarVersion`. Neither the host zone nor the offset of a write changes it. Two offsets representing one instant address one observation.
+Pass `timeZone:` to `Create` or `CreateIrregular` to select a [series time zone](aggregation.md#local-calendars-and-reusable-plans). Neither the host zone nor the offset of a write changes it. Two offsets representing one instant address one observation.
+
+In the preview, omitting the zone or supplying a UTC-equivalent zone gives `CalendarId == "UTC"`, a null `CalendarVersion` and the API's own UTC `TimeZone`. All of these series use the same grid and can be combined in arithmetic. Conversion keeps a non-UTC zone's original rules, ID and version; `TimeZone` is null only on the API that cannot expose that zone type. See [NodaTime interop](nodatime.md).
 
 ## Observations and gaps
 
@@ -115,6 +117,10 @@ Implement `Granularity Granularity { get; }` in custom implementations and test 
 Native zoned results now return the local date and offset at each instant. This affects `MinDate`, `MaxDate`, `GetPoints()`, `foreach`, run endpoints and change points. For example, a Berlin day previously displayed as March 28 at 23:00 UTC now starts at March 29 at 00:00 +01:00. The instant is unchanged. Check serializers, date grouping and code that compares clock fields.
 
 Use `GetUtcPoints()` for the previous zero-offset timestamps or `GetValues()` to skip timestamp conversion. Both are lazy and preserve observation order, including zeros. Native local reads throw `ArgumentException` or a derived exception if the local date overflows or the offset exceeds ±14 hours or includes seconds. UTC and value enumeration remain available, including on read-only views. The [NodaTime API](nodatime.md) keeps `Instant` and offers `GetZonedPoints()` for local readings.
+
+### Recognize the canonical UTC calendar
+
+Replace checks for a null `CalendarId` with checks for `"UTC"`. Custom read-only sources default to UTC without implementing calendar members. To declare a different zone, supply its identifier and the typed `TimeZone` rules.
 
 ### Rename the enum and rebuild
 

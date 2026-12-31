@@ -97,6 +97,8 @@ public class TimeSeriesMetadataContractTest
         var left = inner.WithMetadata(1);
         var right = b.WithMetadata(2);
         left.Data.Should().BeSameAs(inner);
+        left.CalendarId.Should().Be("UTC");
+        left.TimeZone.Should().BeSameAs(Zone.Utc);
         source.Reads.Should().Be(0);
         (left + right).Count.Should().Be(0);
 
@@ -148,7 +150,7 @@ public class TimeSeriesMetadataContractTest
     public void CustomZonedSourceWithoutRulesIsRejectedBeforeEnumeration()
     {
         var plain = DecimalSeries.Create(Granularity.Day);
-        var custom = new OrderedSource(plain) { CalendarId = "Custom calendar" };
+        var custom = new ZonedSource(plain);
         var labeledCustom = custom.WithMetadata(1);
         var labeledPlain = plain.WithMetadata(2);
 
@@ -159,10 +161,9 @@ public class TimeSeriesMetadataContractTest
 
     private sealed record Label(string Name);
 
-    private sealed class OrderedSource(DecimalSeries data) : DecimalReadOnlySeries
+    private class OrderedSource(DecimalSeries data) : DecimalReadOnlySeries
     {
         public int Reads { get; private set; }
-        public string? CalendarId { get; init; }
         public Granularity Granularity => data.Granularity;
         public int Count => throw new NotSupportedException();
         public Stamp MinDate => throw new NotSupportedException();
@@ -174,5 +175,10 @@ public class TimeSeriesMetadataContractTest
             Reads++;
             return data.GetPoints();
         }
+    }
+
+    private sealed class ZonedSource(DecimalSeries data) : OrderedSource(data), DecimalReadOnlySeries
+    {
+        public string CalendarId => "Custom calendar";
     }
 }

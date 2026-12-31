@@ -32,7 +32,9 @@ Console.WriteLine(snapshot.Count);   // 23
 
 Pass `timeZone:` to either factory. `TimeZone` defaults to `DateTimeZone.Utc`. Bounds, runs, lookups, change-points and `GetPoints()` use `Instant`. Each `GetZonedPoints()` reading carries a `ZonedDateTime` and a value. Both this enumeration and `GetValues()` are lazy.
 
-Native views of NodaTime rules expose a null `TimeZone` because a matching name cannot guarantee equivalent rules. They retain the provider, ID and version. `GetPoints()` uses the retained offset where representable. Use `GetUtcPoints()` for UTC or for historical offsets with seconds. In the other direction, a NodaTime view of native rules also exposes a null `TimeZone`. Each zoned point uses a fixed-offset zone computed from the original `TimeZoneInfo` at that instant. Read the series `CalendarId` for the provider name. Returning to the original API restores the typed zone.
+For non-UTC series, views and copies in the other API expose a null `TimeZone` because a matching name cannot guarantee equivalent rules. They retain the provider, `CalendarId` and `CalendarVersion`. Native `GetPoints()` uses the retained offset where representable. Use `GetUtcPoints()` for UTC or for historical offsets with seconds. In the other direction, each NodaTime zoned point uses a fixed-offset zone computed from the original `TimeZoneInfo` at that instant. Returning to the original API restores the typed zone.
+
+In the preview, UTC is canonical: omitting the zone or passing an equivalent zone such as `Etc/UTC` gives `CalendarId == "UTC"` and no rule version. Both views and copies report `DateTimeZone.Utc` in NodaTime and `TimeZoneInfo.Utc` in the native API.
 
 All storage profiles use the same tick precision as .NET. Instants outside UTC years 1 through 9999 or containing fractions of a 100-nanosecond tick are rejected before any flooring. Regular series require aligned inputs. Use `instant.FloorTo(Granularity.Hour)` to select the preceding or current UTC hour. `CreateIrregular()` accepts exact instants without a grid.
 

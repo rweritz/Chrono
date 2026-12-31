@@ -4,7 +4,7 @@
 
 `GetUtcPoints()` is the member a read-only source implements. It returns `DateTimeOffset` values at +00:00 natively and `Instant` values in NodaTime. `GetZonedPoints()` derives local timestamps from the retained rules: a `DateTimeOffset` with the series offset natively and a `ZonedDateTime` in NodaTime. `GetPoints()` and direct enumeration of a series are removed, so every caller states which timestamps it reads. A zone whose rules equal UTC becomes the default UTC zone with the `CalendarId` `"UTC"`, and it keeps the canonical UTC grid and profile storage.
 
-Conversion between the APIs keeps the rules the series was created with. `CalendarId` always names the zone. `TimeZone` returns the zone only when its type belongs to the API in use and is null after a conversion. Writes, roll-ups, coverage checks and zoned points keep using the retained rules.
+Conversion between the APIs keeps the rules the series was created with. `CalendarId` always names the zone. For non-UTC rules, `TimeZone` returns the zone only when its type belongs to the API in use and is null in the other API. Canonical UTC always returns the API's own UTC zone. Writes, roll-ups, coverage checks and zoned points keep using the retained rules.
 
 ## Considered options
 

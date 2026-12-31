@@ -57,7 +57,9 @@ A plan is immutable. Reuse it across profiles, numeric types, custom aggregators
 
 Buckets include their start and exclude the next boundary. An ambiguous boundary uses its first occurrence. A missing boundary advances to the first valid instant. A skipped date contributes no bucket. Partial buckets are included and empty buckets are omitted. Each observation has equal weight. Gaps contribute nothing.
 
-New series use UTC by default. A zoned result retains its provider, `CalendarId` and, when available, `CalendarVersion`. Calendar results store actual UTC boundary instants in sorted order. Reads, writes, segments and runs use the retained calendar. A strict daily lookup needs the instant of local day start. `GranularityGrid` describes canonical UTC grids only.
+New series use UTC by default. In the preview, selecting a UTC-equivalent zone uses the same canonical grid and profile storage as selecting no zone when creating a series. For roll-ups, omitting the target zone inherits the input calendar. An explicit UTC target still cannot replace non-UTC rules, and a UTC daily roll-up cannot be rebucketed into another zone.
+
+A non-UTC result retains its provider, `CalendarId` and, when available, `CalendarVersion`. Calendar results store actual UTC boundary instants in sorted order. Reads, writes, segments and runs use the retained calendar. A strict daily lookup needs the instant of local day start. `GranularityGrid` describes canonical UTC grids only.
 
 Use a common provider and rule set for arithmetic or planned reuse. A zone name alone cannot establish compatibility. The native provider compares `TimeZoneInfo.HasSameRules`. The [NodaTime companion](nodatime.md) compares the retained `DateTimeZone` instances and their offset rules across the supported range. Views and snapshots keep the original provider. To change rules or split a calendar bucket, aggregate the original readings again. This also applies to moving a UTC daily total into a different zone. For example, daily totals can roll up to months in their retained calendar, while weeks may span two months. Summing daily averages does not compute a monthly average.
 

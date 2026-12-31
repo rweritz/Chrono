@@ -23,9 +23,9 @@ internal static class MetadataViews
     /// <typeparamref name="TKey"/>, converting only matching timestamps to UTC ticks.
     /// </summary>
     internal static TimeSeries<T> Combine<T, TKey, TOp>(
-        TimeSeries<T>? leftStorage, Granularity leftGranularity, string? leftCalendarId,
+        TimeSeries<T>? leftStorage, Granularity leftGranularity, string leftCalendarId,
         IEnumerable<(TKey Timestamp, T Value)> leftPoints,
-        TimeSeries<T>? rightStorage, Granularity rightGranularity, string? rightCalendarId,
+        TimeSeries<T>? rightStorage, Granularity rightGranularity, string rightCalendarId,
         IEnumerable<(TKey Timestamp, T Value)> rightPoints,
         Func<TKey, long> toUtcTicks, TOp op)
         where T : struct, INumber<T>
@@ -37,7 +37,8 @@ internal static class MetadataViews
         if (leftGranularity != rightGranularity)
             throw new InvalidOperationException("Granularities must match.");
 
-        if (leftCalendarId is not null || rightCalendarId is not null)
+        if (leftStorage?.Calendar is not null || rightStorage?.Calendar is not null ||
+            leftCalendarId != SeriesCalendar.UtcId || rightCalendarId != SeriesCalendar.UtcId)
             throw new InvalidOperationException("Calendar rules must be available to combine zoned observations.");
         var result = leftGranularity == Granularity.NonStandard
             ? TimeSeries<T>.CreateIrregular()

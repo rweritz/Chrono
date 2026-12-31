@@ -2,9 +2,11 @@ namespace Aion;
 
 // Calendar providers are immutable. Local wall times use DateTimeKind.Unspecified
 // so neither provider consults the host's local zone.
+// The canonical UTC grid is represented by a null calendar, not a provider.
 internal abstract class SeriesCalendar
 {
-    internal abstract bool IsUtc { get; }
+    internal const string UtcId = "UTC";
+
     internal abstract string Id { get; }
     internal abstract string? Version { get; }
     internal abstract bool SameRules(SeriesCalendar other);
@@ -132,14 +134,20 @@ internal abstract class SeriesCalendar
     private static bool InRange(long ticks) => (ulong)ticks <= (ulong)DateTime.MaxValue.Ticks;
 }
 
-internal sealed class NativeCalendar(TimeZoneInfo zone, string? version = null) : SeriesCalendar
+internal sealed class NativeCalendar : SeriesCalendar
 {
-    internal static NativeCalendar? For(TimeZoneInfo? zone) => zone is null ? null : new(zone);
+    internal static NativeCalendar? For(TimeZoneInfo? zone, string? version = null) =>
+        zone is null || zone.HasSameRules(TimeZoneInfo.Utc) ? null : new(zone, version);
 
-    internal TimeZoneInfo Zone { get; } = zone;
-    internal override bool IsUtc => Zone.HasSameRules(TimeZoneInfo.Utc);
+    private NativeCalendar(TimeZoneInfo zone, string? version)
+    {
+        Zone = zone;
+        Version = version;
+    }
+
+    internal TimeZoneInfo Zone { get; }
     internal override string Id => Zone.Id;
-    internal override string? Version => version;
+    internal override string? Version { get; }
     internal override bool SameRules(SeriesCalendar other) =>
         other is NativeCalendar native && Zone.HasSameRules(native.Zone);
 

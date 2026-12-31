@@ -187,10 +187,10 @@ public class TimeSeriesInteropTest
     }
 
     [Fact]
-    public void ThirdPartySnapshotsRetainSuppliedRulesWithOrWithoutAnId()
+    public void ThirdPartySnapshotsRetainSuppliedNonUtcRules()
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
-        var native = new ExternalNative(_nativeEpoch) { TimeZone = zone };
+        var native = new ExternalNative(_nativeEpoch, zone.Id) { TimeZone = zone };
         native.ToNodaTimeSeries().AsDateTimeOffsetSeries().TimeZone.Should().BeSameAs(zone);
         var tzdb = DateTimeZoneProviders.Tzdb[zone.Id];
         var noda = new ExternalNoda(_epoch) { TimeZone = tzdb, CalendarId = tzdb.Id };
@@ -198,6 +198,47 @@ public class TimeSeriesInteropTest
         snapshot.CalendarId.Should().Be(tzdb.Id);
         snapshot.CalendarVersion.Should().Be(DateTimeZoneProviders.Tzdb.VersionId);
         snapshot.AsNodaTimeSeries().TimeZone.Should().BeSameAs(tzdb);
+    }
+
+    [Fact]
+    public void ExternalUtcAliasesCopyAsCanonicalUtcInBothApis()
+    {
+        var nativeZone = TimeZoneInfo.FindSystemTimeZoneById("Etc/UTC");
+        var nodaZone = DateTimeZoneProviders.Tzdb["Etc/UTC"];
+        var native = new ExternalNative(_nativeEpoch, nativeZone.Id) { TimeZone = nativeZone };
+        var noda = new ExternalNoda(_epoch) { TimeZone = nodaZone, CalendarId = nodaZone.Id };
+
+        var nodaCopy = native.ToNodaTimeSeries();
+        nodaCopy.CalendarId.Should().Be("UTC");
+        nodaCopy.CalendarVersion.Should().BeNull();
+        nodaCopy.TimeZone.Should().BeSameAs(DateTimeZone.Utc);
+        nodaCopy.AsDateTimeOffsetSeries().TimeZone.Should().BeSameAs(TimeZoneInfo.Utc);
+
+        var nativeCopy = noda.ToDateTimeOffsetSeries();
+        nativeCopy.CalendarId.Should().Be("UTC");
+        nativeCopy.CalendarVersion.Should().BeNull();
+        nativeCopy.TimeZone.Should().BeSameAs(TimeZoneInfo.Utc);
+        nativeCopy.AsNodaTimeSeries().TimeZone.Should().BeSameAs(DateTimeZone.Utc);
+    }
+
+    [Fact]
+    public void CanonicalUtcExposesTheTypedZoneInBothLiveAndCopiedViews()
+    {
+        IReadOnlyTimeSeries<int> native = TimeSeries<int>.Create(Granularity.Day);
+        IReadOnlyNodaTimeSeries<int> noda =
+            NodaTimeSeries<int>.Create(Granularity.Day, timeZone: DateTimeZoneProviders.Tzdb["Etc/UTC"]);
+
+        foreach (var target in new[] { native.AsNodaTimeSeries(), native.ToNodaTimeSeries() })
+        {
+            target.CalendarId.Should().Be("UTC");
+            target.TimeZone.Should().BeSameAs(DateTimeZone.Utc);
+        }
+
+        foreach (var target in new[] { noda.AsDateTimeOffsetSeries(), noda.ToDateTimeOffsetSeries() })
+        {
+            target.CalendarId.Should().Be("UTC");
+            target.TimeZone.Should().BeSameAs(TimeZoneInfo.Utc);
+        }
     }
 
     [Fact]
@@ -342,8 +383,10 @@ public class TimeSeriesInteropTest
         {
             copy.CalendarId.Should().Be(berlin.Id);
             copy.CalendarVersion.Should().Be(DateTimeZoneProviders.Tzdb.VersionId);
+            copy.TimeZone.Should().BeSameAs(berlin);
             copy.Sum(Granularity.Month).GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(start, 743));
             var roundTrip = copy.ToDateTimeOffsetSeries();
+            roundTrip.TimeZone.Should().BeNull();
             roundTrip.GetPoints().Should().Equal(daily.GetPoints());
             roundTrip.Sum(Granularity.Month)[start.ToDateTimeOffset()].Should().Be(743);
             roundTrip[_nativeEpoch.AddHours(-1)] = 0;
@@ -362,9 +405,11 @@ public class TimeSeriesInteropTest
         var daily = hourly.ToNodaTimeSeries().Sum(plan);
         daily.CalendarId.Should().Be(berlin.Id);
         daily.CalendarVersion.Should().BeNull();
+        daily.TimeZone.Should().BeNull();
         daily.Count.Should().Be(31);
         daily[Instant.FromUtc(2026, 10, 24, 22, 0)].Should().Be(25);
         var nativeCopy = daily.ToDateTimeOffsetSeries();
+        nativeCopy.TimeZone.Should().BeSameAs(berlin);
         var monthly = daily.Sum(Granularity.Month);
         monthly.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(Instant.FromDateTimeOffset(start), 745));
         daily.Clear();
@@ -430,7 +475,7 @@ public class TimeSeriesInteropTest
     private sealed class ExternalNative(DateTimeOffset at, string? calendarId = null) : IReadOnlyTimeSeries<int>
     {
         public Granularity Granularity => Granularity.NonStandard;
-        public string? CalendarId => calendarId;
+        public string CalendarId => calendarId ?? "UTC";
         public TimeZoneInfo? TimeZone { get; init; } = calendarId is null ? TimeZoneInfo.Utc : null;
         public int Count => 1;
         public DateTimeOffset MinDate => at;
@@ -449,7 +494,7 @@ public class TimeSeriesInteropTest
         public Granularity Granularity => Granularity.NonStandard;
         public int Count => 1;
         public DateTimeZone TimeZone { get; init; } = DateTimeZone.Utc;
-        public string? CalendarId { get; init; }
+        public string CalendarId { get; init; } = "UTC";
         public Instant MinDate => at;
         public Instant MaxDate => at;
         public int this[Instant timestamp] => timestamp == at ? 0 : throw new KeyNotFoundException();

@@ -161,11 +161,9 @@ public static partial class NodaTimeSeriesAssert
         rulesAvailable = true;
         if (series is NodaTimeSeries<T> concrete)
             return concrete.Source.Calendar;
-        if (series.CalendarId is null)
-            return null;
         if (series.TimeZone is { } zone)
             return NodaCalendar.For(zone);
-        rulesAvailable = false;
+        rulesAvailable = series.CalendarId == SeriesCalendar.UtcId;
         return null;
     }
 }

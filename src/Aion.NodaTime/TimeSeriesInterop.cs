@@ -45,10 +45,10 @@ public static class TimeSeriesInterop
         if (source is TimeSeries<T> owner)
             return new(owner.Snapshot());
 
-        var zone = source.TimeZone ?? throw MissingRules();
-        var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, TimeZoneInfo.Utc)
-            ? null : new NativeCalendar(zone, source.CalendarVersion);
-        return new(Copy(source.Granularity, source.Profile, source.CalendarId, calendar,
+        var id = source.CalendarId;
+        var zone = source.TimeZone ?? (id == SeriesCalendar.UtcId ? TimeZoneInfo.Utc : throw MissingRules());
+        var calendar = NativeCalendar.For(zone, source.CalendarVersion);
+        return new(Copy(source.Granularity, source.Profile, id, zone.Id, calendar,
             source.GetUtcPoints()));
     }
 
@@ -61,10 +61,10 @@ public static class TimeSeriesInterop
         if (source is NodaTimeSeries<T> series)
             return series.Source.Snapshot();
 
-        var zone = source.TimeZone ?? throw MissingRules();
-        var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, DateTimeZone.Utc)
-            ? null : new NodaCalendar(zone, source.CalendarVersion);
-        return Copy(source.Granularity, source.Profile, source.CalendarId, calendar,
+        var id = source.CalendarId;
+        var zone = source.TimeZone ?? (id == SeriesCalendar.UtcId ? DateTimeZone.Utc : throw MissingRules());
+        var calendar = NodaCalendar.For(zone, source.CalendarVersion);
+        return Copy(source.Granularity, source.Profile, id, zone.Id, calendar,
             source.GetPoints().Select(point =>
                 new TimeSeriesPoint<T>(InstantConversion.ToNative(point.Timestamp), point.Value)));
     }
@@ -73,10 +73,10 @@ public static class TimeSeriesInterop
         new("A third-party calendar requires a typed zone matching the declared identifier.");
 
     private static TimeSeries<T> Copy<T>(Granularity granularity, TimeSeriesProfile profile,
-        string? calendarId, SeriesCalendar? calendar, IEnumerable<TimeSeriesPoint<T>> points)
+        string calendarId, string zoneId, SeriesCalendar? calendar, IEnumerable<TimeSeriesPoint<T>> points)
         where T : struct, INumber<T>
     {
-        if (calendarId is not null && calendarId != calendar?.Id)
+        if (calendarId != zoneId && (calendar is not null || calendarId != SeriesCalendar.UtcId))
             throw MissingRules();
         var copy = new TimeSeries<T>(granularity, profile, 0, calendar);
         DateTimeOffset? previous = null;
@@ -99,7 +99,7 @@ public static class TimeSeriesInterop
         IReadOnlyNodaTimeSeries<T> IViewOf<IReadOnlyNodaTimeSeries<T>>.Data => Source;
         public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
-        public string? CalendarId => Source.CalendarId;
+        public string CalendarId => Source.CalendarId;
         public string? CalendarVersion => Source.CalendarVersion;
         public int Count => Source.Count;
         public Instant MinDate => Source.MinDate;
@@ -119,7 +119,7 @@ public static class TimeSeriesInterop
         IReadOnlyTimeSeries<T> IViewOf<IReadOnlyTimeSeries<T>>.Data => Source;
         public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
-        public string? CalendarId => Source.CalendarId;
+        public string CalendarId => Source.CalendarId;
         public string? CalendarVersion => Source.CalendarVersion;
         public int Count => Source.Count;
         public DateTimeOffset MinDate => Source.MinDate;

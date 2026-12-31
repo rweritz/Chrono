@@ -15,11 +15,12 @@ internal sealed class NodaCalendar : SeriesCalendar
 
     internal DateTimeZone Zone { get; }
 
-    internal static NodaCalendar? For(DateTimeZone? zone) => zone is null ? null : new(zone);
+    internal static NodaCalendar? For(DateTimeZone? zone, string? version = null) =>
+        zone is null || (zone.MinOffset == Offset.Zero && zone.MaxOffset == Offset.Zero)
+            ? null : new(zone, version);
 
-    internal NodaCalendar(DateTimeZone zone, string? version = null)
+    private NodaCalendar(DateTimeZone zone, string? version)
     {
-        ArgumentNullException.ThrowIfNull(zone);
         Zone = zone;
         Version = version;
         // An arbitrary provider may use exactly the same ID with different rules.
@@ -27,7 +28,6 @@ internal sealed class NodaCalendar : SeriesCalendar
             Version = DateTimeZoneProviders.Tzdb.VersionId;
     }
 
-    internal override bool IsUtc => Zone.MinOffset == Offset.Zero && Zone.MaxOffset == Offset.Zero;
     internal override string Id => Zone.Id;
     internal override string? Version { get; }
 

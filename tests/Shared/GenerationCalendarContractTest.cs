@@ -24,6 +24,22 @@ public sealed class GenerationCalendarContractTest
     private static Stamp At(DateTimeOffset utc) => utc;
 #endif
 
+    [Fact]
+    public void UtcAliasGeneratesOnTheCanonicalGrid()
+    {
+#if NODATIME
+        var day = NodaTimeSeriesGenerator.For<int>(Granularity.Day)
+            .WithTimeZone(DateTimeZoneProviders.Tzdb["Etc/UTC"]).Constant(2).DuringLocalDay(new(2026, 3, 29)).Build();
+#else
+        var day = TimeSeriesGenerator.For<int>().WithGranularity(Granularity.Day)
+            .WithTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Etc/UTC")).Constant(2).DuringLocalDay(new(2026, 3, 29)).Build();
+#endif
+        day.CalendarId.Should().Be("UTC");
+        day.CalendarVersion.Should().BeNull();
+        day.Count.Should().Be(1);
+        day[At(new(2026, 3, 29, 0, 0, 0, TimeSpan.Zero))].Should().Be(2);
+    }
+
     [Theory]
     [InlineData(3, 28, 23, 29, 22, 23, 92)]
     [InlineData(3, 29, 22, 30, 22, 24, 96)]
