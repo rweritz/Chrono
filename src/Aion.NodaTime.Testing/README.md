@@ -27,6 +27,8 @@ NodaTimeSeriesAssert.IsNondecreasing(readings);
 ```
 
 The two readings share a local clock hour but have different instants. Gap checks such as `HasNoGaps`,
-`HasGapCount` and `IsCompleteBetween` treat them as two separate slots. Failed expectations throw
+`HasGapCount` and `IsCompleteBetween` treat them as two separate slots. `Equal` aligns observations by
+instant with exact, absolute or relative tolerances; `TimestampsEqual`, `ValuesEqual` and
+`CalendarEqual` check one aspect each. Failed expectations throw
 `Aion.Testing.TimeSeriesAssertionException`; invalid arguments produce argument exceptions.
 The dependency on `Aion.Testing` retains FluentAssertions transitively, but the static API does not use it.

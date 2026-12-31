@@ -18,6 +18,22 @@ NodaTimeSeriesAssert.HasChangePointCount(readings, first, second, expectedCount:
 NodaTimeSeriesAssert.IsCompleteBetween(readings, first, second + Duration.FromHours(1));
 NodaTimeSeriesAssert.HasGapCount(readings, expectedCount: 0);
 
+var utc = NodaTimeSeries<int>.Create(Granularity.Hour);
+utc[first] = 0;
+utc[second] = 7;
+NodaTimeSeriesAssert.Equal(utc, readings, absoluteTolerance: 0, relativeTolerance: 0.01);
+NodaTimeSeriesAssert.TimestampsEqual(utc, readings);
+NodaTimeSeriesAssert.ValuesEqual(utc, readings);
+try
+{
+    NodaTimeSeriesAssert.CalendarEqual(utc, readings);
+    throw new InvalidOperationException("Expected a calendar mismatch.");
+}
+catch (TimeSeriesAssertionException failure) when (failure.Message.Contains("Europe/Berlin", StringComparison.Ordinal))
+{
+    Console.WriteLine(failure.Message);
+}
+
 try
 {
     NodaTimeSeriesAssert.ValueAt(readings, second, 0);

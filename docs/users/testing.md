@@ -52,6 +52,61 @@ behavior. Integer means truncate toward zero. Point and summary tolerances are a
 nonnegative and finite. For those comparisons, equal infinities match and NaN never matches.
 Use `AllValuesFinite` when nonfinite observations are not allowed.
 
+## Comparing series
+
+`Equal` checks the granularity, then merges both series by instant in a single pass. Storage profiles,
+presentation offsets and calendar metadata do not matter. A missing instant, an unexpected instant and
+a differing value each count once, so one absent reading does not shift later comparisons. A failure
+states the total and lists the first ten differences with their instants, then the omitted count. Value
+mismatches include the expected and actual values, their difference and the applicable tolerance. A
+granularity mismatch fails before observations are compared. There is no time tolerance or resampling.
+
+| Overload | A finite value passes when |
+| --- | --- |
+| `Equal(expected, actual)` | it equals the expected value |
+| `Equal(expected, actual, tolerance)` | `abs(actual - expected) <= tolerance` |
+| `Equal(expected, actual, absoluteTolerance, relativeTolerance)` | `abs(actual - expected) <= max(absoluteTolerance, relativeTolerance * abs(expected))` |
+
+The relative tolerance is a fraction (`0.01` is 1%) and also applies to integer series. At an expected
+zero only the absolute tolerance applies. Zero tolerances mean exact equality. Negative or nonfinite
+tolerances throw `ArgumentOutOfRangeException` before any observation is read. Integer and decimal
+values are compared exactly, using the shortest decimal form of the relative tolerance, so extreme
+values neither overflow nor lose precision. Floating-point values are compared in their own type.
+Identical infinities and positive and negative zero match. NaN never matches, not even NaN, and
+other nonfinite pairs fail. Point lookups such as `ValueAtCloseTo` follow the same value rules.
+
+Selective checks state a narrower intent:
+
+- `TimestampsEqual` compares only the ordered instants.
+- `ValuesEqual` compares only the ordered values by position and accepts the same tolerances.
+- `CalendarEqual` compares only the retained calendar ID, rule version and whether the API's zone type
+  can supply the rules. It does not read observations.
+
+```csharp
+var reference = TimeSeries<int>.Create(Granularity.Hour);
+var computed = TimeSeries<int>.Create(Granularity.Hour,
+    timeZone: TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
+reference[start] = 100;
+reference[start.AddHours(1)] = 0;
+computed[start] = 101;
+computed[start.AddHours(1)] = 0;
+
+// The observations match within 1% even though the calendars differ.
+TimeSeriesAssert.Equal(reference, computed, absoluteTolerance: 0, relativeTolerance: 0.01);
+TimeSeriesAssert.TimestampsEqual(reference, computed);
+try
+{
+    TimeSeriesAssert.CalendarEqual(reference, computed);
+    throw new InvalidOperationException("Expected a calendar mismatch.");
+}
+catch (TimeSeriesAssertionException failure)
+{
+    Console.WriteLine(failure.Message);
+}
+```
+
+`NodaTimeSeriesAssert` provides the same comparisons for `Instant` timestamps.
+
 ## Gaps, continuity and completeness
 
 A gap is a maximal run of consecutive missing expected slots. A stored zero is present, and a value
@@ -140,6 +195,13 @@ NodaTimeSeriesAssert.ValueAt(readings, first, 0);
 NodaTimeSeriesAssert.ValueAt(readings, second, 7);
 NodaTimeSeriesAssert.HasNoGaps(readings);
 NodaTimeSeriesAssert.IsCompleteBetween(readings, first, second + Duration.FromHours(1));
+
+// Equal compares instants and values; CalendarEqual compares the zone metadata.
+var utcReadings = NodaTimeSeries<int>.Create(Granularity.Hour);
+utcReadings[first] = 0;
+utcReadings[second] = 7;
+NodaTimeSeriesAssert.Equal(utcReadings, readings);
+NodaTimeSeriesAssert.CalendarEqual(zoned, readings);
 ```
 
 `NodaTimeSeriesAssert` provides the same gap, continuity and completeness checks with `Instant`

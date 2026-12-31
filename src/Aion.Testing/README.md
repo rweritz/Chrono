@@ -20,6 +20,8 @@ series.Should().HaveGranularity(Granularity.Hour).And.HaveNoGaps();
 
 Static assertions also accept `IReadOnlyTimeSeries<T>` and do not require a runner or assertion scope.
 They throw `TimeSeriesAssertionException` for failed expectations and argument exceptions for invalid inputs.
+`Equal` aligns observations by instant and supports exact, absolute and relative tolerances;
+`TimestampsEqual`, `ValuesEqual` and `CalendarEqual` check one aspect each.
 `HasNoGaps` checks continuity between the first and last observations; `IsCompleteBetween` also requires
 the leading and trailing slots of a half-open window. Gap checks follow the series calendar from half-days onward.
 Import `Aion.Testing` for the time-series-specific `Should` extensions.
