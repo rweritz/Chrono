@@ -1,6 +1,6 @@
 using FluentAssertions;
 
-namespace Aion.Generation.Test;
+namespace Aion.Test;
 
 public sealed class GenerationScenariosTest
 {
@@ -9,10 +9,10 @@ public sealed class GenerationScenariosTest
     [Fact]
     public void SparseCompositeCombinesTrendAndWaveBeforeOmittingSeededGaps()
     {
-        var baseline = TimeSeriesGenerator.LinearTrend<double>(Granularity.Hour)
-            .WithStart(_start).WithCount(5).WithInitialValue(10).WithStep(0.5);
-        var waveform = TimeSeriesGenerator.Sawtooth<double>(Granularity.Hour)
-            .WithStart(_start).WithCount(5).WithAmplitude(2).WithCycleLength(4);
+        var baseline = TimeSeriesGenerator.LinearTrend(Granularity.Hour, 10d, 0.5)
+            .WithStart(_start).WithCount(5);
+        var waveform = TimeSeriesGenerator.Sawtooth(Granularity.Hour, 2d, 4)
+            .WithStart(_start).WithCount(5);
 
         var series = TimeSeriesGenerator.Sparse(TimeSeriesGenerator.Composite(baseline, waveform, (l, r) => l + r))
             .WithSeed(42).WithGapProbability(0.25).Build();

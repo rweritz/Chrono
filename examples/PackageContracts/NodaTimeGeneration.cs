@@ -1,5 +1,5 @@
 using Aion;
-using Aion.NodaTime.Generation;
+using Aion.NodaTime;
 using NodaTime;
 
 var zone = DateTimeZoneProviders.Tzdb["Europe/Berlin"];

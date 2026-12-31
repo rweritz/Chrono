@@ -86,8 +86,9 @@ def tutorials(root, projects):
     pages.extend(project.parent / "README.md" for project in projects if project.stem != "Aion")
     pages.extend(docs / "users" / name for name in
                      ("arithmetic-operations.md", "time-series-types.md", "testing.md", "named.md"))
-    if any(project.stem == "Aion.Generation" for project in projects):
-        pages.append(docs / "users/generation.md")
+    generation = docs / "users/generation.md"
+    if generation.exists():
+        pages.append(generation)
     program = []
     declarations = []
     for page in pages:

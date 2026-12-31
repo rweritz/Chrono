@@ -1,16 +1,16 @@
 using FluentAssertions;
 using System.Numerics;
 
-namespace Aion.Generation.Test;
+namespace Aion.Test;
 
-public sealed class AionTimeSeriesGeneratorTest
+public sealed class TimeSeriesGeneratorTest
 {
     [Fact]
     public void ConstantBuildsRequestedProfileWithConfiguredPeriodStartCountAndValue()
     {
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Day)
             .WithStart(start)
@@ -33,7 +33,7 @@ public sealed class AionTimeSeriesGeneratorTest
     {
         var start = new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var first = AionTimeSeriesGenerator
+        var first = TimeSeriesGenerator
             .For<decimal>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -43,12 +43,10 @@ public sealed class AionTimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        var walk = TimeSeriesGenerator.RandomWalk<decimal>(Granularity.Hour)
+        var walk = TimeSeriesGenerator.RandomWalk(Granularity.Hour, 100m, 2m)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(42)
-            .WithInitialValue(100m)
-            .WithVolatility(2m)
             .WithProfile(TimeSeriesProfile.MemoryEfficient);
 
         first.Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
@@ -71,7 +69,7 @@ public sealed class AionTimeSeriesGeneratorTest
     {
         var start = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<int>()
             .WithGranularity(Granularity.Month)
             .WithStart(start)
@@ -93,7 +91,7 @@ public sealed class AionTimeSeriesGeneratorTest
     {
         var start = new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<int>()
             .WithGranularity(Granularity.Day)
             .WithStart(start)
@@ -115,7 +113,7 @@ public sealed class AionTimeSeriesGeneratorTest
     {
         var start = new DateTimeOffset(2026, 5, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var first = AionTimeSeriesGenerator
+        var first = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -126,7 +124,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        var second = AionTimeSeriesGenerator
+        var second = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -137,7 +135,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        var differentSeed = AionTimeSeriesGenerator
+        var differentSeed = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -166,7 +164,7 @@ public sealed class AionTimeSeriesGeneratorTest
     {
         var start = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var first = AionTimeSeriesGenerator
+        var first = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -175,7 +173,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .Seasonal(amplitude: 10.0, cycleLength: 4, baseline: 50.0)
             .Build();
 
-        var second = AionTimeSeriesGenerator
+        var second = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -200,53 +198,14 @@ public sealed class AionTimeSeriesGeneratorTest
     }
 
     [Fact]
-    public void SeasonalFacadeBuildsDeterministicConfigurableCycle()
-    {
-        var start = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
-
-        var first = TimeSeriesGenerator
-            .Seasonal<double>(Granularity.Hour)
-            .WithStart(start)
-            .WithCount(5)
-            .WithSeed(17)
-            .WithAmplitude(10.0)
-            .WithCycleLength(4)
-            .WithBaseline(50.0)
-            .WithProfile(TimeSeriesProfile.Balanced)
-            .Build();
-
-        var second = TimeSeriesGenerator
-            .Seasonal<double>(Granularity.Hour)
-            .WithStart(start)
-            .WithCount(5)
-            .WithSeed(17)
-            .WithAmplitude(10.0)
-            .WithCycleLength(4)
-            .WithBaseline(50.0)
-            .WithProfile(TimeSeriesProfile.Balanced)
-            .Build();
-
-        first.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        first.GetPoints().Should().Equal(second.GetPoints());
-        var values = first.GetPoints().Select(point => point.Value).ToArray();
-        values[0].Should().BeApproximately(50.0, 0.000001);
-        values[1].Should().BeApproximately(60.0, 0.000001);
-        values[2].Should().BeApproximately(50.0, 0.000001);
-        values[3].Should().BeApproximately(40.0, 0.000001);
-        values[4].Should().BeApproximately(50.0, 0.000001);
-    }
-
-    [Fact]
-    public void SawtoothFacadeBuildsRepeatingRamp()
+    public void SawtoothBuildsRepeatingRamp()
     {
         var start = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);
 
         var series = TimeSeriesGenerator
-            .Sawtooth<int>(Granularity.Day)
+            .Sawtooth(Granularity.Day, amplitude: 6, cycleLength: 3)
             .WithStart(start)
             .WithCount(5)
-            .WithAmplitude(6)
-            .WithCycleLength(3)
             .Build();
 
         series.Granularity.Should().Be(Granularity.Day);
@@ -263,7 +222,7 @@ public sealed class AionTimeSeriesGeneratorTest
     {
         var start = new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.HalfHour)
             .WithStart(start)
@@ -280,41 +239,17 @@ public sealed class AionTimeSeriesGeneratorTest
     }
 
     [Fact]
-    public void ImpulseFacadeBuildsRequestedProfileWithConfiguredSpikes()
-    {
-        var start = new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero);
-
-        var series = TimeSeriesGenerator
-            .Impulse<double>(Granularity.HalfHour)
-            .WithStart(start)
-            .WithCount(5)
-            .WithBaseline(1.5)
-            .WithSpikes((2, 9.0), (4, -2.0))
-            .WithProfile(TimeSeriesProfile.Balanced)
-            .Build();
-
-        series.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        series.Granularity.Should().Be(Granularity.HalfHour);
-        series.GetPoints().Should().Equal(
-            new TimeSeriesPoint<double>(start, 1.5),
-            new TimeSeriesPoint<double>(start.AddMinutes(30), 1.5),
-            new TimeSeriesPoint<double>(start.AddMinutes(60), 9.0),
-            new TimeSeriesPoint<double>(start.AddMinutes(90), 1.5),
-            new TimeSeriesPoint<double>(start.AddMinutes(120), -2.0));
-    }
-
-    [Fact]
-    public void CompositeFacadeCombinesAlignedGeneratorOutputs()
+    public void CompositeCombinesAlignedGeneratorOutputs()
     {
         var start = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero);
-        var baseline = AionTimeSeriesGenerator
+        var baseline = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithProfile(TimeSeriesProfile.Balanced)
             .WithStart(start)
             .WithCount(4)
             .Constant(10.0);
-        var spikes = AionTimeSeriesGenerator
+        var spikes = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithStart(start)
@@ -335,11 +270,34 @@ public sealed class AionTimeSeriesGeneratorTest
     }
 
     [Fact]
+    public void NamedFactoriesSelectTheSamePatternAsTheGeneralBuilder()
+    {
+        var general = TimeSeriesGenerator.For<decimal>(Granularity.Day);
+
+        AssertSame(TimeSeriesGenerator.SeededRandom<decimal>(Granularity.Day), general);
+        AssertSame(TimeSeriesGenerator.Constant(Granularity.Day, 3m), general.Constant(3m));
+        AssertSame(TimeSeriesGenerator.RandomWalk(Granularity.Day, 100m, 2m), general.RandomWalk(100m, 2m));
+        AssertSame(TimeSeriesGenerator.LinearTrend(Granularity.Day, 10m, 3m), general.LinearTrend(10m, 3m));
+        AssertSame(TimeSeriesGenerator.StepFunction(Granularity.Day, 2, 1m, 5m), general.StepFunction(2, 1m, 5m));
+        AssertSame(TimeSeriesGenerator.Seasonal(Granularity.Day, 10m, 4, 50m, 1m), general.Seasonal(10m, 4, 50m, 1m));
+        AssertSame(TimeSeriesGenerator.Sawtooth(Granularity.Day, 6m, 3, 50m), general.Sawtooth(6m, 3, 50m));
+        AssertSame(TimeSeriesGenerator.Impulse(Granularity.Day, 1m, (2, 9m)), general.Impulse(1m, (2, 9m)));
+
+        static void AssertSame(TimeSeriesGeneratorBuilder<decimal> named, TimeSeriesGeneratorBuilder<decimal> selected)
+        {
+            var expected = selected.WithCount(8).WithSeed(17).Build();
+            var actual = named.WithCount(8).WithSeed(17).Build();
+            actual.Granularity.Should().Be(Granularity.Day);
+            actual.GetPoints().Should().Equal(expected.GetPoints());
+        }
+    }
+
+    [Fact]
     public void BuildMaterializesDeterministicSeries()
     {
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var first = AionTimeSeriesGenerator
+        var first = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithCount(4)
@@ -348,7 +306,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient)
             .Build();
 
-        var second = AionTimeSeriesGenerator
+        var second = TimeSeriesGenerator
             .For<double>()
             .WithGranularity(Granularity.Hour)
             .WithCount(4)
@@ -370,7 +328,7 @@ public sealed class AionTimeSeriesGeneratorTest
     public void BranchingASeededBuilderDoesNotChangeItsOriginalConfigurationOrShareItsResults()
     {
         var start = DateTimeOffset.UnixEpoch;
-        var builder = AionTimeSeriesGenerator.For<int>().WithStart(start).WithCount(4).WithSeed(1234);
+        var builder = TimeSeriesGenerator.For<int>().WithStart(start).WithCount(4).WithSeed(1234);
         var branch = builder.WithSeed(42);
 
         builder.Build()[start] = -1;
@@ -384,15 +342,15 @@ public sealed class AionTimeSeriesGeneratorTest
     {
         var levels = new[] { 0, 2 };
         var spikes = new[] { (Index: 1, Value: 10) };
-        var steps = TimeSeriesGenerator.StepFunction<int>(Granularity.Hour)
-            .WithStart(DateTimeOffset.UnixEpoch).WithCount(3).WithValues(levels);
-        var impulses = TimeSeriesGenerator.Impulse<int>(Granularity.Hour)
-            .WithStart(DateTimeOffset.UnixEpoch).WithCount(3).WithSpikes(spikes);
+        var steps = TimeSeriesGenerator.StepFunction(Granularity.Hour, 1, levels)
+            .WithStart(DateTimeOffset.UnixEpoch).WithCount(3);
+        var impulses = TimeSeriesGenerator.Impulse(Granularity.Hour, 0, spikes)
+            .WithStart(DateTimeOffset.UnixEpoch).WithCount(3);
         var composite = TimeSeriesGenerator.Composite(steps, impulses, static (left, right) => left + right);
 
         levels[0] = 100;
         spikes[0] = (0, 100);
-        var branch = steps.WithValues(7);
+        var branch = steps.StepFunction(1, 7);
         var sparse = TimeSeriesGenerator.Sparse(composite);
         var allMissing = sparse.WithGapProbability(1);
 
@@ -405,13 +363,13 @@ public sealed class AionTimeSeriesGeneratorTest
     [Fact]
     public void EmptyAndInvalidConfigurationsKeepTheirPublicBehavior()
     {
-        AionTimeSeriesGenerator.For<int>().Build().Should().BeEmpty();
-        TimeSeriesGenerator.Constant<int>(Granularity.Hour).Build().Should().BeEmpty();
+        TimeSeriesGenerator.For<int>().Build().Should().BeEmpty();
+        TimeSeriesGenerator.Constant(Granularity.Hour, 0).Build().Should().BeEmpty();
 
-        var step = TimeSeriesGenerator.StepFunction<int>(Granularity.Hour);
+        var step = TimeSeriesGenerator.StepFunction(Granularity.Hour, 1, 0);
         FluentActions.Invoking(() => step.WithCount(-1)).Should().Throw<ArgumentOutOfRangeException>();
-        FluentActions.Invoking(() => step.WithStepLength(0)).Should().Throw<ArgumentOutOfRangeException>();
-        FluentActions.Invoking(() => step.WithValues()).Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => step.StepFunction(0, 1)).Should().Throw<ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => step.StepFunction(1)).Should().Throw<ArgumentException>();
         FluentActions.Invoking(() => step.WithStart(DateTimeOffset.UnixEpoch.AddTicks(1)).WithCount(1).Build())
             .Should().Throw<ArgumentException>();
     }
@@ -434,10 +392,9 @@ public sealed class AionTimeSeriesGeneratorTest
     public void NonStandardGeneratorsPreserveArbitraryTimestamps()
     {
         var start = DateTimeOffset.UnixEpoch.AddTicks(3);
-        var series = TimeSeriesGenerator.Constant<int>(Granularity.NonStandard)
+        var series = TimeSeriesGenerator.Constant(Granularity.NonStandard, 42)
             .WithStart(start)
             .WithCount(2)
-            .WithValue(42)
             .Build();
 
         series.Granularity.Should().Be(Granularity.NonStandard);
@@ -451,7 +408,7 @@ public sealed class AionTimeSeriesGeneratorTest
     {
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var series = AionTimeSeriesGenerator
+        var series = TimeSeriesGenerator
             .For<T>()
             .WithGranularity(Granularity.Hour)
             .WithCount(3)
@@ -466,7 +423,7 @@ public sealed class AionTimeSeriesGeneratorTest
             start.AddHours(1),
             start.AddHours(2));
 
-        var repeated = AionTimeSeriesGenerator
+        var repeated = TimeSeriesGenerator
             .For<T>()
             .WithGranularity(Granularity.Hour)
             .WithCount(3)

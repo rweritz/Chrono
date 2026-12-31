@@ -26,16 +26,6 @@
         },
         {
           "type": "xml",
-          "path": "src/Aion.Generation/Aion.Generation.csproj",
-          "xpath": "//Project/PropertyGroup/Version"
-        },
-        {
-          "type": "xml",
-          "path": "src/Aion.NodaTime.Generation/Aion.NodaTime.Generation.csproj",
-          "xpath": "//Project/PropertyGroup/Version"
-        },
-        {
-          "type": "xml",
           "path": "src/Aion.Testing/Aion.Testing.csproj",
           "xpath": "//Project/PropertyGroup/Version"
         },

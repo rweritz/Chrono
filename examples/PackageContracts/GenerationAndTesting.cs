@@ -1,8 +1,7 @@
 using Aion;
-using Aion.Generation;
 using Aion.Testing;
 
-var fixture = AionTimeSeriesGenerator.For<int>()
+var fixture = TimeSeriesGenerator.For<int>()
     .StartingAt(DateTimeOffset.UnixEpoch).WithCount(3).Constant(0);
 var series = TimeSeriesGenerator.Composite(fixture, fixture, (left, right) => left + right).Build();
 TimeSeriesAssert.HasCount(series, 3);

@@ -1,6 +1,6 @@
 # Testing Aion code
 
-`Aion.Testing` checks existing series using `TimeSeriesAssert` or FluentAssertions-style `series.Should()`. It does not install generators. For deterministic fixtures, add the separate [generation package](generation.md).
+`Aion.Testing` checks existing series using `TimeSeriesAssert` or FluentAssertions-style `series.Should()`. For deterministic fixtures, use the [generators](generation.md) in `Aion` or `Aion.NodaTime`; the testing packages already depend on them.
 
 ## Install from the preview checkout
 

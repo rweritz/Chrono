@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  NUGET_PROJECTS: Aion Aion.NodaTime Aion.Formulas Aion.Generation Aion.NodaTime.Generation Aion.Testing Aion.NodaTime.Testing
+  NUGET_PROJECTS: Aion Aion.NodaTime Aion.Formulas Aion.Testing Aion.NodaTime.Testing
 
 jobs:
   release-please:

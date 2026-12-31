@@ -40,4 +40,14 @@ Coverage inspection requires a regular grid. Use `IsContiguous` for the observed
 
 Sub-day periods through the hour use elapsed UTC time. Half-days and longer periods follow the selected local calendar. A repeated boundary starts at the earlier occurrence. A missing boundary advances to the first valid instant. Skipped dates produce no bucket. Daily results keep their original zone rules and expose `CalendarId` and, for the bundled TZDB provider, `CalendarVersion`.
 
+Use `NodaTimeSeriesGenerator` for repeatable observations. It offers the same patterns and options as `TimeSeriesGenerator` in `Aion`, and the same configuration produces the same values. The result keeps the supplied zone and its rules. Builders are immutable, so capture the value each configuration call returns.
+
+```csharp
+var generated = NodaTimeSeriesGenerator.Constant(Granularity.Hour, 1)
+    .WithTimeZone(berlin)
+    .DuringLocalDay(new LocalDate(2026, 10, 25))
+    .Build();
+Console.WriteLine(generated.Count); // 25, with both instants of 02:00
+```
+
 Use `AsNodaTimeSeries()` and `AsDateTimeOffsetSeries()` for constant-time live views of Aion storage. Read-only receivers return read-only views. The owner and views have the same synchronization requirements. Use `ToNodaTimeSeries()` and `ToDateTimeOffsetSeries()` for independent copies. A third-party read contract can be copied if it supplies ordered, aligned observations. For zoned data it must supply the typed zone with rules matching its calendar. An identifier alone cannot reconstruct those rules.

@@ -148,7 +148,7 @@ Generated IDs last for one registration. Supply persistent IDs when reusing plan
 | [Aion.NodaTime](src/Aion.NodaTime/README.md) | `Aion.NodaTime` | Create and aggregate series with `Instant` and `DateTimeZone`. Share live views or copy snapshots. |
 | [Aion.Formulas](src/Aion.Formulas/README.md) | `Aion.Formulas` | Compile and evaluate double-valued formulas, stream rollups and plan dependent calculations. |
 
-[Preview generation packages](docs/users/generation.md) produce deterministic native or NodaTime observations without test dependencies.
+[Generators (preview)](docs/users/generation.md) in `Aion` and `Aion.NodaTime` produce deterministic observations without test dependencies.
 
 Formulas depends on Core and Parlot. [Workbench](examples/Workbench) shows how to use both extensions with PostgreSQL, a background worker and an Angular client.
 

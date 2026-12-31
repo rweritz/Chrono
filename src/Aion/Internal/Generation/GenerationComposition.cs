@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Aion.Generation;
+namespace Aion;
 
 internal readonly record struct GenerationGaps
 {

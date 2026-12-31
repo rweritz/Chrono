@@ -1,6 +1,6 @@
 # Aion.Testing
 
-Aion.Testing checks observations using `TimeSeriesAssert` or FluentAssertions-style `series.Should()` calls. It does not depend on a generator. For deterministic fixtures, add `Aion.Generation` separately.
+Aion.Testing checks observations using `TimeSeriesAssert` or FluentAssertions-style `series.Should()` calls. For deterministic fixtures, use `TimeSeriesGenerator` from `Aion`, which this package already references.
 
 ```bash
 dotnet add package Aion.Testing

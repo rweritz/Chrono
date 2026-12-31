@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Aion.Generation;
+namespace Aion;
 
 internal interface IGeneratorStrategy<T>
     where T : struct, INumber<T>

@@ -124,9 +124,9 @@ See the [publishing guide](docs/publishing.md) and [Workbench checks](#workbench
 
 Aion uses [release-please](https://github.com/googleapis/release-please) with GitHub's built-in [`GITHUB_TOKEN`](https://docs.github.com/en/actions/concepts/security/github_token). GitHub issues a fresh token for each job.
 
-1. When a change such as a `feat:` or `fix:` reaches `main`, release-please opens or updates a **release PR** with the shared version for Core, NodaTime, Formulas, the generation packages and the testing packages, and the changes to `CHANGELOG.md`. The companion packages consume Core internals, so they always release in lockstep with Core.
+1. When a change such as a `feat:` or `fix:` reaches `main`, release-please opens or updates a **release PR** with the shared version for Core, NodaTime, Formulas and the testing packages, and the changes to `CHANGELOG.md`. The companion packages consume Core internals, so they always release in lockstep with Core.
 2. When GitHub prompts for approval on a bot-created or updated release PR, a maintainer with write access selects **Approve workflows to run**. This starts the checks and leaves the PR open for review.
-3. After the checks pass, review and merge the release PR. The workflow on `main` creates the GitHub release and tag (for example, `Aion-v1.0.0`), then packs and publishes `Aion`, `Aion.NodaTime`, `Aion.Formulas`, `Aion.Generation`, `Aion.NodaTime.Generation`, `Aion.Testing` and `Aion.NodaTime.Testing` to [nuget.org](https://www.nuget.org/).
+3. After the checks pass, review and merge the release PR. The workflow on `main` creates the GitHub release and tag (for example, `Aion-v1.0.0`), then packs and publishes `Aion`, `Aion.NodaTime`, `Aion.Formulas`, `Aion.Testing` and `Aion.NodaTime.Testing` to [nuget.org](https://www.nuget.org/).
 
 The [NuGet prerelease proposal](docs/engineering/prereleases.md) describes how to rehearse preview and RC builds locally. Automated prerelease publishing is not enabled.
 
@@ -138,7 +138,7 @@ Keep the following settings in sync when changing the workflow or adding package
 
 - In GitHub, restrict the `nuget` environment to the `main` branch. Set its `NUGET_USER` variable to the NuGet username (`rweritz`).
 - On [NuGet.org](https://www.nuget.org/account/trustedpublishing), configure the GitHub Actions policy for `rweritz/aion`, workflow file `release.yml` and environment `nuget`.
-- Allow **Push new packages and package versions** for exactly the `NUGET_PROJECTS` IDs in the release workflow: `Aion`, `Aion.NodaTime`, `Aion.Formulas`, `Aion.Generation`, `Aion.NodaTime.Generation`, `Aion.Testing` and `Aion.NodaTime.Testing`, one ID per line. Leave unlisting and staging disabled.
+- Allow **Push new packages and package versions** for exactly the `NUGET_PROJECTS` IDs in the release workflow: `Aion`, `Aion.NodaTime`, `Aion.Formulas`, `Aion.Testing` and `Aion.NodaTime.Testing`, one ID per line. Leave unlisting and staging disabled.
 
 ### Version Bump Rules
 

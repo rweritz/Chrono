@@ -1,8 +1,7 @@
-using Aion.Generation;
 using FluentAssertions;
 using NodaTime;
 
-namespace Aion.NodaTime.Generation.Test;
+namespace Aion.NodaTime.Test;
 
 public sealed class NodaTimeSeriesGeneratorTest
 {

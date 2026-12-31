@@ -1,11 +1,10 @@
 using FluentAssertions;
 using Xunit;
 #if NODATIME
-using Aion.NodaTime.Generation;
+using Aion.NodaTime;
 using NodaTime;
 using Stamp = NodaTime.Instant;
 #else
-using Aion.Generation;
 using Stamp = System.DateTimeOffset;
 #endif
 
@@ -19,7 +18,7 @@ public sealed class GenerationCalendarContractTest
             .WithTimeZone(DateTimeZoneProviders.Tzdb["Europe/Berlin"]).Constant(0);
     private static Stamp At(DateTimeOffset utc) => Instant.FromDateTimeOffset(utc);
 #else
-    private static AionTimeSeriesGeneratorBuilder<int> Berlin(Granularity granularity) =>
+    private static TimeSeriesGeneratorBuilder<int> Berlin(Granularity granularity) =>
         TimeSeriesGenerator.For<int>().WithGranularity(granularity)
             .WithTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin")).Constant(0);
     private static Stamp At(DateTimeOffset utc) => utc;

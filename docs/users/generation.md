@@ -1,29 +1,29 @@
 # Generate time-series observations (preview)
 
-Choose `Aion.Generation` for `DateTimeOffset` and `TimeZoneInfo`, or `Aion.NodaTime.Generation` for `Instant`, `LocalDate` and `DateTimeZone`. Neither requires `Aion.Testing` or FluentAssertions. The NodaTime package shares the native generation algorithms.
+Use `TimeSeriesGenerator` in `Aion` for `DateTimeOffset` and `TimeZoneInfo`, or `NodaTimeSeriesGenerator` in `Aion.NodaTime` for `Instant`, `LocalDate` and `DateTimeZone`. Both offer the same patterns and options. The same configuration produces the same observations in either API. Neither requires `Aion.Testing` or FluentAssertions.
 
 ## Install from the preview checkout
 
-Add only the project for your timestamp API:
+The generators are not on NuGet yet. Add only the project for your timestamp API:
 
 ```bash
-dotnet add reference path/to/Aion/src/Aion.Generation/Aion.Generation.csproj
-dotnet add reference path/to/Aion/src/Aion.NodaTime.Generation/Aion.NodaTime.Generation.csproj
+dotnet add reference path/to/Aion/src/Aion/Aion.csproj
+# For NodaTime, use this reference instead:
+dotnet add reference path/to/Aion/src/Aion.NodaTime/Aion.NodaTime.csproj
 ```
 
 ## Reuse a deterministic configuration
 
-Use `TimeSeriesGenerator` to select constants, seeded random values, walks, trends, sampled step functions, seasonal waves (with optional noise), sawtooth ramps, or impulses. `TimeSeriesGenerator.For<T>()` configures any pattern in one chain and supports calendar and exact-instant schedules. Regular series default to the Performance profile; changing the profile does not change observations.
+Use `TimeSeriesGenerator` to select constants, seeded random values, walks, trends, sampled step functions, seasonal waves (with optional noise), sawtooth ramps, or impulses. Each pattern's factory takes the granularity and the pattern's values, then returns the same type of builder for the schedule, seed, zone and profile. `TimeSeriesGenerator.For<T>()` starts with seeded random values, and any builder can switch pattern. Regular series default to the Performance profile; changing the profile does not change observations.
 
 ```csharp
 using Aion;
-using Aion.Generation;
 
 var start = DateTimeOffset.UnixEpoch;
-var trend = TimeSeriesGenerator.LinearTrend<decimal>(Granularity.Hour)
-    .WithStart(start).WithCount(6).WithInitialValue(10m).WithStep(0.5m);
-var wave = TimeSeriesGenerator.Sawtooth<decimal>(Granularity.Hour)
-    .WithStart(start).WithCount(6).WithAmplitude(2m).WithCycleLength(4);
+var trend = TimeSeriesGenerator.LinearTrend(Granularity.Hour, initialValue: 10m, step: 0.5m)
+    .WithStart(start).WithCount(6);
+var wave = TimeSeriesGenerator.Sawtooth(Granularity.Hour, amplitude: 2m, cycleLength: 4)
+    .WithStart(start).WithCount(6);
 var composite = TimeSeriesGenerator.Composite(trend, wave, (left, right) => left + right);
 var scenario = TimeSeriesGenerator.Sparse(composite)
     .WithSeed(42).WithGapProbability(0.25).WithGap(start.AddHours(4), start.AddHours(5));
@@ -38,7 +38,7 @@ Each configuration call returns an independent builder. A build restarts seeded 
 A local day, month or year includes slots from the first valid local boundary through, but not including, the next boundary. UTC is the default. Through the hour, observations use elapsed UTC slots and include both instants of a repeated wall hour. If a window starts between grid slots, generation starts at the first slot on or after the boundary. From half-days onward the grid follows the selected calendar. Use a window instead of specifying a start or count.
 
 ```csharp
-using Aion.NodaTime.Generation;
+using Aion.NodaTime;
 using NodaTime;
 
 var berlin = DateTimeZoneProviders.Tzdb["Europe/Berlin"];
@@ -67,4 +67,9 @@ var tariff = TimeSeriesGenerator.BoundedStepwise(Granularity.Hour, start, start.
 
 ## Migrate from the previous checkout
 
-`Aion.Testing` has not shipped on NuGet. In source consumers, move both `TimeSeriesGenerator` and `AionTimeSeriesGenerator.For<T>()` to `using Aion.Generation;` and reference `Aion.Generation`. Keep `using Aion.Testing;` only if you also need assertions. Capture each configuration method's returned builder: replace `builder.WithSeed(42);` with `builder = builder.WithSeed(42);`.
+The generators have not shipped on NuGet, so only source consumers need these changes:
+
+- Reference `Aion` or `Aion.NodaTime` instead of `Aion.Generation` or `Aion.NodaTime.Generation`, and remove the `using` lines for those two namespaces. Keep `using Aion.Testing;` only if you also need assertions.
+- Replace `AionTimeSeriesGenerator.For<T>()` with `TimeSeriesGenerator.For<T>()`.
+- Pass pattern values to the factory: `LinearTrend<decimal>(Granularity.Hour).WithInitialValue(10m).WithStep(0.5m)` becomes `LinearTrend(Granularity.Hour, 10m, 0.5m)`. The builders for individual patterns are gone.
+- Capture each configuration method's returned builder: replace `builder.WithSeed(42);` with `builder = builder.WithSeed(42);`.
