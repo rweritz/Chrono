@@ -95,6 +95,8 @@ internal abstract class SeriesCalendar
             throw new ArgumentException($"Expected a {granularity} boundary in {Id}.", nameof(timestamp));
     }
 
+    internal DateTimeOffset ResolveLocalBoundary(DateOnly day) => Resolve(day.ToDateTime(TimeOnly.MinValue).Ticks);
+
     // Providers with a local mapping API can use it within their local date
     // range. Offset-based resolution only needs representable UTC instants.
     protected virtual DateTimeOffset Resolve(long wall)

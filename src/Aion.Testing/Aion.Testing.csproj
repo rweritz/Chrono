@@ -4,12 +4,12 @@
         <PackageId>Aion.Testing</PackageId>
         <Version>0.1.0</Version>
         <Authors>rweritz</Authors>
-        <Description>Deterministic Aion time-series test data generators and assertions for static and FluentAssertions-based tests.</Description>
+        <Description>Aion time-series assertions for static and FluentAssertions-based tests.</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/rweritz/aion</PackageProjectUrl>
         <RepositoryUrl>https://github.com/rweritz/aion</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
-        <PackageTags>timeseries;time-series;testing;test-data;generators;assertions;fluentassertions;dotnet</PackageTags>
+        <PackageTags>timeseries;time-series;testing;assertions;fluentassertions;dotnet</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>

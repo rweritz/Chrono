@@ -1,12 +1,34 @@
 using System.Numerics;
 
-namespace Aion.Testing;
+namespace Aion.Generation;
 
 /// <summary>
-/// Starts deterministic Aion time-series data generators.
+/// Starts deterministic Aion time-series data generators. Configuration methods return new builders.
 /// </summary>
 public static class TimeSeriesGenerator
 {
+    /// <summary>Starts a reusable generator for any pattern, with an hourly UTC grid by default.</summary>
+    public static AionTimeSeriesGeneratorBuilder<T> For<T>(Granularity granularity = Granularity.Hour)
+        where T : struct, INumber<T> =>
+        AionTimeSeriesGenerator.For<T>().WithGranularity(granularity);
+
+    /// <summary>Starts a generator that emits deterministic seeded random values.</summary>
+    public static AionTimeSeriesGeneratorBuilder<T> SeededRandom<T>(Granularity granularity = Granularity.Hour)
+        where T : struct, INumber<T> => For<T>(granularity);
+
+    /// <summary>Starts a generator on exact, strictly increasing instants without grid alignment.</summary>
+    public static AionTimeSeriesGeneratorBuilder<T> Irregular<T>(params DateTimeOffset[] instants)
+        where T : struct, INumber<T> => For<T>().WithInstants(instants);
+
+    /// <summary>
+    /// Starts an unbroken regular series at the initial value, applying aligned changes after the start and
+    /// through the inclusive end. This is separate from the sampled <see cref="StepFunction{T}"/> pattern.
+    /// </summary>
+    public static BoundedStepwiseTimeSeriesGeneratorBuilder<T> BoundedStepwise<T>(Granularity granularity,
+        DateTimeOffset startInclusive, DateTimeOffset endInclusive, T initialValue,
+        params (DateTimeOffset Timestamp, T Value)[] changes)
+        where T : struct, INumber<T> => new(granularity, startInclusive, endInclusive, initialValue, changes);
+
     /// <summary>
     /// Starts a generator that emits the same value at every configured timestamp.
     /// </summary>
@@ -64,7 +86,7 @@ public static class TimeSeriesGenerator
         new(source);
 
     /// <summary>
-    /// Combines aligned points from two generators, retaining the left profile.
+    /// Combines observations at shared instants, retaining the left profile and zone rules.
     /// </summary>
     public static CompositeTimeSeriesGeneratorBuilder<T> Composite<T>(
         ITimeSeriesGenerator<T> left,
@@ -75,7 +97,7 @@ public static class TimeSeriesGenerator
 }
 
 /// <summary>
-/// Materializes deterministic Aion time series.
+/// Materializes deterministic Aion time series. Each build returns a new series.
 /// </summary>
 public interface ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
@@ -109,8 +131,9 @@ public sealed class ConstantTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public ConstantTimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start)
     {
-        _start = start;
-        return this;
+        var builder = Copy();
+        builder._start = start;
+        return builder;
     }
 
     /// <summary>
@@ -121,8 +144,9 @@ public sealed class ConstantTimeSeriesGeneratorBuilder<T>
         if (count < 0)
             throw new ArgumentOutOfRangeException(nameof(count), "Count must not be negative.");
 
-        _count = count;
-        return this;
+        var builder = Copy();
+        builder._count = count;
+        return builder;
     }
 
     /// <summary>
@@ -130,8 +154,9 @@ public sealed class ConstantTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public ConstantTimeSeriesGeneratorBuilder<T> WithValue(T value)
     {
-        _value = value;
-        return this;
+        var builder = Copy();
+        builder._value = value;
+        return builder;
     }
 
     /// <summary>
@@ -139,9 +164,12 @@ public sealed class ConstantTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public ConstantTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _profile = profile;
-        return this;
+        var builder = Copy();
+        builder._profile = profile;
+        return builder;
     }
+
+    private ConstantTimeSeriesGeneratorBuilder<T> Copy() => (ConstantTimeSeriesGeneratorBuilder<T>)MemberwiseClone();
 
     /// <summary>
     /// Materializes the configured Aion time series.
@@ -182,8 +210,9 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public RandomWalkTimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start)
     {
-        _start = start;
-        return this;
+        var builder = Copy();
+        builder._start = start;
+        return builder;
     }
 
     /// <summary>
@@ -194,8 +223,9 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
         if (count < 0)
             throw new ArgumentOutOfRangeException(nameof(count), "Count must not be negative.");
 
-        _count = count;
-        return this;
+        var builder = Copy();
+        builder._count = count;
+        return builder;
     }
 
     /// <summary>
@@ -203,8 +233,9 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public RandomWalkTimeSeriesGeneratorBuilder<T> WithSeed(int seed)
     {
-        _seed = seed;
-        return this;
+        var builder = Copy();
+        builder._seed = seed;
+        return builder;
     }
 
     /// <summary>
@@ -212,8 +243,9 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public RandomWalkTimeSeriesGeneratorBuilder<T> WithInitialValue(T initialValue)
     {
-        _initialValue = initialValue;
-        return this;
+        var builder = Copy();
+        builder._initialValue = initialValue;
+        return builder;
     }
 
     /// <summary>
@@ -224,8 +256,9 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
         if (volatility < T.Zero)
             throw new ArgumentOutOfRangeException(nameof(volatility), "Volatility must not be negative.");
 
-        _volatility = volatility;
-        return this;
+        var builder = Copy();
+        builder._volatility = volatility;
+        return builder;
     }
 
     /// <summary>
@@ -233,9 +266,12 @@ public sealed class RandomWalkTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public RandomWalkTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _profile = profile;
-        return this;
+        var builder = Copy();
+        builder._profile = profile;
+        return builder;
     }
+
+    private RandomWalkTimeSeriesGeneratorBuilder<T> Copy() => (RandomWalkTimeSeriesGeneratorBuilder<T>)MemberwiseClone();
 
     /// <summary>
     /// Materializes the configured Aion time series.
@@ -275,8 +311,9 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public LinearTrendTimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start)
     {
-        _start = start;
-        return this;
+        var builder = Copy();
+        builder._start = start;
+        return builder;
     }
 
     /// <summary>
@@ -287,8 +324,9 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
         if (count < 0)
             throw new ArgumentOutOfRangeException(nameof(count), "Count must not be negative.");
 
-        _count = count;
-        return this;
+        var builder = Copy();
+        builder._count = count;
+        return builder;
     }
 
     /// <summary>
@@ -296,8 +334,9 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public LinearTrendTimeSeriesGeneratorBuilder<T> WithInitialValue(T initialValue)
     {
-        _initialValue = initialValue;
-        return this;
+        var builder = Copy();
+        builder._initialValue = initialValue;
+        return builder;
     }
 
     /// <summary>
@@ -305,8 +344,9 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public LinearTrendTimeSeriesGeneratorBuilder<T> WithStep(T step)
     {
-        _step = step;
-        return this;
+        var builder = Copy();
+        builder._step = step;
+        return builder;
     }
 
     /// <summary>
@@ -314,9 +354,12 @@ public sealed class LinearTrendTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public LinearTrendTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _profile = profile;
-        return this;
+        var builder = Copy();
+        builder._profile = profile;
+        return builder;
     }
+
+    private LinearTrendTimeSeriesGeneratorBuilder<T> Copy() => (LinearTrendTimeSeriesGeneratorBuilder<T>)MemberwiseClone();
 
     /// <summary>
     /// Materializes the configured Aion time series.
@@ -356,8 +399,9 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public StepFunctionTimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start)
     {
-        _start = start;
-        return this;
+        var builder = Copy();
+        builder._start = start;
+        return builder;
     }
 
     /// <summary>
@@ -368,8 +412,9 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
         if (count < 0)
             throw new ArgumentOutOfRangeException(nameof(count), "Count must not be negative.");
 
-        _count = count;
-        return this;
+        var builder = Copy();
+        builder._count = count;
+        return builder;
     }
 
     /// <summary>
@@ -377,11 +422,13 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public StepFunctionTimeSeriesGeneratorBuilder<T> WithValues(params T[] values)
     {
+        ArgumentNullException.ThrowIfNull(values);
         if (values.Length == 0)
             throw new ArgumentException("At least one step value is required.", nameof(values));
 
-        _values = values.ToArray();
-        return this;
+        var builder = Copy();
+        builder._values = values.ToArray();
+        return builder;
     }
 
     /// <summary>
@@ -392,8 +439,9 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
         if (stepLength <= 0)
             throw new ArgumentOutOfRangeException(nameof(stepLength), "Step length must be positive.");
 
-        _stepLength = stepLength;
-        return this;
+        var builder = Copy();
+        builder._stepLength = stepLength;
+        return builder;
     }
 
     /// <summary>
@@ -401,9 +449,12 @@ public sealed class StepFunctionTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public StepFunctionTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _profile = profile;
-        return this;
+        var builder = Copy();
+        builder._profile = profile;
+        return builder;
     }
+
+    private StepFunctionTimeSeriesGeneratorBuilder<T> Copy() => (StepFunctionTimeSeriesGeneratorBuilder<T>)MemberwiseClone();
 
     /// <summary>
     /// Materializes the configured Aion time series.
@@ -446,8 +497,9 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public SeasonalTimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start)
     {
-        _start = start;
-        return this;
+        var builder = Copy();
+        builder._start = start;
+        return builder;
     }
 
     /// <summary>
@@ -458,8 +510,9 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
         if (count < 0)
             throw new ArgumentOutOfRangeException(nameof(count), "Count must not be negative.");
 
-        _count = count;
-        return this;
+        var builder = Copy();
+        builder._count = count;
+        return builder;
     }
 
     /// <summary>
@@ -467,8 +520,9 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public SeasonalTimeSeriesGeneratorBuilder<T> WithSeed(int seed)
     {
-        _seed = seed;
-        return this;
+        var builder = Copy();
+        builder._seed = seed;
+        return builder;
     }
 
     /// <summary>
@@ -476,8 +530,9 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public SeasonalTimeSeriesGeneratorBuilder<T> WithAmplitude(T amplitude)
     {
-        _amplitude = amplitude;
-        return this;
+        var builder = Copy();
+        builder._amplitude = amplitude;
+        return builder;
     }
 
     /// <summary>
@@ -488,8 +543,9 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
         if (cycleLength <= 0)
             throw new ArgumentOutOfRangeException(nameof(cycleLength), "Cycle length must be positive.");
 
-        _cycleLength = cycleLength;
-        return this;
+        var builder = Copy();
+        builder._cycleLength = cycleLength;
+        return builder;
     }
 
     /// <summary>
@@ -497,8 +553,9 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public SeasonalTimeSeriesGeneratorBuilder<T> WithBaseline(T baseline)
     {
-        _baseline = baseline;
-        return this;
+        var builder = Copy();
+        builder._baseline = baseline;
+        return builder;
     }
 
     /// <summary>
@@ -509,8 +566,9 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
         if (noiseAmplitude < T.Zero)
             throw new ArgumentOutOfRangeException(nameof(noiseAmplitude), "Noise amplitude must not be negative.");
 
-        _noiseAmplitude = noiseAmplitude;
-        return this;
+        var builder = Copy();
+        builder._noiseAmplitude = noiseAmplitude;
+        return builder;
     }
 
     /// <summary>
@@ -518,9 +576,12 @@ public sealed class SeasonalTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public SeasonalTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _profile = profile;
-        return this;
+        var builder = Copy();
+        builder._profile = profile;
+        return builder;
     }
+
+    private SeasonalTimeSeriesGeneratorBuilder<T> Copy() => (SeasonalTimeSeriesGeneratorBuilder<T>)MemberwiseClone();
 
     /// <summary>
     /// Materializes the configured Aion time series.
@@ -561,8 +622,9 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public SawtoothTimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start)
     {
-        _start = start;
-        return this;
+        var builder = Copy();
+        builder._start = start;
+        return builder;
     }
 
     /// <summary>
@@ -573,8 +635,9 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
         if (count < 0)
             throw new ArgumentOutOfRangeException(nameof(count), "Count must not be negative.");
 
-        _count = count;
-        return this;
+        var builder = Copy();
+        builder._count = count;
+        return builder;
     }
 
     /// <summary>
@@ -582,8 +645,9 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public SawtoothTimeSeriesGeneratorBuilder<T> WithAmplitude(T amplitude)
     {
-        _amplitude = amplitude;
-        return this;
+        var builder = Copy();
+        builder._amplitude = amplitude;
+        return builder;
     }
 
     /// <summary>
@@ -594,8 +658,9 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
         if (cycleLength <= 0)
             throw new ArgumentOutOfRangeException(nameof(cycleLength), "Cycle length must be positive.");
 
-        _cycleLength = cycleLength;
-        return this;
+        var builder = Copy();
+        builder._cycleLength = cycleLength;
+        return builder;
     }
 
     /// <summary>
@@ -603,8 +668,9 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public SawtoothTimeSeriesGeneratorBuilder<T> WithBaseline(T baseline)
     {
-        _baseline = baseline;
-        return this;
+        var builder = Copy();
+        builder._baseline = baseline;
+        return builder;
     }
 
     /// <summary>
@@ -612,9 +678,12 @@ public sealed class SawtoothTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public SawtoothTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _profile = profile;
-        return this;
+        var builder = Copy();
+        builder._profile = profile;
+        return builder;
     }
+
+    private SawtoothTimeSeriesGeneratorBuilder<T> Copy() => (SawtoothTimeSeriesGeneratorBuilder<T>)MemberwiseClone();
 
     /// <summary>
     /// Materializes the configured Aion time series.
@@ -654,8 +723,9 @@ public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public ImpulseTimeSeriesGeneratorBuilder<T> WithStart(DateTimeOffset start)
     {
-        _start = start;
-        return this;
+        var builder = Copy();
+        builder._start = start;
+        return builder;
     }
 
     /// <summary>
@@ -666,8 +736,9 @@ public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
         if (count < 0)
             throw new ArgumentOutOfRangeException(nameof(count), "Count must not be negative.");
 
-        _count = count;
-        return this;
+        var builder = Copy();
+        builder._count = count;
+        return builder;
     }
 
     /// <summary>
@@ -675,8 +746,9 @@ public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public ImpulseTimeSeriesGeneratorBuilder<T> WithBaseline(T baseline)
     {
-        _baseline = baseline;
-        return this;
+        var builder = Copy();
+        builder._baseline = baseline;
+        return builder;
     }
 
     /// <summary>
@@ -684,11 +756,13 @@ public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public ImpulseTimeSeriesGeneratorBuilder<T> WithSpikes(params (int Index, T Value)[] spikes)
     {
+        ArgumentNullException.ThrowIfNull(spikes);
         if (spikes.Any(spike => spike.Index < 0))
             throw new ArgumentOutOfRangeException(nameof(spikes), "Spike indexes must not be negative.");
 
-        _spikes = spikes.ToDictionary(spike => spike.Index, spike => spike.Value);
-        return this;
+        var builder = Copy();
+        builder._spikes = spikes.ToDictionary(spike => spike.Index, spike => spike.Value);
+        return builder;
     }
 
     /// <summary>
@@ -696,9 +770,12 @@ public sealed class ImpulseTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public ImpulseTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
-        _profile = profile;
-        return this;
+        var builder = Copy();
+        builder._profile = profile;
+        return builder;
     }
+
+    private ImpulseTimeSeriesGeneratorBuilder<T> Copy() => (ImpulseTimeSeriesGeneratorBuilder<T>)MemberwiseClone();
 
     /// <summary>
     /// Materializes the configured Aion time series.
@@ -722,11 +799,13 @@ public sealed class SparseTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerator<T
 {
     private readonly ITimeSeriesGenerator<T> _source;
     private int _seed;
-    private double _gapProbability;
+    private GenerationGaps _gaps;
 
     internal SparseTimeSeriesGeneratorBuilder(ITimeSeriesGenerator<T> source)
     {
-        _source = source;
+        if (source is BoundedStepwiseTimeSeriesGeneratorBuilder<T>)
+            throw new ArgumentException("Bounded stepwise generation cannot contain gaps.", nameof(source));
+        _source = source ?? throw new ArgumentNullException(nameof(source));
     }
 
     /// <summary>
@@ -734,8 +813,9 @@ public sealed class SparseTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerator<T
     /// </summary>
     public SparseTimeSeriesGeneratorBuilder<T> WithSeed(int seed)
     {
-        _seed = seed;
-        return this;
+        var builder = Copy();
+        builder._seed = seed;
+        return builder;
     }
 
     /// <summary>
@@ -743,29 +823,25 @@ public sealed class SparseTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerator<T
     /// </summary>
     public SparseTimeSeriesGeneratorBuilder<T> WithGapProbability(double gapProbability)
     {
-        if (gapProbability is < 0.0 or > 1.0)
-            throw new ArgumentOutOfRangeException(nameof(gapProbability), "Gap probability must be between 0 and 1.");
-
-        _gapProbability = gapProbability;
-        return this;
+        var builder = Copy();
+        builder._gaps = _gaps.WithProbability(gapProbability);
+        return builder;
     }
+
+    /// <summary>Omits observations in the half-open interval, without shifting the remaining timestamps.</summary>
+    public SparseTimeSeriesGeneratorBuilder<T> WithGap(DateTimeOffset startInclusive, DateTimeOffset endExclusive)
+    {
+        var builder = Copy();
+        builder._gaps = _gaps.WithGap(startInclusive, endExclusive);
+        return builder;
+    }
+
+    private SparseTimeSeriesGeneratorBuilder<T> Copy() => (SparseTimeSeriesGeneratorBuilder<T>)MemberwiseClone();
 
     /// <summary>
     /// Materializes the configured sparse-with-gaps Aion series.
     /// </summary>
-    public TimeSeries<T> Build()
-    {
-        var series = _source.Build();
-        var random = new Random(_seed);
-
-        foreach (var point in series.GetPoints().ToArray())
-        {
-            if (random.NextDouble() < _gapProbability)
-                series.Remove(point.Timestamp);
-        }
-
-        return series;
-    }
+    public TimeSeries<T> Build() => _gaps.BuildSparse(_source.Build(), _seed);
 }
 
 /// <summary>
@@ -791,24 +867,7 @@ public sealed class CompositeTimeSeriesGeneratorBuilder<T> : ITimeSeriesGenerato
     /// <summary>
     /// Materializes the configured composite Aion time series.
     /// </summary>
-    public TimeSeries<T> Build()
-    {
-        var left = _left.Build();
-        var right = _right.Build();
-
-        if (left.Granularity != right.Granularity)
-            throw new InvalidOperationException("Composite generators must use the same granularity.");
-
-        var series = TimeSeries<T>.Create(left.Granularity, left.Profile, left.Count);
-
-        foreach (var point in left.GetPoints())
-        {
-            if (right.TryGetValue(point.Timestamp, out var rightValue))
-                series[point.Timestamp] = _combine(point.Value, rightValue);
-        }
-
-        return series;
-    }
+    public TimeSeries<T> Build() => GenerationComposition.Combine(_left.Build(), _right.Build(), _combine);
 }
 
 internal static class TimeSeriesGeneratorBuilderSupport
@@ -822,27 +881,7 @@ internal static class TimeSeriesGeneratorBuilderSupport
         where T : struct, INumber<T>
     {
         var series = TimeSeries<T>.Create(granularity, profile, count);
-        for (var i = 0; i < count; i++)
-            series[AddPeriod(start, granularity, i)] = strategy.GetValue(i);
-
+        GenerationGrid.FillCount(series, start, count, strategy);
         return series;
     }
-
-    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Granularity granularity, int count) =>
-        granularity switch
-        {
-            Granularity.FiveMinutes => timestamp.AddMinutes(5 * count),
-            Granularity.QuaterHour => timestamp.AddMinutes(15 * count),
-            Granularity.HalfHour => timestamp.AddMinutes(30 * count),
-            Granularity.Hour => timestamp.AddHours(count),
-            Granularity.HalfDay => timestamp.AddHours(12 * count),
-            Granularity.Day => timestamp.AddDays(count),
-            Granularity.Week => timestamp.AddDays(7 * count),
-            Granularity.Month => timestamp.AddMonths(count),
-            Granularity.QuaterYear => timestamp.AddMonths(3 * count),
-            Granularity.HalfYear => timestamp.AddMonths(6 * count),
-            Granularity.Year => timestamp.AddYears(count),
-            Granularity.NonStandard => timestamp.AddDays(count),
-            _ => throw new NotSupportedException($"Granularity {granularity} is not supported by deterministic generators."),
-        };
 }

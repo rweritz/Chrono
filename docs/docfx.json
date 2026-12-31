@@ -7,7 +7,11 @@
           "files": [
             "Aion/Aion.csproj",
             "Aion.NodaTime/Aion.NodaTime.csproj",
-            "Aion.Formulas/Aion.Formulas.csproj"
+            "Aion.Formulas/Aion.Formulas.csproj",
+            "Aion.Generation/Aion.Generation.csproj",
+            "Aion.NodaTime.Generation/Aion.NodaTime.Generation.csproj",
+            "Aion.Testing/Aion.Testing.csproj",
+            "Aion.NodaTime.Testing/Aion.NodaTime.Testing.csproj"
           ]
         }
       ],

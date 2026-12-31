@@ -50,6 +50,7 @@ Console.WriteLine(hourly[at]); // 12
 
 - [Core](xref:Aion) stores regular and irregular observations. [Choose a storage profile](users/choosing-a-time-series.md), fill intervals and control [missing values in arithmetic](users/arithmetic-operations.md).
 - [NodaTime](users/nodatime.md) provides instant-based series and local calendar totals.
+- [Generation (preview)](users/generation.md) creates repeatable observations without test dependencies.
 - [Application metadata](users/named.md) lets you index live series by device ID or another application key.
 - [Formulas](xref:Aion.Formulas) evaluates expressions over named inputs. [Calculate net consumption](users/formulas.md).
 

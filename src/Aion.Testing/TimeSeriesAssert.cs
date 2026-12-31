@@ -6,52 +6,10 @@ namespace Aion.Testing;
 /// <summary>
 /// Provides framework-agnostic assertions for Aion time-series values.
 /// </summary>
-public static class TimeSeriesAssert
+/// <remarks>Unmet expectations throw <see cref="TimeSeriesAssertionException"/>.
+/// Invalid inputs throw argument exceptions.</remarks>
+public static partial class TimeSeriesAssert
 {
-    /// <summary>
-    /// Asserts that two time series have the same metadata and values within the supplied tolerance.
-    /// </summary>
-    public static void Equal<T>(
-        IReadOnlyTimeSeries<T> expected,
-        IReadOnlyTimeSeries<T> actual,
-        T tolerance)
-        where T : struct, INumber<T>
-    {
-        ArgumentNullException.ThrowIfNull(expected);
-        ArgumentNullException.ThrowIfNull(actual);
-
-        if (tolerance < T.Zero)
-            throw new ArgumentOutOfRangeException(nameof(tolerance), "Tolerance must not be negative.");
-
-        if (expected.Granularity != actual.Granularity)
-            Fail($"Time series granularity mismatch. Expected {expected.Granularity}. Actual {actual.Granularity}.");
-
-        if (expected.Count != actual.Count)
-            Fail($"Time series count mismatch. Expected {expected.Count}. Actual {actual.Count}.");
-
-        var expectedPoints = expected.GetPoints().ToArray();
-        var actualPoints = actual.GetPoints().ToArray();
-
-        for (var i = 0; i < expectedPoints.Length; i++)
-        {
-            var expectedPoint = expectedPoints[i];
-            var actualPoint = actualPoints[i];
-
-            if (expectedPoint.Timestamp != actualPoint.Timestamp)
-            {
-                Fail(
-                    $"Time series timestamp mismatch at index {i}. Expected {FormatTimestamp(expectedPoint.Timestamp)}. Actual {FormatTimestamp(actualPoint.Timestamp)}.");
-            }
-
-            var difference = T.Abs(expectedPoint.Value - actualPoint.Value);
-            if (difference > tolerance)
-            {
-                Fail(
-                    $"Time series value mismatch at {FormatTimestamp(expectedPoint.Timestamp)}. Expected {FormatValue(expectedPoint.Value)}. Actual {FormatValue(actualPoint.Value)}. Difference {FormatValue(difference)}. Tolerance {FormatValue(tolerance)}.");
-            }
-        }
-    }
-
     /// <summary>
     /// Asserts that every explicit time-series value is within the inclusive range.
     /// </summary>
@@ -59,18 +17,7 @@ public static class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-
-        if (min > max)
-            throw new ArgumentException("Minimum value must not be greater than maximum value.", nameof(min));
-
-        foreach (var point in series.GetPoints())
-        {
-            if (point.Value < min || point.Value > max)
-            {
-                Fail(
-                    $"Time series value outside expected range at {FormatTimestamp(point.Timestamp)}. Actual {FormatValue(point.Value)}. Range [{FormatValue(min)}, {FormatValue(max)}].");
-            }
-        }
+        AssertionContract.AllValuesInRange(Points(series), min, max, FormatTimestamp);
     }
 
     /// <summary>
@@ -80,15 +27,36 @@ public static class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.AllValuesGreaterThan(Points(series), threshold, FormatTimestamp);
+    }
 
-        foreach (var point in series.GetPoints())
-        {
-            if (!(point.Value > threshold))
-            {
-                Fail(
-                    $"Time series value not greater than threshold at {FormatTimestamp(point.Timestamp)}. Actual {FormatValue(point.Value)}. Threshold {FormatValue(threshold)}.");
-            }
-        }
+    /// <summary>Asserts that every present value is strictly greater than zero.</summary>
+    public static void AllValuesPositive<T>(IReadOnlyTimeSeries<T> series)
+        where T : struct, INumber<T> =>
+        AllValuesGreaterThan(series, T.Zero);
+
+    /// <summary>Asserts that every present value is finite (neither infinite nor NaN).</summary>
+    public static void AllValuesFinite<T>(IReadOnlyTimeSeries<T> series)
+        where T : struct, INumber<T>
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.AllValuesFinite(Points(series), FormatTimestamp);
+    }
+
+    /// <summary>Asserts that present values never decrease in timestamp order. Gaps are skipped and ties are allowed.</summary>
+    public static void IsNondecreasing<T>(IReadOnlyTimeSeries<T> series)
+        where T : struct, INumber<T>
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.IsMonotonic(Points(series), ascending: true, FormatTimestamp);
+    }
+
+    /// <summary>Asserts that present values never increase in timestamp order. Gaps are skipped and ties are allowed.</summary>
+    public static void IsNonincreasing<T>(IReadOnlyTimeSeries<T> series)
+        where T : struct, INumber<T>
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.IsMonotonic(Points(series), ascending: false, FormatTimestamp);
     }
 
     /// <summary>
@@ -98,13 +66,13 @@ public static class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-
-        if (series.Count != expectedCount)
-        {
-            Fail(
-                $"Time series count mismatch. Expected {expectedCount}. Actual {series.Count}.");
-        }
+        AssertionContract.HasCount(series.Count, expectedCount);
     }
+
+    /// <summary>Asserts that a time series has no observations.</summary>
+    public static void IsEmpty<T>(IReadOnlyTimeSeries<T> series)
+        where T : struct, INumber<T> =>
+        HasCount(series, 0);
 
     /// <summary>
     /// Asserts that a time series has the expected granularity.
@@ -113,13 +81,27 @@ public static class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.HasGranularity(series.Granularity, expectedGranularity);
+    }
 
-        if (series.Granularity != expectedGranularity)
-            Fail($"Time series granularity mismatch. Expected {expectedGranularity}. Actual {series.Granularity}.");
+    /// <summary>Asserts that the earliest present observation is at the expected timestamp. Empty series fail.</summary>
+    public static void HasMinDate<T>(IReadOnlyTimeSeries<T> series, DateTimeOffset expectedMinDate)
+        where T : struct, INumber<T>
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.HasEndpoint(series.Count, () => series.MinDate, expectedMinDate, "minimum", FormatTimestamp);
+    }
+
+    /// <summary>Asserts that the latest present observation is at the expected timestamp. Empty series fail.</summary>
+    public static void HasMaxDate<T>(IReadOnlyTimeSeries<T> series, DateTimeOffset expectedMaxDate)
+        where T : struct, INumber<T>
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.HasEndpoint(series.Count, () => series.MaxDate, expectedMaxDate, "maximum", FormatTimestamp);
     }
 
     /// <summary>
-    /// Asserts that a time series has the expected minimum and maximum dates.
+    /// Asserts that a time series has the expected first and last present observations. Empty series fail.
     /// </summary>
     public static void HasDateRange<T>(
         IReadOnlyTimeSeries<T> series,
@@ -128,67 +110,81 @@ public static class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.HasDateRange(series.Count, () => series.MinDate, () => series.MaxDate,
+            expectedMinDate, expectedMaxDate, FormatTimestamp);
+    }
 
-        if (series.MinDate != expectedMinDate || series.MaxDate != expectedMaxDate)
-        {
-            Fail(
-                $"Time series date range mismatch. Expected [{FormatTimestamp(expectedMinDate)}, {FormatTimestamp(expectedMaxDate)}]. Actual [{FormatTimestamp(series.MinDate)}, {FormatTimestamp(series.MaxDate)}].");
-        }
+    /// <summary>Asserts the bounds and number of change points in a bounded stepwise series.</summary>
+    /// <remarks>
+    /// Counts the points returned by <see cref="TimeSeries{T}.GetChangePoints"/> through the inclusive end:
+    /// the first observation, each value change and each observation after a gap. An unchanged last value
+    /// is not a separate change point. Does not check continuity.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">The series is irregular or its calendar rules are unavailable.</exception>
+    public static void HasChangePointCount<T>(
+        IReadOnlyTimeSeries<T> series, DateTimeOffset startInclusive, DateTimeOffset endInclusive, int expectedCount)
+        where T : struct, INumber<T>
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.HasChangePointCount(series.Count, () => series.MinDate, () => series.MaxDate,
+            () => Owner(series).GetChangePoints(), startInclusive, endInclusive, expectedCount, FormatTimestamp);
+    }
+
+    // Third-party projections are copied so runs follow the same grid as the native series.
+    private static TimeSeries<T> Owner<T>(IReadOnlyTimeSeries<T> series)
+        where T : struct, INumber<T>
+    {
+        if (series is TimeSeries<T> owner)
+            return owner;
+        if (series is ISeriesView<T> view)
+            return Owner(view.Data);
+
+        var calendar = CalendarOf(series, out var rulesAvailable);
+        if (!rulesAvailable && series.Granularity >= Granularity.HalfDay)
+            throw new NotSupportedException($"Calendar rules for {series.CalendarId} are unavailable for {series.Granularity} change points.");
+        var copy = new TimeSeries<T>(series.Granularity, TimeSeriesProfile.Performance, series.Count, calendar);
+        foreach (var point in series.GetUtcPoints())
+            copy[point.Timestamp] = point.Value;
+        return copy;
     }
 
     /// <summary>
-    /// Asserts that the sum of explicit time-series values is within the supplied tolerance.
+    /// Asserts that the sum of present values is within the supplied absolute tolerance. The empty sum is zero.
     /// </summary>
     public static void SumCloseTo<T>(IReadOnlyTimeSeries<T> series, T expectedSum, T tolerance)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-
-        if (tolerance < T.Zero)
-            throw new ArgumentOutOfRangeException(nameof(tolerance), "Tolerance must not be negative.");
-
-        var actualSum = T.Zero;
-        foreach (var point in series.GetPoints())
-            actualSum += point.Value;
-
-        var difference = T.Abs(expectedSum - actualSum);
-        if (difference > tolerance)
-        {
-            Fail(
-                $"Time series sum mismatch. Expected {FormatValue(expectedSum)}. Actual {FormatValue(actualSum)}. Difference {FormatValue(difference)}. Tolerance {FormatValue(tolerance)}.");
-        }
+        AssertionContract.SummaryCloseTo<T, SumAggregator<T>>(series.GetValues, "sum", expectedSum, tolerance, allowEmpty: true);
     }
 
-    /// <summary>
-    /// Asserts that every adjacent time-series point is separated by exactly one grid interval.
-    /// </summary>
-    public static void HasNoGaps<T>(IReadOnlyTimeSeries<T> series)
+    /// <summary>Asserts that the minimum present value is within the supplied absolute tolerance. Empty series fail.</summary>
+    public static void MinCloseTo<T>(IReadOnlyTimeSeries<T> series, T expectedMin, T tolerance)
+        where T : struct, INumber<T>, IMinMaxValue<T>
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.SummaryCloseTo<T, MinAggregator<T>>(series.GetValues, "minimum", expectedMin, tolerance);
+    }
+
+    /// <summary>Asserts that the maximum present value is within the supplied absolute tolerance. Empty series fail.</summary>
+    public static void MaxCloseTo<T>(IReadOnlyTimeSeries<T> series, T expectedMax, T tolerance)
+        where T : struct, INumber<T>, IMinMaxValue<T>
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.SummaryCloseTo<T, MaxAggregator<T>>(series.GetValues, "maximum", expectedMax, tolerance);
+    }
+
+    /// <summary>Asserts that the mean of present values is within the supplied absolute tolerance. Empty series fail.</summary>
+    /// <remarks>Aion accumulates and divides in <typeparamref name="T"/>; integer division truncates toward zero.</remarks>
+    public static void MeanCloseTo<T>(IReadOnlyTimeSeries<T> series, T expectedMean, T tolerance)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-
-        using var points = series.GetPoints().GetEnumerator();
-        if (!points.MoveNext())
-            return;
-
-        var previous = points.Current.Timestamp;
-        while (points.MoveNext())
-        {
-            var expectedNext = AddPeriod(previous, series.Granularity);
-            var actualNext = points.Current.Timestamp;
-
-            if (actualNext != expectedNext)
-            {
-                Fail(
-                    $"Time series gap detected. Expected next timestamp {FormatTimestamp(expectedNext)} after {FormatTimestamp(previous)}. Actual {FormatTimestamp(actualNext)}.");
-            }
-
-            previous = actualNext;
-        }
+        AssertionContract.SummaryCloseTo<T, AverageAggregator<T>>(series.GetValues, "mean", expectedMean, tolerance);
     }
 
     /// <summary>
-    /// Asserts that a time series has a value at the timestamp within the supplied tolerance.
+    /// Asserts that a time series has a value at the timestamp within the finite, nonnegative absolute tolerance.
     /// </summary>
     public static void ValueAtCloseTo<T>(
         IReadOnlyTimeSeries<T> series,
@@ -198,43 +194,34 @@ public static class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
-
-        if (tolerance < T.Zero)
-            throw new ArgumentOutOfRangeException(nameof(tolerance), "Tolerance must not be negative.");
-
-        if (!series.TryGetValue(timestamp, out var actualValue))
-            Fail($"Time series missing value at {FormatTimestamp(timestamp)}. Expected {FormatValue(expectedValue)}.");
-
-        var difference = T.Abs(expectedValue - actualValue);
-        if (difference > tolerance)
-        {
-            Fail(
-                $"Time series value mismatch at {FormatTimestamp(timestamp)}. Expected {FormatValue(expectedValue)}. Actual {FormatValue(actualValue)}. Difference {FormatValue(difference)}. Tolerance {FormatValue(tolerance)}.");
-        }
+        AssertionContract.ValueAt<DateTimeOffset, T>(series.TryGetValue, timestamp, expectedValue, tolerance, FormatTimestamp);
     }
 
-    private static string FormatTimestamp(DateTimeOffset timestamp) => timestamp.ToString("O");
+    /// <summary>Asserts that an observation is present at the timestamp and has the exact expected value.</summary>
+    public static void ValueAt<T>(IReadOnlyTimeSeries<T> series, DateTimeOffset timestamp, T expectedValue)
+        where T : struct, INumber<T> =>
+        ValueAtCloseTo(series, timestamp, expectedValue, T.Zero);
+
+    /// <summary>Asserts that no observation is present at the timestamp. A stored zero is present.</summary>
+    public static void HasNoValueAt<T>(IReadOnlyTimeSeries<T> series, DateTimeOffset timestamp)
+        where T : struct, INumber<T>
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        AssertionContract.HasNoValueAt<DateTimeOffset, T>(series.TryGetValue, timestamp, FormatTimestamp);
+    }
+
+    private static IEnumerable<(DateTimeOffset Timestamp, T Value)> Points<T>(IReadOnlyTimeSeries<T> series)
+        where T : struct, INumber<T>
+    {
+        foreach (var point in series.GetPoints())
+            yield return (point.Timestamp, point.Value);
+    }
+
+    private static string FormatTimestamp(DateTimeOffset timestamp) => timestamp.ToString("O", CultureInfo.InvariantCulture);
 
     private static string FormatValue<T>(T value)
         where T : struct, INumber<T> =>
         value.ToString(null, CultureInfo.InvariantCulture);
-
-    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Granularity granularity) =>
-        granularity switch
-        {
-            Granularity.FiveMinutes => timestamp.AddMinutes(5),
-            Granularity.QuaterHour => timestamp.AddMinutes(15),
-            Granularity.HalfHour => timestamp.AddMinutes(30),
-            Granularity.Hour => timestamp.AddHours(1),
-            Granularity.HalfDay => timestamp.AddHours(12),
-            Granularity.Day => timestamp.AddDays(1),
-            Granularity.Week => timestamp.AddDays(7),
-            Granularity.Month => timestamp.AddMonths(1),
-            Granularity.QuaterYear => timestamp.AddMonths(3),
-            Granularity.HalfYear => timestamp.AddMonths(6),
-            Granularity.Year => timestamp.AddYears(1),
-            _ => throw new NotSupportedException($"Granularity {granularity} does not support gap checks.")
-        };
 
     private static void Fail(string message) => throw new TimeSeriesAssertionException(message);
 }

@@ -71,7 +71,11 @@ def root_namespace(project):
 def tutorials(root, projects):
     sample = root / "sample"
     sample.mkdir()
-    refs = '<ProjectReference Include="../src/Aion.Testing/Aion.Testing.csproj" />'
+    refs = ""
+    imports = "using NodaTime;\n"
+    if not any(project.stem == "Aion.Testing" for project in projects):
+        refs = '<ProjectReference Include="../src/Aion.Testing/Aion.Testing.csproj" />'
+        imports += "using Aion.Testing;\n"
     for project in projects:
         subprocess.run(["dotnet", "build", project, "-c", "Release", "-clp:ErrorsOnly"], cwd=root, check=True)
         refs += f'<ProjectReference Include="../src/{project.relative_to(root / "src").as_posix()}" />'
@@ -82,6 +86,8 @@ def tutorials(root, projects):
     pages.extend(project.parent / "README.md" for project in projects if project.stem != "Aion")
     pages.extend(docs / "users" / name for name in
                      ("arithmetic-operations.md", "time-series-types.md", "testing.md", "named.md"))
+    if any(project.stem == "Aion.Generation" for project in projects):
+        pages.append(docs / "users/generation.md")
     program = []
     declarations = []
     for page in pages:
@@ -95,8 +101,7 @@ def tutorials(root, projects):
             if marker:
                 declarations.append(marker + declaration)
             program.append("{\n" + re.sub(r"^using (?:Aion[^;]*|NodaTime);", "", code, flags=re.M) + "\n}")
-    imports = "".join(f"using {root_namespace(p)};\n" for p in projects)
-    imports += "using NodaTime;\nusing Aion.Testing;\n"
+    imports += "".join(f"using {root_namespace(p)};\n" for p in projects)
     write(sample / "Program.cs", imports + "\n".join(program + declarations))
     subprocess.run(["dotnet", "run", "-c", "Release"], cwd=sample, check=True)
 

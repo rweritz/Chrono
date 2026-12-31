@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>Aion.NodaTime.Testing</PackageId>
+        <Version>0.1.0</Version>
+        <Authors>rweritz</Authors>
+        <Description>Static and FluentAssertions-style Aion time-series assertions using NodaTime instants.</Description>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageProjectUrl>https://github.com/rweritz/aion</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/rweritz/aion</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageTags>timeseries;time-series;testing;assertions;NodaTime;dotnet</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Aion.Testing\Aion.Testing.csproj" />
+        <ProjectReference Include="..\Aion.NodaTime\Aion.NodaTime.csproj" />
+        <None Update="README.md" Pack="true" PackagePath="\" />
+    </ItemGroup>
+
+</Project>
