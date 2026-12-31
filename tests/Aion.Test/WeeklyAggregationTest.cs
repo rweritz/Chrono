@@ -48,7 +48,7 @@ public class WeeklyAggregationTest
     public void SparseWeeklySum_ShouldMatchTheUtcGridAndSkipEmptyWeeks(Granularity granularity)
     {
         var monday = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var first = GranularityGrid.FloorToBucket(monday.AddDays(3), granularity);
+        var first = GranularityGrid.FloorTo(monday.AddDays(3), granularity);
         var last = GranularityGrid.AddIntervals(monday.AddDays(7), granularity, -1);
         var series = TimeSeries<int>.Create(granularity);
         series[first] = 4;

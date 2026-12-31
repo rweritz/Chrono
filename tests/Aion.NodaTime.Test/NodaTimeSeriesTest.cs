@@ -46,6 +46,10 @@ public class NodaTimeSeriesTest
         })
         {
             FluentActions.Invoking(() => invalid.FloorTo(Granularity.Hour)).Should().Throw<ArgumentOutOfRangeException>();
+            FluentActions.Invoking(() => InstantExtensions.IsAligned(invalid, Granularity.NonStandard))
+                .Should().Throw<ArgumentOutOfRangeException>();
+            FluentActions.Invoking(() => InstantExtensions.AddIntervals(invalid, Granularity.Hour))
+                .Should().Throw<ArgumentOutOfRangeException>();
             FluentActions.Invoking(() => irregular.Set(invalid, 6)).Should().Throw<ArgumentOutOfRangeException>();
             FluentActions.Invoking(() => series[invalid] = 6).Should().Throw<ArgumentOutOfRangeException>();
             FluentActions.Invoking(() => series[invalid]).Should().Throw<ArgumentOutOfRangeException>();
