@@ -53,6 +53,7 @@ Console.WriteLine(hourly[at]); // 12
 - [Generation (preview)](users/generation.md) creates repeatable observations without test dependencies.
 - [Application metadata](users/named.md) lets you index live series by device ID or another application key.
 - [Formulas](xref:Aion.Formulas) evaluates expressions over named inputs. [Calculate net consumption](users/formulas.md).
+- [PostgreSQL storage (preview)](users/postgresql.md) keeps series in your EF Core context. [Choose a layout](users/postgresql.md#choose-a-layout).
 
 ## Try Aion Workbench
 

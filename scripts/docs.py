@@ -91,18 +91,25 @@ def tutorials(root, projects):
         pages.append(generation)
     program = []
     declarations = []
+    usings = set()
     for page in pages:
         blocks = re.findall(r"```csharp\n(.*?)```", read(page), re.S)
         if not blocks:
             raise ValueError(f"No example in {page}")
+        codes = []
+        for block in blocks:
+            # Type declarations must follow all statements, and other namespaces apply to the whole program.
+            match = re.search(r"^public (?:sealed |readonly |static )*(?:class|record|struct) ", block, re.M)
+            if match:
+                declarations.append(block[match.start():])
+                block = block[:match.start()]
+            usings.update(re.findall(r"^using (?!Aion\b|NodaTime;)[\w.]+;$", block, flags=re.M))
+            codes.append(re.sub(r"^using [\w.]+;$", "", block, flags=re.M))
         # Some tutorials build on the preceding block. Aggregation examples stand alone.
-        examples = blocks if page.name == "aggregation.md" else ["\n".join(blocks)]
-        for example in examples:
-            code, marker, declaration = example.partition("public struct ")
-            if marker:
-                declarations.append(marker + declaration)
-            program.append("{\n" + re.sub(r"^using (?:Aion[^;]*|NodaTime);", "", code, flags=re.M) + "\n}")
+        examples = codes if page.name == "aggregation.md" else ["\n".join(codes)]
+        program.extend("{\n" + code + "\n}" for code in examples)
     imports += "".join(f"using {root_namespace(p)};\n" for p in projects)
+    imports += "".join(f"{line}\n" for line in sorted(usings))
     write(sample / "Program.cs", imports + "\n".join(program + declarations))
     subprocess.run(["dotnet", "run", "-c", "Release"], cwd=sample, check=True)
 

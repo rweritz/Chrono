@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p artifacts
 work=$(mktemp -d "$PWD/artifacts/package-check.XXXXXXXX")
 version=0.0.0-contract
-for package in Aion Aion.NodaTime Aion.Formulas Aion.Testing Aion.NodaTime.Testing; do
+for package in Aion Aion.NodaTime Aion.Formulas Aion.Testing Aion.NodaTime.Testing Aion.EntityFrameworkCore.PostgreSQL; do
     dotnet pack "src/$package" -c Release --artifacts-path "$work/build" -o "$work/feed" -p:Version="$version"
 done
 
@@ -21,7 +21,7 @@ cat > "$work/NuGet.Config" <<'EOF'
 </configuration>
 EOF
 
-for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation NodaTimeGeneration GenerationAndTesting NodaTimeGenerationAndTesting; do
+for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation NodaTimeGeneration GenerationAndTesting NodaTimeGenerationAndTesting PostgreSQL; do
     project="$work/$example"
     mkdir "$project"
     cp "examples/PackageContracts/$example.cs" "$project/Program.cs"
@@ -34,6 +34,7 @@ for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation 
             Noda|NodaTimeGeneration) packages=(Aion.NodaTime) ;;
             Combined) packages=(Aion Aion.NodaTime) ;;
             Formulas) packages=(Aion.Formulas) ;;
+            PostgreSQL) packages=(Aion.EntityFrameworkCore.PostgreSQL) ;;
             Testing|GenerationAndTesting) packages=(Aion.Testing) ;;
             NodaTimeTesting|NodaTimeGenerationAndTesting) packages=(Aion.NodaTime.Testing) ;;
         esac

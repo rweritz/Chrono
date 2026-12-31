@@ -95,6 +95,11 @@ jobs:
           WORKBENCH_TEST_POSTGRES: Host=127.0.0.1;Database=postgres;Username=postgres;Password=local-test
         run: dotnet test Aion.slnx -m:1 --no-build -c Release --logger trx --results-directory TestResults -- RunConfiguration.TreatNoTestsAsError=true
 
+      - name: Run PostgreSQL storage example
+        env:
+          AION_POSTGRES: Host=127.0.0.1;Username=postgres;Password=local-test
+        run: dotnet run --project examples/PostgreSQL --no-build -c Release
+
       - name: Test Workbench in Chromium
         env:
           ConnectionStrings__workbench: Host=127.0.0.1;Database=browser_test;Username=postgres;Password=local-test
