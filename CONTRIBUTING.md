@@ -12,7 +12,7 @@ Keep the public API of the `Aion` package minimal and domain-agnostic. When prop
 
 Apply the same questions when revisiting existing APIs. If simplifying a published contract would break callers, document the migration and plan the change for a breaking release.
 
-Design timestamp API changes as pairs: `Aion` with `Aion.NodaTime`, and `Aion.Testing` with `Aion.NodaTime.Testing`. Keep the public call shapes equivalent, including named arguments and defaults. Share timestamp-independent types and record deliberate differences with a reason beside the parity test. See the [timestamp API parity decision](docs/adr/0006-timestamp-api-parity.md).
+Design timestamp API changes as pairs: `Aion` with `Aion.NodaTime`, and `Aion.Testing` with `Aion.NodaTime.Testing`. Keep the public call shapes equivalent, including named arguments and defaults. Share timestamp-independent types and record deliberate differences with a reason in [`PublicApiParityTest`](tests/Aion.NodaTime.Testing.Test/PublicApiParityTest.cs). See the [timestamp API parity decision](docs/adr/0006-timestamp-api-parity.md).
 
 ## Development Setup
 

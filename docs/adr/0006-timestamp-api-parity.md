@@ -4,4 +4,4 @@ The `DateTimeOffset` and `Instant` APIs expose the same time-series features, bu
 
 The reflection test compares `Aion` with `Aion.NodaTime` and `Aion.Testing` with `Aion.NodaTime.Testing`. It maps equivalent timestamp, zone, and local-date types and compares public type and member shapes, including named arguments, defaults, and nullability. Timestamp-independent types are shared. `Aion.Formulas` has no NodaTime counterpart and isn't compared. The check adds no published API or dependency and does not replace behavioral tests.
 
-Record each deliberate difference and its reason in the exception list next to the comparison in [`PublicApiParityTest`](../../tests/Aion.NodaTime.Testing.Test/PublicApiParityTest.cs). The test rejects both unlisted differences and exceptions that no longer apply.
+Record each deliberate difference and its reason in the exception list next to the comparison in [`PublicApiParityTest`](https://github.com/rweritz/aion/blob/main/tests/Aion.NodaTime.Testing.Test/PublicApiParityTest.cs). The test rejects both unlisted differences and exceptions that no longer apply.
