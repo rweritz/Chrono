@@ -8,6 +8,39 @@ public class TimeSeriesInteropTest
     private static readonly Instant _epoch = NodaConstants.UnixEpoch;
     private static readonly DateTimeOffset _nativeEpoch = DateTimeOffset.UnixEpoch;
 
+    [Theory]
+    [InlineData(Granularity.Hour)]
+    [InlineData(Granularity.NonStandard)]
+    public void MetadataAndLiveViewsExposeTheSourceGranularity(Granularity granularity)
+    {
+        var series = TimeSeries<int>.Create(granularity: granularity);
+        var metadata = series.WithMetadata("meter");
+        IReadOnlyTimeSeries<int> native = metadata;
+        IReadOnlyNodaTimeSeries<int> noda = native.AsNodaTimeSeries();
+        var roundTrip = noda.AsDateTimeOffsetSeries();
+
+        series[_nativeEpoch] = 4;
+        series.Granularity.Should().Be(granularity);
+        metadata.Granularity.Should().Be(granularity);
+        native.Granularity.Should().Be(granularity);
+        noda.Granularity.Should().Be(granularity);
+        roundTrip.Granularity.Should().Be(granularity);
+        noda[_epoch].Should().Be(4);
+        roundTrip[_nativeEpoch].Should().Be(4);
+    }
+
+    [Fact]
+    public void BoundedViewsExposeTheSameGranularityInBothDirections()
+    {
+        var series = new NodaStepwiseTimeSeries<int>(granularity: Granularity.Day, _epoch, _epoch, 0);
+        IReadOnlyNodaStepwiseTimeSeries<int> noda = series;
+        var native = noda.AsDateTimeOffsetSeries();
+        series.Granularity.Should().Be(Granularity.Day);
+        series.AsDateTimeOffsetSeries().Granularity.Should().Be(Granularity.Day);
+        native.Granularity.Should().Be(Granularity.Day);
+        native.AsNodaTimeSeries().Granularity.Should().Be(Granularity.Day);
+    }
+
     [Fact]
     public void BoundedNativeViewAndSnapshotKeepOffsetsAcrossSkippedDate()
     {
@@ -198,9 +231,9 @@ public class TimeSeriesInteropTest
     [InlineData(Granularity.Hour, TimeSeriesProfile.MemoryEfficient)]
     [InlineData(Granularity.NonStandard, TimeSeriesProfile.Performance)]
     public void LiveViews_ObserveGrowthInBothDirectionsAndSnapshotsStayIndependent(
-        Granularity period, TimeSeriesProfile profile)
+        Granularity granularity, TimeSeriesProfile profile)
     {
-        var native = TimeSeries<int>.Create(period, profile, capacity: 1);
+        var native = TimeSeries<int>.Create(granularity, profile, capacity: 1);
         var noda = native.AsNodaTimeSeries();
         var reverse = noda.AsDateTimeOffsetSeries();
         native[_nativeEpoch] = 0;
@@ -223,7 +256,7 @@ public class TimeSeriesInteropTest
 
         var nativeCopy = noda.ToDateTimeOffsetSeries();
         var nodaCopy = native.ToNodaTimeSeries();
-        nativeCopy.Period.Should().Be(period);
+        nativeCopy.Granularity.Should().Be(granularity);
         nodaCopy.Profile.Should().Be(profile);
         nodaCopy.GetPoints().Should().Equal(noda.GetPoints());
         nativeCopy.GetPoints().Should().Equal(native.GetPoints());
@@ -362,7 +395,7 @@ public class TimeSeriesInteropTest
 
     private sealed class ExternalNative(DateTimeOffset at, string? calendarId = null) : IReadOnlyTimeSeries<int>
     {
-        public Granularity Period => Granularity.NonStandard;
+        public Granularity Granularity => Granularity.NonStandard;
         public string? CalendarId => calendarId;
         public TimeZoneInfo? TimeZone { get; init; } = calendarId is null ? TimeZoneInfo.Utc : null;
         public int Count => 1;
@@ -379,7 +412,7 @@ public class TimeSeriesInteropTest
 
     private sealed class ExternalNoda(Instant at) : IReadOnlyNodaTimeSeries<int>
     {
-        public Granularity Period => Granularity.NonStandard;
+        public Granularity Granularity => Granularity.NonStandard;
         public int Count => 1;
         public DateTimeZone TimeZone { get; init; } = DateTimeZone.Utc;
         public string? CalendarId { get; init; }

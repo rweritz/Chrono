@@ -14,13 +14,13 @@ public sealed class AggregationPlan
     internal ReadOnlySpan<Bucket> Buckets => _buckets;
 
     /// <summary>Required input granularity.</summary>
-    public Granularity SourcePeriod { get; }
+    public Granularity SourceGranularity { get; }
     /// <summary>First included observation in UTC, or null for an empty window.</summary>
     public DateTimeOffset? MinDate { get; }
     /// <summary>Last included observation in UTC, or null for an empty window.</summary>
     public DateTimeOffset? MaxDate { get; }
     /// <summary>Output granularity.</summary>
-    public Granularity TargetPeriod { get; }
+    public Granularity TargetGranularity { get; }
     /// <summary>Provider zone identifier, or null for the canonical UTC grid.</summary>
     public string? CalendarId => Calendar?.Id;
     /// <summary>Provider rule version when available.</summary>
@@ -37,11 +37,11 @@ public sealed class AggregationPlan
             (target < source || (source == Granularity.Week && target != source)))
             throw new InvalidOperationException("The requested grid could split existing calendar buckets.");
 
-        SourcePeriod = source;
+        SourceGranularity = source;
         _sourceCalendar = sourceCalendar;
         MinDate = min;
         MaxDate = max;
-        TargetPeriod = target;
+        TargetGranularity = target;
         Calendar = calendar ?? sourceCalendar;
 
         if (Calendar is null || target <= Granularity.Hour || min is null)
@@ -74,13 +74,13 @@ public sealed class AggregationPlan
         _buckets = buckets.ToArray();
     }
 
-    internal static AggregationPlan Create<T>(TimeSeries<T> source, Granularity targetPeriod, SeriesCalendar? calendar)
+    internal static AggregationPlan Create<T>(TimeSeries<T> source, Granularity targetGranularity, SeriesCalendar? calendar)
         where T : struct, INumber<T>
     {
         RequireCompatibleRollup(source, calendar);
-        return new(source.Period, source.Calendar,
+        return new(source.Granularity, source.Calendar,
             source.Count == 0 ? null : new(source.MinUtcTicks, TimeSpan.Zero),
-            source.Count == 0 ? null : new(source.MaxUtcTicks, TimeSpan.Zero), targetPeriod, calendar);
+            source.Count == 0 ? null : new(source.MaxUtcTicks, TimeSpan.Zero), targetGranularity, calendar);
     }
 
     private static void RequireCompatibleRollup<T>(TimeSeries<T> source, SeriesCalendar? calendar)
@@ -93,7 +93,7 @@ public sealed class AggregationPlan
     internal void Validate<T>(TimeSeries<T> source) where T : struct, INumber<T>
     {
         RequireCompatibleRollup(source, Calendar);
-        if (SourcePeriod != source.Period ||
+        if (SourceGranularity != source.Granularity ||
             !SeriesCalendar.Compatible(_sourceCalendar, source.Calendar) ||
             (source.Count == 0 ? MinDate.HasValue
                 : MinDate?.UtcTicks != source.MinUtcTicks || MaxDate?.UtcTicks != source.MaxUtcTicks))

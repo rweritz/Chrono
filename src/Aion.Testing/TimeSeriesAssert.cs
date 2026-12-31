@@ -23,8 +23,8 @@ public static class TimeSeriesAssert
         if (tolerance < T.Zero)
             throw new ArgumentOutOfRangeException(nameof(tolerance), "Tolerance must not be negative.");
 
-        if (expected.Period != actual.Period)
-            Fail($"Time series period mismatch. Expected {expected.Period}. Actual {actual.Period}.");
+        if (expected.Granularity != actual.Granularity)
+            Fail($"Time series granularity mismatch. Expected {expected.Granularity}. Actual {actual.Granularity}.");
 
         if (expected.Count != actual.Count)
             Fail($"Time series count mismatch. Expected {expected.Count}. Actual {actual.Count}.");
@@ -107,15 +107,15 @@ public static class TimeSeriesAssert
     }
 
     /// <summary>
-    /// Asserts that a time series has the expected period.
+    /// Asserts that a time series has the expected granularity.
     /// </summary>
-    public static void HasPeriod<T>(IReadOnlyTimeSeries<T> series, Granularity expectedPeriod)
+    public static void HasGranularity<T>(IReadOnlyTimeSeries<T> series, Granularity expectedGranularity)
         where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(series);
 
-        if (series.Period != expectedPeriod)
-            Fail($"Time series period mismatch. Expected {expectedPeriod}. Actual {series.Period}.");
+        if (series.Granularity != expectedGranularity)
+            Fail($"Time series granularity mismatch. Expected {expectedGranularity}. Actual {series.Granularity}.");
     }
 
     /// <summary>
@@ -160,7 +160,7 @@ public static class TimeSeriesAssert
     }
 
     /// <summary>
-    /// Asserts that every adjacent time-series point is separated by exactly one period.
+    /// Asserts that every adjacent time-series point is separated by exactly one grid interval.
     /// </summary>
     public static void HasNoGaps<T>(IReadOnlyTimeSeries<T> series)
         where T : struct, INumber<T>
@@ -174,7 +174,7 @@ public static class TimeSeriesAssert
         var previous = points.Current.Timestamp;
         while (points.MoveNext())
         {
-            var expectedNext = AddPeriod(previous, series.Period);
+            var expectedNext = AddPeriod(previous, series.Granularity);
             var actualNext = points.Current.Timestamp;
 
             if (actualNext != expectedNext)
@@ -219,8 +219,8 @@ public static class TimeSeriesAssert
         where T : struct, INumber<T> =>
         value.ToString(null, CultureInfo.InvariantCulture);
 
-    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Granularity period) =>
-        period switch
+    private static DateTimeOffset AddPeriod(DateTimeOffset timestamp, Granularity granularity) =>
+        granularity switch
         {
             Granularity.FiveMinutes => timestamp.AddMinutes(5),
             Granularity.QuaterHour => timestamp.AddMinutes(15),
@@ -233,7 +233,7 @@ public static class TimeSeriesAssert
             Granularity.QuaterYear => timestamp.AddMonths(3),
             Granularity.HalfYear => timestamp.AddMonths(6),
             Granularity.Year => timestamp.AddYears(1),
-            _ => throw new NotSupportedException($"Period {period} does not support gap checks.")
+            _ => throw new NotSupportedException($"Granularity {granularity} does not support gap checks.")
         };
 
     private static void Fail(string message) => throw new TimeSeriesAssertionException(message);

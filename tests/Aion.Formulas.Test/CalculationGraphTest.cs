@@ -31,14 +31,14 @@ public sealed class CalculationGraphTest
         var engine = new FormulaEngine(checkUnits: true);
         var data = TimeSeries<double>.Create(Granularity.Hour);
         data[_at] = 4;
-        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", data.Period, "kW"), data);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", data.Granularity, "kW"), data);
         var graph = new CalculationGraph(engine);
         var first = graph.Define("first", "load + 1");
         var total = graph.Define("total", "first + load");
         var later = graph.Define("later", "load * 2");
 
         first.Unit.Should().Be("kW");
-        first.Period.Should().Be(Granularity.Hour);
+        first.Granularity.Should().Be(Granularity.Hour);
         graph.Define("first", "later + 1").Should().BeSameAs(first);
         graph.Plan().Should().Equal(later, first, total);
         var results = graph.Calculate();
@@ -78,11 +78,11 @@ public sealed class CalculationGraphTest
     {
         var engine = new FormulaEngine(checkUnits: true);
         var data = TimeSeries<double>.Create(Granularity.Hour);
-        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", data.Period, "kW"), data);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", data.Granularity, "kW"), data);
         var graph = new CalculationGraph(engine);
         var net = graph.Define("net", "load + 1");
         var conflict = new FormulaBinding(duplicateId ? net.Id : Guid.NewGuid(),
-            duplicateId ? "other" : "net", data.Period, "kW");
+            duplicateId ? "other" : "net", data.Granularity, "kW");
         engine.Register(conflict, data);
         Assert.Throws<InvalidOperationException>(() => graph.Calculate());
     }
@@ -93,8 +93,8 @@ public sealed class CalculationGraphTest
         var engine = new FormulaEngine(checkUnits: true);
         var data = TimeSeries<double>.Create(Granularity.Hour);
         data[_at] = 2;
-        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", data.Period, "kW"), data);
-        engine.Register(new FormulaBinding(Guid.NewGuid(), "price", data.Period, "USD"), data);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", data.Granularity, "kW"), data);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "price", data.Granularity, "USD"), data);
         var graph = new CalculationGraph(engine);
         graph.Define("first", "load + 1");
         graph.Define("second", "first * 2");

@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 namespace Aion;
 
 /// <summary>
-/// Owns the storage lifecycle for a contiguous window of period slots.
+/// Owns the storage lifecycle for a contiguous window of grid slots.
 /// </summary>
 internal sealed class SlotWindow<T>
     where T : struct, INumber<T>

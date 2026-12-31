@@ -106,9 +106,9 @@ public class CalendarContractTest
             floor.Should().Be(At(expected));
             floor.FloorTo(period).Should().Be(floor);
             offset.FloorTo(period).Offset.Should().Be(TimeSpan.Zero);
-            PeriodGrid.IsAligned(expected, period).Should().BeTrue();
+            GranularityGrid.IsAligned(expected, period).Should().BeTrue();
             expected.Should().BeOnOrBefore(utc);
-            PeriodGrid.AddPeriods(expected, period).Should().BeAfter(utc);
+            GranularityGrid.AddIntervals(expected, period).Should().BeAfter(utc);
         }
     }
 
@@ -225,19 +225,19 @@ public class CalendarContractTest
     [InlineData(Day)]
     [InlineData(Month)]
     [InlineData(Year)]
-    public void FinalLocalMidnightStillHasAUsableUtcKey(Granularity period)
+    public void FinalLocalMidnightStillHasAUsableUtcKey(Granularity granularity)
     {
         var zone = Find("Etc/GMT-1"); // Fixed UTC+01
         var midnight = new DateTimeOffset(9999, 12, 31, 23, 0, 0, TimeSpan.Zero);
         var source = Series.CreateIrregular(timeZone: zone);
         source[At(midnight.AddMinutes(-30))] = 1;
         source[At(midnight.AddMinutes(30))] = 2;
-        var result = source.Sum(period);
+        var result = source.Sum(granularity);
         result.GetValues().Should().Equal(1, 2);
         result[At(midnight)].Should().Be(2);
         result[At(midnight)] = 3;
         source.Remove(At(midnight.AddMinutes(-30)));
-        source.Sum(source.CreateAggregationPlan(period))[At(midnight)].Should().Be(2);
+        source.Sum(source.CreateAggregationPlan(granularity))[At(midnight)].Should().Be(2);
 #if NODATIME
         result.MaxDate.Should().Be(At(midnight));
         result.GetRuns().Last().EndExclusive.Should().BeNull();
@@ -287,7 +287,7 @@ public class CalendarContractTest
         series.TryGetValue(At(start), out _).Should().BeFalse();
         values.Should().Equal(0, 5);
         var sums = (series + series) * 2;
-        sums.Period.Should().Be(NonStandard);
+        sums.Granularity.Should().Be(NonStandard);
         sums.GetPoints().Should().Equal(new Point(first, 0), new Point(last, 20));
         sums.TimeZone.Should().BeSameAs(Berlin);
         sums.Sum(sums.CreateAggregationPlan(Day)).GetValues().Should().Equal(0, 20);
@@ -342,7 +342,7 @@ public class CalendarContractTest
         var days = input.Sum(Day, Berlin);
         days.Count.Should().Be(31);
         days.CalendarId.Should().Be("Europe/Berlin");
-        days.Period.Should().Be(Day);
+        days.Granularity.Should().Be(Day);
         days.Sum(Month).GetPoints().Should().ContainSingle().Which.Should().Be(new Point(At(start), hours));
         input.Sum(Month, Berlin).GetPoints().Should().Equal(days.Sum(Month).GetPoints());
         ((days + days) * 2).Sum(Month)[At(start)].Should().Be(4 * hours);

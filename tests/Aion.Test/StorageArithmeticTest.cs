@@ -82,13 +82,13 @@ public class StorageArithmeticTest
     [Theory]
     [InlineData(Granularity.Week)]
     [InlineData(Granularity.Month)]
-    public void MixedProfileArithmetic_ShouldWriteSortedKeysOnTheCorrectGrid(Granularity period)
+    public void MixedProfileArithmetic_ShouldWriteSortedKeysOnTheCorrectGrid(Granularity granularity)
     {
-        var a = TimeSeries<int>.Create(period, TimeSeriesProfile.Balanced, capacity: 256);
-        var b = TimeSeries<int>.Create(period);
+        var a = TimeSeries<int>.Create(granularity, TimeSeriesProfile.Balanced, capacity: 256);
+        var b = TimeSeries<int>.Create(granularity);
         var start = new DateTimeOffset(1968, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var times = Enumerable.Range(0, 67).Select(i =>
-            period == Granularity.Week ? start.AddDays(i * 7) : start.AddMonths(i)).ToArray();
+            granularity == Granularity.Week ? start.AddDays(i * 7) : start.AddMonths(i)).ToArray();
         for (var i = 0; i < times.Length; i++)
         {
             a[times[i]] = i + 2;

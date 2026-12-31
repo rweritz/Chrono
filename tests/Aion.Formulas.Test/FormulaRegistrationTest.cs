@@ -32,17 +32,17 @@ public class FormulaRegistrationTest
     public void DuplicateIdOrAliasLeavesOriginalBindingAndDataIntact(bool repeatId)
     {
         var data = TimeSeries<double>.Create(Granularity.Day);
-        var original = new FormulaBinding(Guid.NewGuid(), "a", data.Period, "");
+        var original = new FormulaBinding(Guid.NewGuid(), "a", data.Granularity, "");
         var otherId = Guid.NewGuid();
         var conflict = new FormulaBinding(repeatId ? original.Id : otherId,
-            repeatId ? "b" : original.Name, data.Period, "");
+            repeatId ? "b" : original.Name, data.Granularity, "");
         var engine = new FormulaEngine(checkUnits: true);
         engine.Register(original, data);
 
-        Assert.Throws<ArgumentException>(() => engine.Register(conflict, TimeSeries<double>.Create(data.Period)));
+        Assert.Throws<ArgumentException>(() => engine.Register(conflict, TimeSeries<double>.Create(data.Granularity)));
         Assert.Throws<ArgumentException>(() => FormulaEngine.FromBindings([original, conflict], checkUnits: true));
         Assert.Throws<FormulaException>(() => engine.Compile("b"));
-        engine.Register(new FormulaBinding(otherId, "b", data.Period, ""), data);
+        engine.Register(new FormulaBinding(otherId, "b", data.Granularity, ""), data);
         engine.Compile("a").Dependencies.Should().Equal(original.Id);
         data[DateTimeOffset.UnixEpoch] = 8;
         engine.Evaluate("a + b")[DateTimeOffset.UnixEpoch].Should().Be(16);
@@ -54,7 +54,7 @@ public class FormulaRegistrationTest
         var data = TimeSeries<double>.Create(Granularity.Hour);
         var engine = new FormulaEngine(checkUnits: true);
         var id = Guid.NewGuid();
-        var missingUnit = new FormulaBinding(id, "a", data.Period);
+        var missingUnit = new FormulaBinding(id, "a", data.Granularity);
         Assert.Throws<ArgumentException>(() => FormulaEngine.FromBindings([missingUnit], checkUnits: true));
         Assert.Throws<ArgumentException>(() => engine.Register(missingUnit, data));
         Assert.Throws<ArgumentException>(() => engine.Register("a", data, id));
@@ -62,7 +62,7 @@ public class FormulaRegistrationTest
         Assert.Throws<ArgumentException>(() => engine.Register(daily, data));
         var plan = FormulaEngine.FromBindings([daily], checkUnits: true).Compile("a");
         Assert.Throws<ArgumentException>(() => FormulaEngine.Evaluate(plan, _ => data));
-        engine.Register(new FormulaBinding(id, "a", data.Period, ""), data).Should().Be(id);
+        engine.Register(new FormulaBinding(id, "a", data.Granularity, ""), data).Should().Be(id);
         Assert.Throws<ArgumentException>(() => engine.Evaluate(plan));
     }
 
@@ -75,12 +75,12 @@ public class FormulaRegistrationTest
         var graph = new CalculationGraph(engine);
         var output = graph.Define("b", "sum(a, 1d)");
         graph.PlanAffected([input.Id]).Should().Equal(output);
-        output.Period.Should().Be(Granularity.Day);
+        output.Granularity.Should().Be(Granularity.Day);
     }
 
     private sealed class UnreadableSeries : IReadOnlyTimeSeries<double>
     {
-        public Granularity Period => Granularity.Hour;
+        public Granularity Granularity => Granularity.Hour;
         public int Count => throw new InvalidOperationException();
         public DateTimeOffset MinDate => throw new InvalidOperationException();
         public DateTimeOffset MaxDate => throw new InvalidOperationException();
@@ -161,8 +161,8 @@ public class FormulaRegistrationTest
     {
         var engine = new FormulaEngine(checkUnits: true);
         var data = TimeSeries<double>.Create(Granularity.Hour);
-        engine.Register(new FormulaBinding(Guid.NewGuid(), "a", data.Period, ""), data);
-        engine.Register(new FormulaBinding(Guid.NewGuid(), "b", data.Period, "kW"), data);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "a", data.Granularity, ""), data);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "b", data.Granularity, "kW"), data);
         Assert.Throws<FormulaException>(() => engine.Compile("a + b"));
         Assert.Throws<FormulaException>(() => engine.Compile("a * a"));
         Assert.Throws<FormulaException>(() => engine.Compile("a / a"));

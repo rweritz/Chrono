@@ -11,7 +11,7 @@ public class InstantAccessTest
     public static IEnumerable<object[]> Grids()
     {
         foreach (var profile in Enum.GetValues<TimeSeriesProfile>())
-        foreach (var (period, start, end) in new[]
+        foreach (var (granularity, start, end) in new[]
         {
             (Granularity.FiveMinutes, "1969-12-31T23:55:00Z", "1970-01-01T00:00:00Z"),
             (Granularity.QuaterHour, "1969-12-31T23:45:00Z", "1970-01-01T00:00:00Z"),
@@ -25,18 +25,18 @@ public class InstantAccessTest
             (Granularity.HalfYear, "1969-07-01T00:00:00Z", "1970-01-01T00:00:00Z"),
             (Granularity.Year, "1969-01-01T00:00:00Z", "1970-01-01T00:00:00Z")
         })
-            yield return [profile, period, start, end];
+            yield return [profile, granularity, start, end];
     }
 
     [Theory]
     [MemberData(nameof(Grids))]
-    public void KeysRespectAlignmentAndNativeViews(TimeSeriesProfile profile, Granularity period,
+    public void KeysRespectAlignmentAndNativeViews(TimeSeriesProfile profile, Granularity granularity,
         string start, string end)
     {
         var first = InstantPattern.ExtendedIso.Parse(start).Value;
         var last = InstantPattern.ExtendedIso.Parse(end).Value;
         var inside = last.PlusTicks(-1);
-        var strict = NodaTimeSeries<int>.Create(period, profile);
+        var strict = NodaTimeSeries<int>.Create(granularity, profile);
         strict[last] = 4;
         strict.SetSegment(first, last, 2);
         strict.Invoking(x => x.Set(inside, 3)).Should().Throw<ArgumentException>();
@@ -44,20 +44,20 @@ public class InstantAccessTest
         strict.Invoking(x => x.TryGetValue(inside, out _)).Should().Throw<ArgumentException>();
         strict.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(first, 2), new(last, 4));
 
-        var series = NodaTimeSeries<int>.Create(period, new TimeSeriesOptions
+        var series = NodaTimeSeries<int>.Create(granularity, new TimeSeriesOptions
             { Profile = profile });
         var native = series.AsDateTimeOffsetSeries();
         native[last.ToDateTimeOffset().ToOffset(TimeSpan.FromHours(-7))] = 7;
-        series[inside.FloorTo(period)] = 3;
+        series[inside.FloorTo(granularity)] = 3;
         series.MinDate.Should().Be(first);
         series.MaxDate.Should().Be(last);
         native[first.ToDateTimeOffset()].Should().Be(3);
-        series[inside.FloorTo(period)].Should().Be(3);
-        series.RemoveSegment(first.PlusTicks(1).FloorTo(period), last.PlusTicks(1).FloorTo(period));
-        series.TryGetValue(inside.FloorTo(period), out _).Should().BeFalse();
-        series.Invoking(x => x[inside.FloorTo(period)]).Should().Throw<KeyNotFoundException>();
+        series[inside.FloorTo(granularity)].Should().Be(3);
+        series.RemoveSegment(first.PlusTicks(1).FloorTo(granularity), last.PlusTicks(1).FloorTo(granularity));
+        series.TryGetValue(inside.FloorTo(granularity), out _).Should().BeFalse();
+        series.Invoking(x => x[inside.FloorTo(granularity)]).Should().Throw<KeyNotFoundException>();
         series.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(last, 7));
-        series.Remove(last.PlusTicks(1).FloorTo(period)).Should().BeTrue();
+        series.Remove(last.PlusTicks(1).FloorTo(granularity)).Should().BeTrue();
         native.Count.Should().Be(0);
     }
 

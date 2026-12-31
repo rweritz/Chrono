@@ -23,7 +23,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     : ITimeSeriesGenerator<T>
     where T : struct, INumber<T>
 {
-    private Granularity _period = Granularity.Hour;
+    private Granularity _granularity = Granularity.Hour;
     private int _count;
     private DateTimeOffset _start;
     private int _seed;
@@ -43,11 +43,11 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     private double? _gapProbability;
 
     /// <summary>
-    /// Sets the period used for generated timestamps.
+    /// Sets the granularity used for generated timestamps.
     /// </summary>
-    public AionTimeSeriesGeneratorBuilder<T> WithPeriod(Granularity period)
+    public AionTimeSeriesGeneratorBuilder<T> WithGranularity(Granularity granularity)
     {
-        _period = period;
+        _granularity = granularity;
         return this;
     }
 
@@ -87,7 +87,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     }
 
     /// <summary>
-    /// Selects the storage profile for a standard period.
+    /// Selects the storage profile for a standard granularity.
     /// </summary>
     public AionTimeSeriesGeneratorBuilder<T> WithProfile(TimeSeriesProfile profile)
     {
@@ -212,7 +212,7 @@ public sealed class AionTimeSeriesGeneratorBuilder<T>
     /// </summary>
     public TimeSeries<T> Build()
     {
-        var series = TimeSeriesGeneratorBuilderSupport.BuildSeries(_profile, _period, _start, _count, CreateStrategy());
+        var series = TimeSeriesGeneratorBuilderSupport.BuildSeries(_profile, _granularity, _start, _count, CreateStrategy());
         RemoveGaps(series);
 
         return series;

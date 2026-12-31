@@ -14,7 +14,7 @@ public sealed class CalculationGraph
 
     private readonly Dictionary<Guid, Definition> _definitions = [];
 
-    /// <summary>Creates a derived series or replaces its expression, preserving its identity, unit and period.</summary>
+    /// <summary>Creates a derived series or replaces its expression, preserving its identity, unit and granularity.</summary>
     public FormulaBinding Define(string name, string expression, FormulaOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -28,12 +28,12 @@ public sealed class CalculationGraph
             if (WouldCreateCycle(series.Id, formula.Dependencies,
                     id => _definitions.TryGetValue(id, out var input) ? input.Formula.Dependencies : []))
                 throw new FormulaException(new("This definition creates a dependency cycle.", 0, expression.Length));
-            if (series.Unit != formula.OutputUnit || series.Period != formula.OutputPeriod)
+            if (series.Unit != formula.OutputUnit || series.Granularity != formula.OutputGranularity)
                 throw new FormulaException(new("The result must match the series unit and period.", 0, expression.Length));
         }
         else
         {
-            series = new FormulaBinding(Guid.NewGuid(), name, formula.OutputPeriod, formula.OutputUnit);
+            series = new FormulaBinding(Guid.NewGuid(), name, formula.OutputGranularity, formula.OutputUnit);
             _derived.Add(name, series);
         }
 

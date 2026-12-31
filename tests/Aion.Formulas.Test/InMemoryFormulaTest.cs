@@ -17,8 +17,8 @@ public sealed class InMemoryFormulaTest
         demand[_start] = 2;
         demand[_start.AddHours(2)] = 3;
         demand[_start.AddHours(3)] = 4;
-        engine.Register(new FormulaBinding(Guid.NewGuid(), "rate", rate.Period, "kW"), rate);
-        engine.Register(new FormulaBinding(Guid.NewGuid(), "demand", demand.Period, "kW"), demand);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "rate", rate.Granularity, "kW"), rate);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "demand", demand.Granularity, "kW"), demand);
 
         var net = engine.Evaluate("rate - demand");
         net.Count.Should().Be(3);
@@ -37,13 +37,13 @@ public sealed class InMemoryFormulaTest
     {
         var load = TimeSeries<double>.CreateIrregular();
         var engine = new FormulaEngine(checkUnits: true);
-        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", load.Period, "kW"), load);
+        engine.Register(new FormulaBinding(Guid.NewGuid(), "load", load.Granularity, "kW"), load);
         for (int i = 0; i < 4100; i++)
             load[_start.AddTicks(3L * i + 1)] = i;
 
         var result = engine.Evaluate("load * 2 + 1");
 
-        result.Period.Should().Be(Granularity.NonStandard);
+        result.Granularity.Should().Be(Granularity.NonStandard);
         result.Count.Should().Be(load.Count);
         result.GetPoints().Should().Equal(load.GetPoints().Select(point =>
             new TimeSeriesPoint<double>(point.Timestamp, point.Value * 2 + 1)));
@@ -65,7 +65,7 @@ public sealed class InMemoryFormulaTest
             return data;
         });
 
-        result.Period.Should().Be(Granularity.Year);
+        result.Granularity.Should().Be(Granularity.Year);
         result[_start].Should().Be(30);
         result[_start.AddYears(1)].Should().Be(40);
     }

@@ -2,7 +2,7 @@ namespace Aion.Formulas;
 
 internal sealed record Rollup(string Function, int Operand, Granularity Target) : Expression;
 
-/// <summary>Formula rollup syntax and period rules, also usable for display aggregations.</summary>
+/// <summary>Formula rollup syntax and granularity rules, also usable for display aggregations.</summary>
 public static class FormulaRollups
 {
     /// <summary>Parses a case-sensitive rollup function name.</summary>
@@ -16,8 +16,8 @@ public static class FormulaRollups
         _ => null
     };
 
-    /// <summary>Returns NonStandard for unsupported period literals.</summary>
-    public static Granularity TargetPeriod(string literal) => literal switch
+    /// <summary>Returns NonStandard for unsupported granularity literals.</summary>
+    public static Granularity TargetGranularity(string literal) => literal switch
     {
         "5m" => Granularity.FiveMinutes,
         "15m" => Granularity.QuaterHour,
@@ -60,16 +60,16 @@ public static class FormulaRollups
 
     /// <summary>Rounds a UTC window bound up to the next bucket start. An exclusive cursor
     /// advances even if aligned. Null indicates an unbounded or unrepresentable result.</summary>
-    public static DateTime? Boundary(DateTime? bound, Granularity period, bool exclusive = false)
+    public static DateTime? Boundary(DateTime? bound, Granularity granularity, bool exclusive = false)
     {
-        if (bound is null || period == Granularity.NonStandard)
+        if (bound is null || granularity == Granularity.NonStandard)
             return bound;
-        var floor = PeriodGrid.FloorToBucket(bound.Value, period);
+        var floor = GranularityGrid.FloorToBucket(bound.Value, granularity);
         if (!exclusive && floor.UtcDateTime == bound)
             return bound;
         try
         {
-            return PeriodGrid.AddPeriods(floor, period).UtcDateTime;
+            return GranularityGrid.AddIntervals(floor, granularity).UtcDateTime;
         }
         catch (ArgumentOutOfRangeException)
         {

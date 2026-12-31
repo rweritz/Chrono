@@ -109,8 +109,8 @@ public sealed class FormulaPlanTest
         load[_start] = 5;
         solar[_start] = 3;
         var engine = new FormulaEngine(checkUnits: true);
-        engine.Register(new FormulaBinding(_load, "heat", load.Period, "kW"), load);
-        engine.Register(new FormulaBinding(_solar, "roof", solar.Period, "kW"), solar);
+        engine.Register(new FormulaBinding(_load, "heat", load.Granularity, "kW"), load);
+        engine.Register(new FormulaBinding(_solar, "roof", solar.Granularity, "kW"), solar);
         var renamed = engine.Compile("heat - roof");
         renamed.Hash.Should().Equal(original.Hash);
 

@@ -31,9 +31,9 @@ var series = TimeSeriesGenerator
     .Build();
 ```
 
-Builders return `TimeSeries<T>`. Standard periods default to `TimeSeriesProfile.Performance`. Use `.WithProfile(...)` to select `Balanced` or `MemoryEfficient`. A `Granularity.NonStandard` fixture uses irregular storage and keeps the supplied start timestamp.
+Builders return `TimeSeries<T>`. Regular grids default to `TimeSeriesProfile.Performance`. Use `.WithProfile(...)` to select `Balanced` or `MemoryEfficient`. A `Granularity.NonStandard` fixture uses irregular storage and keeps the supplied start timestamp.
 
-For one-off fixtures, `AionTimeSeriesGenerator.For<T>()` lets you configure the period, start, count, seed, profile and value pattern in one chain.
+For one-off fixtures, `AionTimeSeriesGenerator.For<T>()` lets you configure the granularity, start, count, seed, profile and value pattern in one chain.
 
 ## Sparse gaps
 
@@ -86,7 +86,7 @@ var composite = TimeSeriesGenerator
 ```csharp
 var expected = AionTimeSeriesGenerator
     .For<double>()
-    .WithPeriod(Granularity.Hour)
+    .WithGranularity(Granularity.Hour)
     .StartingAt(start)
     .WithCount(3)
     .LinearTrend(initialValue: 5.0, step: 1.5)
@@ -94,7 +94,7 @@ var expected = AionTimeSeriesGenerator
 
 var actual = AionTimeSeriesGenerator
     .For<double>()
-    .WithPeriod(Granularity.Hour)
+    .WithGranularity(Granularity.Hour)
     .StartingAt(start)
     .WithCount(3)
     .LinearTrend(initialValue: 5.01, step: 1.5)
@@ -102,7 +102,7 @@ var actual = AionTimeSeriesGenerator
 
 TimeSeriesAssert.Equal(expected, actual, tolerance: 0.05);
 TimeSeriesAssert.ValueAtCloseTo(actual, start.AddHours(1), expectedValue: 6.5, tolerance: 0.05);
-TimeSeriesAssert.HasPeriod(actual, Granularity.Hour);
+TimeSeriesAssert.HasGranularity(actual, Granularity.Hour);
 TimeSeriesAssert.HasCount(actual, 3);
 TimeSeriesAssert.HasNoGaps(actual);
 ```
@@ -115,7 +115,7 @@ Import `Aion.Testing` to make Aion's time-series-specific `Should()` extensions 
 
 ```csharp
 actual.Should()
-    .HavePeriod(Granularity.Hour)
+    .HaveGranularity(Granularity.Hour)
     .And.HaveCount(3)
     .And.ContainValueAt(start.AddHours(2), expectedValue: 8.0, tolerance: 0.05)
     .And.BeEquivalentTo(expected, tolerance: 0.05)

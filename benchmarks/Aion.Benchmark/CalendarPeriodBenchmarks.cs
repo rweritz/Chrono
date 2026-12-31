@@ -14,7 +14,7 @@ public class CalendarPeriodBenchmarks : RegularScenario
     [GlobalSetup]
     public void Setup()
     {
-        Data = new ProfileWorkload(new ProfileShape("Monthly", Span: Months, Run: 6, Period: Granularity.Month), Profile);
+        Data = new ProfileWorkload(new ProfileShape("Monthly", Span: Months, Run: 6, Granularity: Granularity.Month), Profile);
         var operations = Data.Operations().ToDictionary(o => o.Name);
         _floorInsert = operations["FloorInsert"].Run;
         _floorLookup = operations["FloorLookup"].Run;

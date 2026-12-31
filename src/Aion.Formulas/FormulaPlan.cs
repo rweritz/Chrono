@@ -40,7 +40,7 @@ public sealed class CompiledFormula : FormulaPlan
         InputPeriods = inputPeriods;
         _hash = hash;
         OutputUnit = output.Unit;
-        OutputPeriod = output.Period;
+        OutputGranularity = output.Granularity;
         Alignment = output.Alignment;
     }
 
@@ -50,9 +50,9 @@ public sealed class CompiledFormula : FormulaPlan
     /// <summary>Unit of the resulting series.</summary>
     public string OutputUnit { get; }
 
-    /// <summary>Period of the resulting series.</summary>
-    public Granularity OutputPeriod { get; }
+    /// <summary>Granularity of the resulting series.</summary>
+    public Granularity OutputGranularity { get; }
 
-    /// <summary>UTC for standard periods, otherwise Unrestricted.</summary>
+    /// <summary>UTC for regular grids, otherwise Unrestricted.</summary>
     public string Alignment { get; }
 }

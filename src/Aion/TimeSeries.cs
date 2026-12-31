@@ -14,7 +14,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     private readonly SortedArrayStorage<T>? _sorted;
     private readonly PeriodGeometry.SlotGrid _grid;
 
-    internal TimeSeries(Granularity period, TimeSeriesProfile profile, int capacity,
+    internal TimeSeries(Granularity granularity, TimeSeriesProfile profile, int capacity,
         SeriesCalendar? calendar = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(capacity);
@@ -23,13 +23,13 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
         Profile = profile;
         Calendar = calendar;
-        if (period == Granularity.NonStandard)
+        if (granularity == Granularity.NonStandard)
         {
             _sorted = new(capacity);
             return;
         }
 
-        _grid = new(period);
+        _grid = new(granularity);
         if (UsesCalendarGrid)
             _sorted = new(capacity);
         else if (profile == TimeSeriesProfile.Performance)
@@ -38,15 +38,15 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
             _adaptive = new(capacity, profile == TimeSeriesProfile.MemoryEfficient);
     }
 
-    private TimeSeries(Granularity period, SlotWindow<T> window)
+    private TimeSeries(Granularity granularity, SlotWindow<T> window)
     {
-        _grid = new(period);
+        _grid = new(granularity);
         _window = window;
     }
 
-    private TimeSeries(Granularity period, TimeSeriesProfile profile, AdaptiveWindow<T> adaptive)
+    private TimeSeries(Granularity granularity, TimeSeriesProfile profile, AdaptiveWindow<T> adaptive)
     {
-        _grid = new(period);
+        _grid = new(granularity);
         Profile = profile;
         _adaptive = adaptive;
         if (profile == TimeSeriesProfile.MemoryEfficient)
@@ -54,29 +54,29 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     }
 
     /// <summary>Creates a series with strict alignment. NonStandard selects irregular storage.</summary>
-    public static TimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
-        int capacity = 0) => new(period, profile, capacity);
+    public static TimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
+        int capacity = 0) => new(granularity, profile, capacity);
 
     /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.
     /// The zone also determines the offset of each native timestamp.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
-    public static TimeSeries<T> Create(Granularity period, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
+    public static TimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0, TimeZoneInfo? timeZone = null) =>
-        new(period, profile, capacity, NativeCalendar.For(timeZone));
+        new(granularity, profile, capacity, NativeCalendar.For(timeZone));
 
     /// <summary>Creates an empty series using the supplied profile and capacity hint.</summary>
-    public static TimeSeries<T> Create(Granularity period, TimeSeriesOptions options) =>
-        Create(period, options, timeZone: null);
+    public static TimeSeries<T> Create(Granularity granularity, TimeSeriesOptions options) =>
+        Create(granularity, options, timeZone: null);
 
     /// <summary>Creates a series with the supplied zone and options. Local calendar grids require strict alignment.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
-    public static TimeSeries<T> Create(Granularity period, TimeSeriesOptions options, TimeZoneInfo? timeZone) =>
-        CreateWithCalendar(period, options, NativeCalendar.For(timeZone));
+    public static TimeSeries<T> Create(Granularity granularity, TimeSeriesOptions options, TimeZoneInfo? timeZone) =>
+        CreateWithCalendar(granularity, options, NativeCalendar.For(timeZone));
 
-    internal static TimeSeries<T> CreateWithCalendar(Granularity period, TimeSeriesOptions options, SeriesCalendar? calendar)
+    internal static TimeSeries<T> CreateWithCalendar(Granularity granularity, TimeSeriesOptions options, SeriesCalendar? calendar)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return new(period, options.Profile, options.Capacity, calendar);
+        return new(granularity, options.Profile, options.Capacity, calendar);
     }
 
     /// <summary>Stores exact UTC instants in sorted order, including off-grid timestamps.</summary>
@@ -88,7 +88,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         Create(Granularity.NonStandard, capacity: capacity, timeZone: timeZone);
 
     /// <inheritdoc/>
-    public Granularity Period => _grid.Period;
+    public Granularity Granularity => _grid.Granularity;
     /// <summary>The requested profile. Irregular timestamps always use sorted arrays.</summary>
     public TimeSeriesProfile Profile { get; }
     /// <inheritdoc/>
@@ -173,7 +173,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
     internal void SetSegmentAtTicks(long startInclusive, long endExclusive, T value)
     {
-        if (Period == Granularity.NonStandard)
+        if (Granularity == Granularity.NonStandard)
             throw new NotSupportedException("Segment assignment requires a regular grid.");
         var (start, end) = SegmentBounds(startInclusive, endExclusive);
         SetKeyRange(start, end, value);
@@ -373,7 +373,7 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
                 if (!active || slot != end || !AdaptiveBlock<T>.SameValue(current, value))
                 {
                     if (active)
-                        yield return new(PeriodGeometry.FromSlot(start, Period), PeriodGeometry.FromSlot(end, Period), current);
+                        yield return new(PeriodGeometry.FromSlot(start, Granularity), PeriodGeometry.FromSlot(end, Granularity), current);
                     start = slot;
                     current = value;
                     active = true;
@@ -385,8 +385,8 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         if (active)
         {
             var last = _grid.FloorSlot(DateTimeOffset.MaxValue);
-            yield return new(PeriodGeometry.FromSlot(start, Period),
-                end > last ? null : PeriodGeometry.FromSlot(end, Period), current);
+            yield return new(PeriodGeometry.FromSlot(start, Granularity),
+                end > last ? null : PeriodGeometry.FromSlot(end, Granularity), current);
         }
     }
 
@@ -396,8 +396,8 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     internal TimeSeries<T> Combine<TOp>(TimeSeries<T> other, MissingValuePolicy policy, TOp op)
         where TOp : struct, INumericOperator<T>
     {
-        if (Period != other.Period)
-            throw new InvalidOperationException("Periods must match.");
+        if (Granularity != other.Granularity)
+            throw new InvalidOperationException("Granularities must match.");
         if (!SeriesCalendar.Compatible(Calendar, other.Calendar))
             throw new InvalidOperationException("Calendar rules must match.");
         if (!Enum.IsDefined(policy))
@@ -405,10 +405,10 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
 
         var profile = Profile > other.Profile ? Profile : other.Profile;
         if (_sorted is not null)
-            return new(Period, profile, SortedArrayMath.Combine(_sorted, other._sorted!, policy, op), Calendar);
+            return new(Granularity, profile, SortedArrayMath.Combine(_sorted, other._sorted!, policy, op), Calendar);
         TimeSeries<T> result = _window is not null && other._window is not null
-            ? new(Period, _window.Combine(other._window, policy, op))
-            : new(Period, profile, AdaptiveWindow<T>.Combine(Blocks(), other.Blocks(), policy, op));
+            ? new(Granularity, _window.Combine(other._window, policy, op))
+            : new(Granularity, profile, AdaptiveWindow<T>.Combine(Blocks(), other.Blocks(), policy, op));
         result.Calendar = Calendar;
         result.IsUtcRollup = IsUtcRollup || other.IsUtcRollup;
         return result;
@@ -417,10 +417,10 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
     internal TimeSeries<T> Transform<TOp>(T scalar, TOp op) where TOp : struct, INumericOperator<T>
     {
         if (_sorted is not null)
-            return new(Period, Profile, SortedArrayMath.Transform(_sorted, scalar, op), Calendar);
+            return new(Granularity, Profile, SortedArrayMath.Transform(_sorted, scalar, op), Calendar);
         TimeSeries<T> result = _window is not null
-            ? new(Period, _window.Transform(scalar, op))
-            : new(Period, Profile, _adaptive!.Transform(scalar, op));
+            ? new(Granularity, _window.Transform(scalar, op))
+            : new(Granularity, Profile, _adaptive!.Transform(scalar, op));
         result.Calendar = Calendar;
         result.IsUtcRollup = IsUtcRollup;
         return result;
@@ -446,10 +446,10 @@ public sealed partial class TimeSeries<T> : IReadOnlyTimeSeries<T>, IEnumerable<
         where TAggregator : struct, IAggregator<T, TOut>
     {
         if (target == Granularity.NonStandard)
-            throw new NotSupportedException("Aggregation requires a regular target period.");
+            throw new NotSupportedException("Aggregation requires a regular target granularity.");
         if (_adaptive is not null)
-            return new(target, Profile, _adaptive.Aggregate<TOut, TAggregator>(Period, target, aggregator));
-        if (_window is not null && PeriodGeometry.TryGetSlotGrouping(Period, target, out int factor, out long origin))
+            return new(target, Profile, _adaptive.Aggregate<TOut, TAggregator>(Granularity, target, aggregator));
+        if (_window is not null && PeriodGeometry.TryGetSlotGrouping(Granularity, target, out int factor, out long origin))
             return new(target, _window.Aggregate<TOut, TAggregator>(factor, origin, aggregator));
 
         // Irregular observations can be centuries apart. Keep wide results paged.

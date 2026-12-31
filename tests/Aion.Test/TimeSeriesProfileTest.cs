@@ -160,7 +160,7 @@ public class TimeSeriesProfileTest
                 new TimeSeriesPoint<int>(At(i), a.GetValueOrDefault(i) + b.GetValueOrDefault(i))).ToArray();
             union.GetPoints().Should().Equal(expected);
             union.Sum(Granularity.Week).GetPoints().Should().Equal(expected
-                .GroupBy(p => PeriodGrid.FloorToBucket(p.Timestamp, Granularity.Week))
+                .GroupBy(p => GranularityGrid.FloorToBucket(p.Timestamp, Granularity.Week))
                 .Select(g => new TimeSeriesPoint<int>(g.Key, g.Sum(p => p.Value))));
         }
     }

@@ -13,3 +13,5 @@ Both APIs pass UTC ticks to the same storage owner. The companion converts an `I
 An immutable plan resolves nominal wall-clock boundaries with a specific provider. For regular inputs it records the first source slot on or after each boundary. For exact observations and calendar inputs it records UTC ticks. Execution reads present keys from the current input. Calendar outputs use sorted boundary instants and retain the provider, so they can be edited and rolled up across changes of offset. Plans take space proportional to the number of calendar buckets in the covered window. UTC and elapsed grids continue to use their implicit geometry.
 
 The enum migration to `Granularity` leaves the property `Period` and serialized enum member names unchanged. The native and companion packages ship together because the companion consumes internal methods. CI restores standalone consumers from the packed artifacts.
+
+[ADR 0005](0005-granularity-names.md) supersedes the decision to retain the property name in the next breaking release.

@@ -38,7 +38,7 @@ The preview removes the Named wrappers, descriptor-based catalogs and catalog co
 
 | Previous use | Replacement |
 | --- | --- |
-| `NamedTimeSeries<T>` and `SeriesDescriptor` | `data.WithMetadata(properties)` exposes `Data` and `Metadata`. Read the grid from `data.Period`. Keep persistent IDs and display names in the application. |
+| `NamedTimeSeries<T>` and `SeriesDescriptor` | `data.WithMetadata(properties)` exposes `Data` and `Metadata`. Read the grid from `data.Granularity`. Keep persistent IDs and display names in the application. |
 | `ISeriesCatalog`, `SeriesCatalog` and `SeriesCatalog<T>` | Use dictionaries keyed by application ID or name. For ordinal names, use `StringComparer.Ordinal` and `Add` to reject duplicates. Maintain a second index only if both keys are needed. |
 | `new FormulaEngine(catalog)` | Use [checked registration](formulas.md#checked-registration) with the original ID, a valid alias, the data period and a unit label. Use `FormulaEngine.FromBindings(bindings, checkUnits: true)` to compile without data. |
 | `new CalculationGraph(catalog)` | Pass the engine to `new CalculationGraph(engine)`. `Define` returns a `FormulaBinding`. `Plan` and `PlanAffected` return ordered lists of bindings. Use `Id` to look up display names and `Name` for the alias. |

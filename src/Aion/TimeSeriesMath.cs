@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Aion;
 
-/// <summary>Pointwise arithmetic on matching periods. Inputs are never modified.</summary>
+/// <summary>Pointwise arithmetic on matching granularities. Inputs are never modified.</summary>
 public static partial class TimeSeriesMath
 {
     /// <summary>Adds corresponding values using the specified missing value policy.</summary>

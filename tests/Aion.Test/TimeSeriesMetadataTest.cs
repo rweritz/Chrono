@@ -23,7 +23,7 @@ public class TimeSeriesMetadataTest
         };
         data[_at] = 2.5m;
 
-        byDevice[key].Period.Should().Be(Granularity.Day);
+        byDevice[key].Granularity.Should().Be(Granularity.Day);
         byDevice[key][_at].Should().Be(2.5m);
     }
 
@@ -92,7 +92,7 @@ public class TimeSeriesMetadataTest
     private sealed class OrderedSource(TimeSeries<decimal> data) : IReadOnlyTimeSeries<decimal>
     {
         public int Reads { get; private set; }
-        public Granularity Period => data.Period;
+        public Granularity Granularity => data.Granularity;
         public int Count => throw new NotSupportedException();
         public DateTimeOffset MinDate => throw new NotSupportedException();
         public DateTimeOffset MaxDate => throw new NotSupportedException();

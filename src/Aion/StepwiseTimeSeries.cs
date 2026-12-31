@@ -33,18 +33,18 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     private readonly T _initialValue;
 
     /// <summary>Fills the inclusive range using elapsed UTC slots through the hour and strict local boundaries thereafter.</summary>
-    public StepwiseTimeSeries(Granularity period, DateTimeOffset logicalRangeStart, DateTimeOffset logicalRangeEnd,
+    public StepwiseTimeSeries(Granularity granularity, DateTimeOffset logicalRangeStart, DateTimeOffset logicalRangeEnd,
         T initialValue, TimeZoneInfo? timeZone = null)
-        : this(period, logicalRangeStart.UtcTicks, logicalRangeEnd.UtcTicks, initialValue,
+        : this(granularity, logicalRangeStart.UtcTicks, logicalRangeEnd.UtcTicks, initialValue,
             NativeCalendar.For(timeZone)) { }
 
-    internal StepwiseTimeSeries(Granularity period, long logicalRangeStart, long logicalRangeEnd,
+    internal StepwiseTimeSeries(Granularity granularity, long logicalRangeStart, long logicalRangeEnd,
         T initialValue, SeriesCalendar? calendar = null)
     {
-        if (period == Granularity.NonStandard)
+        if (granularity == Granularity.NonStandard)
             throw new NotSupportedException("Bounded coverage requires a regular grid.");
 
-        Storage = new(period, TimeSeriesProfile.MemoryEfficient, 0, calendar);
+        Storage = new(granularity, TimeSeriesProfile.MemoryEfficient, 0, calendar);
         var first = Storage.KeyFromTicks(logicalRangeStart);
         var last = Storage.KeyFromTicks(logicalRangeEnd);
         if (last < first)
@@ -68,9 +68,9 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
 
     private static bool IsContiguous(TimeSeries<T> series, AggregationPlan? plan = null)
     {
-        if (series.Count == 0 || series.Period == Granularity.NonStandard)
+        if (series.Count == 0 || series.Granularity == Granularity.NonStandard)
             return false;
-        if (series.CalendarId is null || series.Period <= Granularity.Hour)
+        if (series.CalendarId is null || series.Granularity <= Granularity.Hour)
             return series.LastKey - series.FirstKey == series.Count - 1L;
 
         // A planned roll-up is contiguous iff no covered bucket was empty.
@@ -98,7 +98,7 @@ public sealed partial class StepwiseTimeSeries<T> : IReadOnlyStepwiseTimeSeries<
     }
 
     /// <inheritdoc/>
-    public Granularity Period => Storage.Period;
+    public Granularity Granularity => Storage.Granularity;
     /// <summary>Storage strategy of the covered grid.</summary>
     public TimeSeriesProfile Profile => Storage.Profile;
     /// <inheritdoc/>

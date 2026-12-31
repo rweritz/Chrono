@@ -161,6 +161,6 @@ public class PeriodAlignmentTest
             .Should().BeNull();
     }
 
-    private static IEnumerable<TimeSeries<int>> CreateSeries(Granularity period) =>
-        Enum.GetValues<TimeSeriesProfile>().Select(profile => TimeSeries<int>.Create(period, profile));
+    private static IEnumerable<TimeSeries<int>> CreateSeries(Granularity granularity) =>
+        Enum.GetValues<TimeSeriesProfile>().Select(profile => TimeSeries<int>.Create(granularity, profile));
 }

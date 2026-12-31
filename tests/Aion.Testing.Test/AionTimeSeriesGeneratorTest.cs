@@ -13,7 +13,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var series = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Day)
+            .WithGranularity(Granularity.Day)
             .WithStart(start)
             .WithCount(3)
             .Constant(12.5)
@@ -21,7 +21,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .Build();
 
         series.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        series.Period.Should().Be(Granularity.Day);
+        series.Granularity.Should().Be(Granularity.Day);
         series.Count.Should().Be(3);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 12.5),
@@ -36,7 +36,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var first = AionTimeSeriesGenerator
             .For<decimal>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(42)
@@ -53,7 +53,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .WithProfile(TimeSeriesProfile.MemoryEfficient);
 
         first.Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
-        first.Period.Should().Be(Granularity.Hour);
+        first.Granularity.Should().Be(Granularity.Hour);
         first.Count.Should().Be(5);
         first.GetPoints().Select(point => point.Timestamp).Should().Equal(
             start,
@@ -72,7 +72,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var series = AionTimeSeriesGenerator
             .For<int>()
-            .WithPeriod(Granularity.Month)
+            .WithGranularity(Granularity.Month)
             .WithStart(start)
             .WithCount(4)
             .LinearTrend(10, 3)
@@ -94,7 +94,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var series = AionTimeSeriesGenerator
             .For<int>()
-            .WithPeriod(Granularity.Day)
+            .WithGranularity(Granularity.Day)
             .WithStart(start)
             .WithCount(5)
             .StepFunction(2, 1, 5, 2)
@@ -116,7 +116,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var first = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(12)
             .WithSeed(99)
@@ -127,7 +127,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var second = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(12)
             .WithSeed(99)
@@ -138,7 +138,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var differentSeed = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(12)
             .WithSeed(100)
@@ -166,7 +166,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var first = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(17)
@@ -175,7 +175,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var second = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(5)
             .WithSeed(17)
@@ -247,7 +247,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .WithCycleLength(3)
             .Build();
 
-        series.Period.Should().Be(Granularity.Day);
+        series.Granularity.Should().Be(Granularity.Day);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 0),
             new TimeSeriesPoint<int>(start.AddDays(1), 2),
@@ -263,7 +263,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var series = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.HalfHour)
+            .WithGranularity(Granularity.HalfHour)
             .WithStart(start)
             .WithCount(5)
             .Impulse(baseline: 1.5, (2, 9.0), (4, -2.0))
@@ -292,7 +292,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .Build();
 
         series.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        series.Period.Should().Be(Granularity.HalfHour);
+        series.Granularity.Should().Be(Granularity.HalfHour);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 1.5),
             new TimeSeriesPoint<double>(start.AddMinutes(30), 1.5),
@@ -307,14 +307,14 @@ public sealed class AionTimeSeriesGeneratorTest
         var start = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero);
         var baseline = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithProfile(TimeSeriesProfile.Balanced)
             .WithStart(start)
             .WithCount(4)
             .Constant(10.0);
         var spikes = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithStart(start)
             .WithCount(4)
             .Impulse(0.0, (1, 5.0), (3, -2.0));
@@ -324,7 +324,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .Build();
 
         series.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        series.Period.Should().Be(Granularity.Hour);
+        series.Granularity.Should().Be(Granularity.Hour);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<double>(start, 10.0),
             new TimeSeriesPoint<double>(start.AddHours(1), 15.0),
@@ -339,7 +339,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var first = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithCount(4)
             .StartingAt(start)
             .WithSeed(1234)
@@ -348,7 +348,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var second = AionTimeSeriesGenerator
             .For<double>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithCount(4)
             .StartingAt(start)
             .WithSeed(1234)
@@ -356,7 +356,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .Build();
 
         first.Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
-        first.Period.Should().Be(Granularity.Hour);
+        first.Granularity.Should().Be(Granularity.Hour);
         first.Count.Should().Be(4);
         first.MinDate.Should().Be(start);
         first.MaxDate.Should().Be(start.AddHours(3));
@@ -387,7 +387,7 @@ public sealed class AionTimeSeriesGeneratorTest
             .WithValue(42)
             .Build();
 
-        series.Period.Should().Be(Granularity.NonStandard);
+        series.Granularity.Should().Be(Granularity.NonStandard);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 42),
             new TimeSeriesPoint<int>(start.AddDays(1), 42));
@@ -400,7 +400,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var series = AionTimeSeriesGenerator
             .For<T>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithCount(3)
             .StartingAt(start)
             .WithSeed(5678)
@@ -415,7 +415,7 @@ public sealed class AionTimeSeriesGeneratorTest
 
         var repeated = AionTimeSeriesGenerator
             .For<T>()
-            .WithPeriod(Granularity.Hour)
+            .WithGranularity(Granularity.Hour)
             .WithCount(3)
             .StartingAt(start)
             .WithSeed(5678)

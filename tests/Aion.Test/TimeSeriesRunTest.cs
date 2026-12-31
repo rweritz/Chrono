@@ -139,11 +139,11 @@ public class TimeSeriesRunTest
     [InlineData(TimeSeriesProfile.MemoryEfficient)]
     public void FinalRepresentableSlot_ShouldHaveNoExclusiveDate(TimeSeriesProfile profile)
     {
-        foreach (var period in Enum.GetValues<Granularity>().Where(p => p != Granularity.NonStandard))
+        foreach (var granularity in Enum.GetValues<Granularity>().Where(p => p != Granularity.NonStandard))
         {
-            var end = PeriodGrid.FloorToBucket(DateTimeOffset.MaxValue, period);
-            var before = PeriodGrid.AddPeriods(end, period, -1);
-            var series = TimeSeries<int>.Create(period, profile);
+            var end = GranularityGrid.FloorToBucket(DateTimeOffset.MaxValue, granularity);
+            var before = GranularityGrid.AddIntervals(end, granularity, -1);
+            var series = TimeSeries<int>.Create(granularity, profile);
             series[before] = series[end] = 9;
             series.GetRuns().Should().Equal(new TimeSeriesRun<int>(before, null, 9));
             series.Remove(end);

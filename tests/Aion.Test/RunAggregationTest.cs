@@ -13,18 +13,18 @@ public class RunAggregationTest
     [InlineData(Granularity.Month, Granularity.Year)]
     [InlineData(Granularity.Month, Granularity.Week)]
     [InlineData(Granularity.Hour, Granularity.FiveMinutes)]
-    public void Aggregate_ShouldMatchPerSlotReference(Granularity period, Granularity target)
+    public void Aggregate_ShouldMatchPerSlotReference(Granularity granularity, Granularity target)
     {
-        var start = PeriodGrid.FloorToBucket(DateTimeOffset.UnixEpoch.AddDays(-48).AddHours(7), period);
-        DateTimeOffset At(int slot) => PeriodGrid.AddPeriods(start, period, slot);
-        var source = TimeSeries<double>.Create(period, TimeSeriesProfile.MemoryEfficient);
+        var start = GranularityGrid.FloorToBucket(DateTimeOffset.UnixEpoch.AddDays(-48).AddHours(7), granularity);
+        DateTimeOffset At(int slot) => GranularityGrid.AddIntervals(start, granularity, slot);
+        var source = TimeSeries<double>.Create(granularity, TimeSeriesProfile.MemoryEfficient);
         source.SetSegment(start, At(151), 0.1);
         source.SetSegment(At(13), At(53), -7);
         source.SetSegment(At(75), At(99), 1.5);
         source[At(150)] = 9;
 
         var buckets = Enumerable.Range(0, 151).Select(At)
-            .GroupBy(t => PeriodGrid.FloorToBucket(t, target), t => source[t]).ToArray();
+            .GroupBy(t => GranularityGrid.FloorToBucket(t, target), t => source[t]).ToArray();
         Check(TimeSeriesAggregation.Sum(source, target), b => b.Aggregate(0d, (a, v) => a + v));
         Check(TimeSeriesAggregation.Average(source, target), b => b.Aggregate(0d, (a, v) => a + v) / b.Count());
         Check(TimeSeriesAggregation.Min(source, target), b => b.Min());
@@ -41,7 +41,7 @@ public class RunAggregationTest
             where T : struct, System.Numerics.INumber<T>
         {
             result.Profile.Should().Be(source.Profile);
-            result.Period.Should().Be(target);
+            result.Granularity.Should().Be(target);
             result.MinDate.Should().Be(buckets[0].Key);
             result.MaxDate.Should().Be(buckets[^1].Key);
             var expected = buckets.Select(b => new TimeSeriesPoint<T>(b.Key, reduce(b))).ToArray();

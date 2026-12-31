@@ -32,7 +32,7 @@ public class IrregularTimeSeriesTest
         series[end.AddTicks(1)] = 11;
         series.RemoveSegment(start.ToOffset(TimeSpan.FromHours(-5)), end);
 
-        series.Period.Should().Be(Granularity.NonStandard);
+        series.Granularity.Should().Be(Granularity.NonStandard);
         series.Count.Should().Be(3);
         series.GetPoints().Should().Equal(
             new TimeSeriesPoint<int>(start.AddTicks(-1), 0),

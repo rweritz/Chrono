@@ -54,7 +54,7 @@ public static class TimeSeriesInterop
         var zone = source.TimeZone ?? throw MissingRules();
         var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, TimeZoneInfo.Utc)
             ? null : new NativeCalendar(zone, source.CalendarVersion);
-        return new(Copy(source.Period, source.Profile, source.CalendarId, calendar,
+        return new(Copy(source.Granularity, source.Profile, source.CalendarId, calendar,
             source.GetUtcPoints()));
     }
 
@@ -76,7 +76,7 @@ public static class TimeSeriesInterop
         var zone = source.TimeZone ?? throw MissingRules();
         var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, DateTimeZone.Utc)
             ? null : new NodaCalendar(zone, source.CalendarVersion);
-        return Copy(source.Period, source.Profile, source.CalendarId, calendar,
+        return Copy(source.Granularity, source.Profile, source.CalendarId, calendar,
             source.GetPoints().Select(point =>
                 new TimeSeriesPoint<T>(InstantConversion.ToNative(point.Timestamp), point.Value)));
     }
@@ -84,13 +84,13 @@ public static class TimeSeriesInterop
     private static NotSupportedException MissingRules() =>
         new("A third-party calendar requires a typed zone matching the declared identifier.");
 
-    private static TimeSeries<T> Copy<T>(Granularity period, TimeSeriesProfile profile,
+    private static TimeSeries<T> Copy<T>(Granularity granularity, TimeSeriesProfile profile,
         string? calendarId, SeriesCalendar? calendar, IEnumerable<TimeSeriesPoint<T>> points)
         where T : struct, INumber<T>
     {
         if (calendarId is not null && calendarId != calendar?.Id)
             throw MissingRules();
-        var copy = new TimeSeries<T>(period, profile, 0, calendar);
+        var copy = new TimeSeries<T>(granularity, profile, 0, calendar);
         DateTimeOffset? previous = null;
         foreach (var point in points)
         {
@@ -108,7 +108,7 @@ public static class TimeSeriesInterop
         where T : struct, INumber<T>
     {
         internal NodaTimeSeries<T> Source { get; } = source;
-        public Granularity Period => Source.Period;
+        public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
         public string? CalendarId => Source.CalendarId;
         public string? CalendarVersion => Source.CalendarVersion;
@@ -128,7 +128,7 @@ public static class TimeSeriesInterop
     {
         private TimeSeries<T> Source { get; } = source;
         IReadOnlyTimeSeries<T> ISeriesView<T>.Data => Source;
-        public Granularity Period => Source.Period;
+        public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
         public string? CalendarId => Source.CalendarId;
         public string? CalendarVersion => Source.CalendarVersion;

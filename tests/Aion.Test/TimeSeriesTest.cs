@@ -24,11 +24,11 @@ public class TimeSeriesTest
     [InlineData(Granularity.QuaterYear)]
     [InlineData(Granularity.HalfYear)]
     [InlineData(Granularity.Year)]
-    public void AlignedTimestamps_ShouldRoundTrip(Granularity period)
+    public void AlignedTimestamps_ShouldRoundTrip(Granularity granularity)
     {
-        var t1 = Aligned(period);
-        var t2 = Next(period, t1);
-        var series = TimeSeries<int>.Create(period);
+        var t1 = Aligned(granularity);
+        var t2 = Next(granularity, t1);
+        var series = TimeSeries<int>.Create(granularity);
 
         series[t1] = 10;
         series[t2] = 20;
@@ -52,10 +52,10 @@ public class TimeSeriesTest
     [InlineData(Granularity.QuaterYear)]
     [InlineData(Granularity.HalfYear)]
     [InlineData(Granularity.Year)]
-    public void MisalignedTimestamps_ShouldThrow(Granularity period)
+    public void MisalignedTimestamps_ShouldThrow(Granularity granularity)
     {
-        var series = TimeSeries<int>.Create(period);
-        var misaligned = Misaligned(period);
+        var series = TimeSeries<int>.Create(granularity);
+        var misaligned = Misaligned(granularity);
 
         var act = () => series[misaligned] = 1;
 
@@ -70,31 +70,31 @@ public class TimeSeriesTest
     [InlineData(Granularity.QuaterYear)]
     [InlineData(Granularity.HalfYear)]
     [InlineData(Granularity.Year)]
-    public void FloorTo_ShouldFloorOnSetGetAndRemove(Granularity period)
+    public void FloorTo_ShouldFloorOnSetGetAndRemove(Granularity granularity)
     {
-        var aligned = Aligned(period);
-        var misaligned = Misaligned(period);
-        var series = TimeSeries<int>.Create(period);
+        var aligned = Aligned(granularity);
+        var misaligned = Misaligned(granularity);
+        var series = TimeSeries<int>.Create(granularity);
 
-        series[misaligned.FloorTo(period)] = 7;
+        series[misaligned.FloorTo(granularity)] = 7;
 
         series[aligned].Should().Be(7);
-        series[misaligned.FloorTo(period)].Should().Be(7);
-        series.Remove(misaligned.FloorTo(period)).Should().BeTrue();
+        series[misaligned.FloorTo(granularity)].Should().Be(7);
+        series.Remove(misaligned.FloorTo(granularity)).Should().BeTrue();
         series.Count.Should().Be(0);
     }
 
     [Theory]
     [MemberData(nameof(FlooredSegments))]
     public void FloorTo_SetSegment_ShouldFloorBoundariesBeforeWriting(
-        Granularity period,
+        Granularity granularity,
         DateTimeOffset startInclusive,
         DateTimeOffset endExclusive,
         DateTimeOffset[] expectedTimestamps)
     {
-        var series = TimeSeries<int>.Create(period);
+        var series = TimeSeries<int>.Create(granularity);
 
-        series.SetSegment(startInclusive.FloorTo(period), endExclusive.FloorTo(period), 7);
+        series.SetSegment(startInclusive.FloorTo(granularity), endExclusive.FloorTo(granularity), 7);
 
         series.GetPoints().Should().Equal(expectedTimestamps.Select(timestamp => new TimeSeriesPoint<int>(timestamp, 7)));
     }
@@ -102,10 +102,10 @@ public class TimeSeriesTest
     [Fact]
     public void BasicLifecycle_ShouldSupportClearAndEnumeration()
     {
-        var period = Granularity.Month;
+        var granularity = Granularity.Month;
         var t1 = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var t2 = new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero);
-        var series = TimeSeries<decimal>.Create(period);
+        var series = TimeSeries<decimal>.Create(granularity);
         series[t1] = 1.5m;
         series[t2] = 2.5m;
 
@@ -120,8 +120,8 @@ public class TimeSeriesTest
         read.Should().Throw<InvalidOperationException>();
     }
 
-    private static DateTimeOffset Aligned(Granularity period) =>
-        period switch
+    private static DateTimeOffset Aligned(Granularity granularity) =>
+        granularity switch
         {
             Granularity.FiveMinutes => new DateTimeOffset(2024, 1, 1, 10, 5, 0, TimeSpan.Zero),
             Granularity.QuaterHour => new DateTimeOffset(2024, 1, 1, 10, 15, 0, TimeSpan.Zero),
@@ -134,11 +134,11 @@ public class TimeSeriesTest
             Granularity.QuaterYear => new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero),
             Granularity.HalfYear => new DateTimeOffset(2024, 7, 1, 0, 0, 0, TimeSpan.Zero),
             Granularity.Year => new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
-            _ => throw new ArgumentOutOfRangeException(nameof(period), period, null)
+            _ => throw new ArgumentOutOfRangeException(nameof(granularity), granularity, null)
         };
 
-    private static DateTimeOffset Misaligned(Granularity period) =>
-        period switch
+    private static DateTimeOffset Misaligned(Granularity granularity) =>
+        granularity switch
         {
             Granularity.FiveMinutes => new DateTimeOffset(2024, 1, 1, 10, 7, 1, TimeSpan.Zero),
             Granularity.QuaterHour => new DateTimeOffset(2024, 1, 1, 10, 16, 1, TimeSpan.Zero),
@@ -151,11 +151,11 @@ public class TimeSeriesTest
             Granularity.QuaterYear => new DateTimeOffset(2024, 5, 2, 1, 1, 1, TimeSpan.Zero),
             Granularity.HalfYear => new DateTimeOffset(2024, 8, 2, 1, 1, 1, TimeSpan.Zero),
             Granularity.Year => new DateTimeOffset(2024, 2, 2, 1, 1, 1, TimeSpan.Zero),
-            _ => throw new ArgumentOutOfRangeException(nameof(period), period, null)
+            _ => throw new ArgumentOutOfRangeException(nameof(granularity), granularity, null)
         };
 
-    private static DateTimeOffset Next(Granularity period, DateTimeOffset timestamp) =>
-        period switch
+    private static DateTimeOffset Next(Granularity granularity, DateTimeOffset timestamp) =>
+        granularity switch
         {
             Granularity.FiveMinutes => timestamp.AddMinutes(5),
             Granularity.QuaterHour => timestamp.AddMinutes(15),
@@ -168,7 +168,7 @@ public class TimeSeriesTest
             Granularity.QuaterYear => timestamp.AddMonths(3),
             Granularity.HalfYear => timestamp.AddMonths(6),
             Granularity.Year => timestamp.AddYears(1),
-            _ => throw new ArgumentOutOfRangeException(nameof(period), period, null)
+            _ => throw new ArgumentOutOfRangeException(nameof(granularity), granularity, null)
         };
 
     public static TheoryData<Granularity, DateTimeOffset, DateTimeOffset, DateTimeOffset[]> FlooredSegments => new()

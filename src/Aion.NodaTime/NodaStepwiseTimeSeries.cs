@@ -28,9 +28,9 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     internal StepwiseTimeSeries<T> Source { get; }
 
     /// <summary>Fills the inclusive range using elapsed UTC slots through the hour and strict local boundaries thereafter.</summary>
-    public NodaStepwiseTimeSeries(Granularity period, Instant logicalRangeStart, Instant logicalRangeEnd,
+    public NodaStepwiseTimeSeries(Granularity granularity, Instant logicalRangeStart, Instant logicalRangeEnd,
         T initialValue, DateTimeZone? timeZone = null)
-        : this(new StepwiseTimeSeries<T>(period, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd),
+        : this(new StepwiseTimeSeries<T>(granularity, ToUtcTicks(logicalRangeStart), ToUtcTicks(logicalRangeEnd),
             initialValue, NodaCalendar.For(timeZone))) { }
 
     internal NodaStepwiseTimeSeries(StepwiseTimeSeries<T> source)
@@ -48,7 +48,7 @@ public sealed partial class NodaStepwiseTimeSeries<T> : IReadOnlyNodaStepwiseTim
     }
 
     /// <inheritdoc/>
-    public Granularity Period => Source.Period;
+    public Granularity Granularity => Source.Granularity;
     /// <inheritdoc/>
     public TimeSeriesProfile Profile => Source.Profile;
     /// <inheritdoc/>

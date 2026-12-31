@@ -27,8 +27,8 @@ public class FormulaBenchmarks
                 generation[at] = i % 12;
         }
 
-        var load = _engine.Register(new FormulaBinding(Guid.NewGuid(), "load", demand.Period, "kW"), demand);
-        var solar = _engine.Register(new FormulaBinding(Guid.NewGuid(), "solar", generation.Period, "kW"), generation);
+        var load = _engine.Register(new FormulaBinding(Guid.NewGuid(), "load", demand.Granularity, "kW"), demand);
+        var solar = _engine.Register(new FormulaBinding(Guid.NewGuid(), "solar", generation.Granularity, "kW"), generation);
         _inputs = new Dictionary<Guid, IEnumerable<TimeSeriesPoint<double>>>
         {
             [load] = demand.GetPoints(),

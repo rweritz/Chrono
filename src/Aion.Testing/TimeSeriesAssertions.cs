@@ -33,11 +33,11 @@ public class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeri
     }
 
     /// <summary>
-    /// Asserts that the time series has the expected period.
+    /// Asserts that the time series has the expected granularity.
     /// </summary>
-    public AndConstraint<TimeSeriesAssertions<T>> HavePeriod(Granularity expectedPeriod)
+    public AndConstraint<TimeSeriesAssertions<T>> HaveGranularity(Granularity expectedGranularity)
     {
-        RunAssertion(() => TimeSeriesAssert.HasPeriod(Subject, expectedPeriod));
+        RunAssertion(() => TimeSeriesAssert.HasGranularity(Subject, expectedGranularity));
         return new AndConstraint<TimeSeriesAssertions<T>>(this);
     }
 
@@ -75,7 +75,7 @@ public class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeri
     }
 
     /// <summary>
-    /// Asserts that the time series has the same period, explicit timestamps, and values as another series.
+    /// Asserts that the time series has the same granularity, explicit timestamps, and values as another series.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> BeStructurallyEquivalentTo(
         IReadOnlyTimeSeries<T> expected,
@@ -86,7 +86,7 @@ public class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeri
     }
 
     /// <summary>
-    /// Asserts that the time series has the same period, explicit timestamps, and values as another series.
+    /// Asserts that the time series has the same granularity, explicit timestamps, and values as another series.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> BeEquivalentTo(
         IReadOnlyTimeSeries<T> expected,
@@ -94,7 +94,7 @@ public class TimeSeriesAssertions<T> : ReferenceTypeAssertions<IReadOnlyTimeSeri
         BeStructurallyEquivalentTo(expected, tolerance);
 
     /// <summary>
-    /// Asserts that every adjacent time-series point is separated by exactly one period.
+    /// Asserts that every adjacent time-series point is separated by exactly one grid interval.
     /// </summary>
     public AndConstraint<TimeSeriesAssertions<T>> HaveNoGaps()
     {

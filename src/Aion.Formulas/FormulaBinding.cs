@@ -4,16 +4,16 @@ namespace Aion.Formulas;
 public sealed record FormulaBinding
 {
     /// <summary>Creates a binding with a stable ID and an optional unit label for checked engines.</summary>
-    public FormulaBinding(Guid id, string name, Granularity period, string? unit = null)
+    public FormulaBinding(Guid id, string name, Granularity granularity, string? unit = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(id, Guid.Empty);
         if (!IsValidName(name))
             throw new ArgumentException("Expected a formula alias matching [a-z][a-z0-9_]*.", nameof(name));
-        if (!Enum.IsDefined(period))
-            throw new ArgumentOutOfRangeException(nameof(period));
+        if (!Enum.IsDefined(granularity))
+            throw new ArgumentOutOfRangeException(nameof(granularity));
         Id = id;
         Name = name;
-        Period = period;
+        Granularity = granularity;
         Unit = unit;
     }
 
@@ -22,11 +22,11 @@ public sealed record FormulaBinding
     /// <summary>Case-sensitive formula alias.</summary>
     public string Name { get; }
     /// <summary>Grid of the source observations.</summary>
-    public Granularity Period { get; }
+    public Granularity Granularity { get; }
     /// <summary>Optional unit label. An empty label is valid in checked mode.</summary>
     public string? Unit { get; }
     /// <summary>UTC for regular grids and Unrestricted for irregular instants.</summary>
-    public string Alignment => Period == Granularity.NonStandard ? "Unrestricted" : "UTC";
+    public string Alignment => Granularity == Granularity.NonStandard ? "Unrestricted" : "UTC";
 
     /// <summary>Checks for a lowercase ASCII letter followed by lowercase ASCII letters, digits or underscores.</summary>
     private static bool IsValidName(string? name) =>

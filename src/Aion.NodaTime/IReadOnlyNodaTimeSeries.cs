@@ -16,7 +16,7 @@ public readonly record struct NodaTimeSeriesRun<T>(Instant StartInclusive, Insta
 public interface IReadOnlyNodaTimeSeries<T> where T : struct, INumber<T>
 {
     /// <summary>The grid, or NonStandard for exact irregular instants.</summary>
-    Granularity Period { get; }
+    Granularity Granularity { get; }
     /// <summary>The requested storage profile.</summary>
     TimeSeriesProfile Profile => TimeSeriesProfile.Performance;
     /// <summary>The series zone, UTC by default, or null if the provider cannot supply a NodaTime zone.</summary>

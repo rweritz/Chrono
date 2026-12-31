@@ -6,7 +6,7 @@ namespace Aion;
 public interface IReadOnlyTimeSeries<T> where T : struct, INumber<T>
 {
     /// <summary>The observation grid, or NonStandard for exact irregular instants.</summary>
-    Granularity Period { get; }
+    Granularity Granularity { get; }
     /// <summary>Preferred storage for a copy.</summary>
     TimeSeriesProfile Profile => TimeSeriesProfile.Performance;
     /// <summary>UTC by default. Null when the retained rules have no native zone.</summary>

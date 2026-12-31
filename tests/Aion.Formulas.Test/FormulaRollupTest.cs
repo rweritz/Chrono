@@ -75,7 +75,7 @@ public sealed class FormulaRollupTest
     {
         var text = $"{function}(a, 1d)";
         var bound = _engine.Compile(text);
-        (bound.OutputUnit, bound.OutputPeriod, bound.Alignment).Should().Be((function == "count" ? "count" : "m", Granularity.Day, "UTC"));
+        (bound.OutputUnit, bound.OutputGranularity, bound.Alignment).Should().Be((function == "count" ? "count" : "m", Granularity.Day, "UTC"));
         Run(text, [P(1, 0), P(10, -1), P(23, 10), P(55, 7)])
             .Should().Equal(P(0, expected), P(48, function == "count" ? 1 : 7));
     }

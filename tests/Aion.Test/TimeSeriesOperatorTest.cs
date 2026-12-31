@@ -178,7 +178,7 @@ public class TimeSeriesOperatorTest
     private static void AssertSame(TimeSeries<double> actual, TimeSeries<double> expected)
     {
         actual.Profile.Should().Be(expected.Profile);
-        actual.Period.Should().Be(expected.Period);
+        actual.Granularity.Should().Be(expected.Granularity);
         actual.GetPoints().Should().Equal(expected.GetPoints());
     }
 }

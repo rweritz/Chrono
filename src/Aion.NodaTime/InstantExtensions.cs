@@ -9,7 +9,7 @@ public static class InstantExtensions
     /// This operation ignores local calendar rules.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The instant is outside UTC years 1 through 9999
     /// or cannot be represented in whole 100-nanosecond ticks.</exception>
-    /// <exception cref="NotSupportedException">The period has no canonical grid, including NonStandard.</exception>
-    public static Instant FloorTo(this Instant timestamp, Granularity period) =>
-        InstantConversion.ToInstant(InstantConversion.ToNative(timestamp).FloorTo(period));
+    /// <exception cref="NotSupportedException">The granularity has no canonical grid, including NonStandard.</exception>
+    public static Instant FloorTo(this Instant timestamp, Granularity granularity) =>
+        InstantConversion.ToInstant(InstantConversion.ToNative(timestamp).FloorTo(granularity));
 }

@@ -45,12 +45,12 @@ public class WeeklyAggregationTest
     [InlineData(Granularity.HalfDay)]
     [InlineData(Granularity.Day)]
     [InlineData(Granularity.Week)]
-    public void SparseWeeklySum_ShouldMatchTheUtcGridAndSkipEmptyWeeks(Granularity period)
+    public void SparseWeeklySum_ShouldMatchTheUtcGridAndSkipEmptyWeeks(Granularity granularity)
     {
         var monday = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var first = PeriodGrid.FloorToBucket(monday.AddDays(3), period);
-        var last = PeriodGrid.AddPeriods(monday.AddDays(7), period, -1);
-        var series = TimeSeries<int>.Create(period);
+        var first = GranularityGrid.FloorToBucket(monday.AddDays(3), granularity);
+        var last = GranularityGrid.AddIntervals(monday.AddDays(7), granularity, -1);
+        var series = TimeSeries<int>.Create(granularity);
         series[first] = 4;
         if (last != first)
             series[last] = 6;
