@@ -34,7 +34,25 @@ public sealed class ProcessRunner : IProcessRunner
         var stdOutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var stdErrTask = process.StandardError.ReadToEndAsync(cancellationToken);
 
-        await process.WaitForExitAsync(cancellationToken);
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // Best-effort process tree termination on cancellation/timeout.
+            }
+
+            throw;
+        }
+
         var stdOut = await stdOutTask;
         var stdErr = await stdErrTask;
         stopwatch.Stop();

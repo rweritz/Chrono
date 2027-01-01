@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Aion.Verify.Execution;
 using Aion.Verify.Models;
+using Aion.Verify.Mutation;
 using Aion.Verify.Selection;
 
 namespace Aion.Verify.Modes;
@@ -11,19 +13,25 @@ public sealed record StandardVerificationRequest(
     IReadOnlyList<string> ExplicitTargets,
     bool Restore,
     bool VerifyDocPackages,
-    IReadOnlyList<string> KnownFailures);
+    IReadOnlyList<string> KnownFailures,
+    string? MutationOutputDirectory = null,
+    TimeSpan? MutationTimeout = null);
 
-public sealed class StandardVerificationRunner(
+public sealed partial class StandardVerificationRunner(
     IProcessRunner processRunner,
     IEnvironmentProbe environmentProbe,
     IHostEnvironment hostEnvironment,
     IGitChangeCollector gitChangeCollector,
     IMutationCheckProvider mutationCheckProvider)
 {
+    private readonly IProcessRunner _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
     private readonly VerificationCheckExecutor _executor = new(processRunner, hostEnvironment);
     private readonly IEnvironmentProbe _environmentProbe = environmentProbe ?? throw new ArgumentNullException(nameof(environmentProbe));
     private readonly IGitChangeCollector _gitChangeCollector = gitChangeCollector ?? throw new ArgumentNullException(nameof(gitChangeCollector));
     private readonly IMutationCheckProvider _mutationCheckProvider = mutationCheckProvider ?? throw new ArgumentNullException(nameof(mutationCheckProvider));
+
+    [GeneratedRegex(@"^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,(?<count>\d+))? @@", RegexOptions.CultureInvariant)]
+    private static partial Regex UnifiedDiffHunkRegex();
 
     public async Task<VerificationReport> RunAsync(
         StandardVerificationRequest request,
@@ -204,6 +212,10 @@ public sealed class StandardVerificationRunner(
         }
 
         // 9. Scoped mutation verification extension seam (#176 Mutato / #177 Stryker.NET)
+        var changedLinesByFile = plan.CoreChanged && !string.IsNullOrWhiteSpace(changes.MergeBase)
+            ? await CollectChangedCoreLinesAsync(repoRoot, changes.MergeBase, cancellationToken)
+            : null;
+
         var mutationChecks = await _mutationCheckProvider.RunAsync(
             new MutationCheckRequest(
                 RepositoryRoot: repoRoot,
@@ -211,7 +223,13 @@ public sealed class StandardVerificationRunner(
                 ExplicitTargets: plan.ExplicitTargets,
                 CoreChanged: plan.CoreChanged,
                 GenericArithmeticChanged: plan.GenericArithmeticChanged,
-                TestOnlyChanges: plan.TestOnlyChanges),
+                TestOnlyChanges: plan.TestOnlyChanges,
+                CleanCoreTestBaseline: _executor.LastUnfilteredCoreTrx,
+                KnownFailures: request.KnownFailures,
+                OutputDirectory: request.MutationOutputDirectory,
+                Timeout: request.MutationTimeout,
+                IsAdvisoryFullMode: false,
+                ChangedLinesByFile: changedLinesByFile),
             cancellationToken);
         checks.AddRange(mutationChecks);
 
@@ -256,5 +274,70 @@ public sealed class StandardVerificationRunner(
         return reasons.TryGetValue(result.Name, out var reason)
             ? result with { SelectionReason = reason }
             : result;
+    }
+
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<LineRange>>?> CollectChangedCoreLinesAsync(
+        string repoRoot,
+        string mergeBase,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var exec = await _processRunner.RunAsync(
+                "git",
+                ["diff", "--unified=0", mergeBase, "--", "src/Aion/"],
+                repoRoot,
+                cancellationToken);
+            if (exec.Command.ExitCode != 0 || string.IsNullOrWhiteSpace(exec.StdOut))
+                return null;
+
+            return ParseChangedLineRanges(exec.StdOut);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    internal static IReadOnlyDictionary<string, IReadOnlyList<LineRange>> ParseChangedLineRanges(string unifiedDiff)
+    {
+        var map = new Dictionary<string, List<LineRange>>(StringComparer.OrdinalIgnoreCase);
+        string? currentFile = null;
+
+        foreach (var rawLine in unifiedDiff.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (rawLine.StartsWith("+++ b/", StringComparison.Ordinal))
+            {
+                currentFile = GitChangeCollector.NormalizeRepoPath(rawLine[6..]);
+                continue;
+            }
+
+            if (currentFile is null || !rawLine.StartsWith("@@ ", StringComparison.Ordinal))
+                continue;
+
+            var match = UnifiedDiffHunkRegex().Match(rawLine);
+            if (!match.Success)
+                continue;
+
+            var start = int.Parse(match.Groups["start"].Value, System.Globalization.CultureInfo.InvariantCulture);
+            var count = match.Groups["count"].Success
+                ? int.Parse(match.Groups["count"].Value, System.Globalization.CultureInfo.InvariantCulture)
+                : 1;
+            var effectiveStart = Math.Max(1, start);
+            var effectiveEnd = count <= 1 ? effectiveStart : effectiveStart + count - 1;
+
+            if (!map.TryGetValue(currentFile, out var list))
+            {
+                list = [];
+                map[currentFile] = list;
+            }
+
+            list.Add(new LineRange(effectiveStart, effectiveEnd));
+        }
+
+        return map.ToDictionary(
+            kvp => kvp.Key,
+            kvp => (IReadOnlyList<LineRange>)kvp.Value,
+            StringComparer.OrdinalIgnoreCase);
     }
 }

@@ -22,12 +22,17 @@ public sealed record StandardCommandOptions(
     string? RepositoryRoot,
     bool Restore,
     bool VerifyDocPackages,
-    IReadOnlyList<string> KnownFailures);
+    IReadOnlyList<string> KnownFailures,
+    string? MutationOutputDirectory = null,
+    int? MutationTimeoutSeconds = null);
 
 public sealed record FullCommandOptions(
     string? RepositoryRoot,
     bool VerifyDocPackages,
-    IReadOnlyList<string> KnownFailures);
+    IReadOnlyList<string> KnownFailures,
+    IReadOnlyList<string>? Targets = null,
+    string? MutationOutputDirectory = null,
+    int? MutationTimeoutSeconds = null);
 
 public sealed record CliParseResult(
     bool IsHelp,
@@ -107,16 +112,21 @@ public static class CliOptions
           --no-restore       Optional. Explicitly pass --no-restore during build (default).
 
         Standard options:
-          --base <ref>              Optional. Base Git ref for merge-base discovery (default: auto-detect origin/main, then main).
-          --target <path>           Optional, repeatable. Explicit production target path for test-only edits.
-          --restore                 Optional. Allow NuGet restore during build (automatically enabled when packaging/props change).
-          --no-restore              Optional. Explicitly pass --no-restore during build unless packaging/props require restore.
-          --verify-doc-packages     Optional. Pass --verify-packages to scripts/docs.py when docs are selected.
-          --known-failure <name>    Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
+          --base <ref>                  Optional. Base Git ref for merge-base discovery (default: auto-detect origin/main, then main).
+          --target <path[:start-end]>   Optional, repeatable. Explicit production target path (or file:start-end) for test-only edits or scoped mutation.
+          --restore                     Optional. Allow NuGet restore during build (automatically enabled when packaging/props change).
+          --no-restore                  Optional. Explicitly pass --no-restore during build unless packaging/props require restore.
+          --verify-doc-packages         Optional. Pass --verify-packages to scripts/docs.py when docs are selected.
+          --known-failure <name>        Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
+          --mutation-output <dir>       Optional. Directory for retained Mutato logs, JSON, and HTML reports.
+          --mutation-timeout <seconds>  Optional. Per-invocation Mutato timeout in seconds (default: 180).
 
         Full options:
-          --verify-doc-packages     Optional. Pass --verify-packages to scripts/docs.py (queries NuGet for tagged versions).
-          --known-failure <name>    Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
+          --target <path[:start-end]>   Optional, repeatable. Explicit Core production target(s) for advisory Mutato check.
+          --verify-doc-packages         Optional. Pass --verify-packages to scripts/docs.py (queries NuGet for tagged versions).
+          --known-failure <name>        Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
+          --mutation-output <dir>       Optional. Directory for retained advisory Mutato logs, JSON, and HTML reports.
+          --mutation-timeout <seconds>  Optional. Per-invocation Mutato timeout in seconds (default: 180).
         """;
 
     private static CliParseResult ParseStandard(ReadOnlySpan<string> args)
@@ -127,6 +137,8 @@ public static class CliOptions
         var restore = false;
         var verifyDocPackages = false;
         var knownFailures = new List<string>();
+        string? mutationOutputDir = null;
+        int? mutationTimeoutSeconds = null;
         var outputFormat = ReportOutputFormat.Console;
         var explicitFormat = false;
         string? jsonPath = null;
@@ -138,6 +150,13 @@ public static class CliOptions
             {
                 if (outputError is not null)
                     return CliParseResult.Fail(outputError);
+                continue;
+            }
+
+            if (TryReadMutationOption(token, args, ref i, ref mutationOutputDir, ref mutationTimeoutSeconds, out var mutationError))
+            {
+                if (mutationError is not null)
+                    return CliParseResult.Fail(mutationError);
                 continue;
             }
 
@@ -210,7 +229,9 @@ public static class CliOptions
                 RepositoryRoot: string.IsNullOrWhiteSpace(repoRoot) ? null : repoRoot.Trim(),
                 Restore: restore,
                 VerifyDocPackages: verifyDocPackages,
-                KnownFailures: knownFailures),
+                KnownFailures: knownFailures,
+                MutationOutputDirectory: mutationOutputDir,
+                MutationTimeoutSeconds: mutationTimeoutSeconds),
             new ReportOutputOptions(outputFormat, jsonPath));
     }
 
@@ -219,6 +240,9 @@ public static class CliOptions
         string? repoRoot = null;
         var verifyDocPackages = false;
         var knownFailures = new List<string>();
+        var targets = new List<string>();
+        string? mutationOutputDir = null;
+        int? mutationTimeoutSeconds = null;
         var outputFormat = ReportOutputFormat.Console;
         var explicitFormat = false;
         string? jsonPath = null;
@@ -230,6 +254,23 @@ public static class CliOptions
             {
                 if (outputError is not null)
                     return CliParseResult.Fail(outputError);
+                continue;
+            }
+
+            if (TryReadMutationOption(token, args, ref i, ref mutationOutputDir, ref mutationTimeoutSeconds, out var mutationError))
+            {
+                if (mutationError is not null)
+                    return CliParseResult.Fail(mutationError);
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--target", out var targetValue, out var targetError))
+            {
+                if (targetError is not null)
+                    return CliParseResult.Fail(targetError);
+                if (string.IsNullOrWhiteSpace(targetValue))
+                    return CliParseResult.Fail("Option '--target' requires a non-empty production path.");
+                targets.Add(targetValue.Trim());
                 continue;
             }
 
@@ -267,7 +308,10 @@ public static class CliOptions
             new FullCommandOptions(
                 RepositoryRoot: string.IsNullOrWhiteSpace(repoRoot) ? null : repoRoot.Trim(),
                 VerifyDocPackages: verifyDocPackages,
-                KnownFailures: knownFailures),
+                KnownFailures: knownFailures,
+                Targets: targets,
+                MutationOutputDirectory: mutationOutputDir,
+                MutationTimeoutSeconds: mutationTimeoutSeconds),
             new ReportOutputOptions(outputFormat, jsonPath));
     }
 
@@ -346,6 +390,56 @@ public static class CliOptions
                 RepositoryRoot: string.IsNullOrWhiteSpace(repoRoot) ? null : repoRoot.Trim(),
                 Restore: restore),
             new ReportOutputOptions(outputFormat, jsonPath));
+    }
+
+    private static bool TryReadMutationOption(
+        string token,
+        ReadOnlySpan<string> args,
+        ref int index,
+        ref string? mutationOutputDir,
+        ref int? mutationTimeoutSeconds,
+        out string? error)
+    {
+        if (TryReadOptionValue(token, args, ref index, "--mutation-output", out var outValue, out var outError))
+        {
+            if (outError is not null)
+            {
+                error = outError;
+                return true;
+            }
+
+            if (string.IsNullOrWhiteSpace(outValue))
+            {
+                error = "Option '--mutation-output' requires a non-empty directory path.";
+                return true;
+            }
+
+            mutationOutputDir = outValue.Trim();
+            error = null;
+            return true;
+        }
+
+        if (TryReadOptionValue(token, args, ref index, "--mutation-timeout", out var timeoutValue, out var timeoutError))
+        {
+            if (timeoutError is not null)
+            {
+                error = timeoutError;
+                return true;
+            }
+
+            if (!int.TryParse(timeoutValue?.Trim(), System.Globalization.CultureInfo.InvariantCulture, out var seconds) || seconds <= 0)
+            {
+                error = "Option '--mutation-timeout' requires a positive integer number of seconds.";
+                return true;
+            }
+
+            mutationTimeoutSeconds = seconds;
+            error = null;
+            return true;
+        }
+
+        error = null;
+        return false;
     }
 
     private static bool TryReadOutputOption(

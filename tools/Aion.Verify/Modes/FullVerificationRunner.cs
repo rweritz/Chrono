@@ -1,21 +1,29 @@
 using System.Diagnostics;
 using Aion.Verify.Execution;
 using Aion.Verify.Models;
+using Aion.Verify.Selection;
 
 namespace Aion.Verify.Modes;
 
 public sealed record FullVerificationRequest(
     string RepositoryRoot,
     bool VerifyDocPackages,
-    IReadOnlyList<string> KnownFailures);
+    IReadOnlyList<string> KnownFailures,
+    IReadOnlyList<string>? ExplicitTargets = null,
+    string? MutationOutputDirectory = null,
+    TimeSpan? MutationTimeout = null);
 
 public sealed class FullVerificationRunner(
     IProcessRunner processRunner,
     IEnvironmentProbe environmentProbe,
-    IHostEnvironment hostEnvironment)
+    IHostEnvironment hostEnvironment,
+    IMutationCheckProvider? mutationCheckProvider = null,
+    IGitChangeCollector? gitChangeCollector = null)
 {
     private readonly VerificationCheckExecutor _executor = new(processRunner, hostEnvironment);
     private readonly IEnvironmentProbe _environmentProbe = environmentProbe ?? throw new ArgumentNullException(nameof(environmentProbe));
+    private readonly IMutationCheckProvider? _mutationCheckProvider = mutationCheckProvider;
+    private readonly IGitChangeCollector? _gitChangeCollector = gitChangeCollector;
 
     public async Task<VerificationReport> RunAsync(
         FullVerificationRequest request,
@@ -96,6 +104,41 @@ public sealed class FullVerificationRunner(
             verifyDocPackages: request.VerifyDocPackages,
             cancellationToken));
 
+        // 8. Advisory isolated Core mutation check (runs only after ordinary build/pack/test evidence is complete)
+        if (_mutationCheckProvider is not null)
+        {
+            var explicitTargets = request.ExplicitTargets ?? [];
+            IReadOnlyList<string> changedCoreFiles = [];
+            if (explicitTargets.Count == 0 && _gitChangeCollector is not null)
+            {
+                var changes = await _gitChangeCollector.CollectAsync(repoRoot, null, cancellationToken);
+                if (changes.IsMergeBaseVerified)
+                {
+                    changedCoreFiles = changes.AllChangedFiles
+                        .Where(f => f.StartsWith("src/Aion/", StringComparison.OrdinalIgnoreCase) &&
+                                    f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+                        .ToArray();
+                }
+            }
+
+            var hasCoreScope = explicitTargets.Count > 0 || changedCoreFiles.Count > 0;
+            var mutationChecks = await _mutationCheckProvider.RunAsync(
+                new MutationCheckRequest(
+                    RepositoryRoot: repoRoot,
+                    ChangedProductionFiles: changedCoreFiles,
+                    ExplicitTargets: explicitTargets,
+                    CoreChanged: hasCoreScope,
+                    GenericArithmeticChanged: false,
+                    TestOnlyChanges: false,
+                    CleanCoreTestBaseline: _executor.LastUnfilteredCoreTrx,
+                    KnownFailures: request.KnownFailures,
+                    OutputDirectory: request.MutationOutputDirectory,
+                    Timeout: request.MutationTimeout,
+                    IsAdvisoryFullMode: true),
+                cancellationToken);
+            checks.AddRange(mutationChecks);
+        }
+
         totalStopwatch.Stop();
         var (overall, exitCode) = ComputeOverallOutcome(checks);
 
@@ -122,8 +165,14 @@ public sealed class FullVerificationRunner(
             return (CheckOutcome.Fail, 1);
         if (checks.Any(c => c.Outcome == CheckOutcome.Blocked))
             return (CheckOutcome.Blocked, 1);
-        if (checks.Any(c => c.Outcome is CheckOutcome.Incomplete or CheckOutcome.Skipped or CheckOutcome.NotRun))
+        if (checks.Any(c => c.Outcome is CheckOutcome.Incomplete or CheckOutcome.Skipped))
             return (CheckOutcome.Incomplete, 1);
+        if (checks.Any(c => c.Outcome == CheckOutcome.NotRun &&
+                            !c.Name.StartsWith("mutation:", StringComparison.OrdinalIgnoreCase)))
+        {
+            return (CheckOutcome.Incomplete, 1);
+        }
+
         if (checks.Any(c => c.Outcome == CheckOutcome.Review))
             return (CheckOutcome.Review, 0);
         return (CheckOutcome.Pass, 0);

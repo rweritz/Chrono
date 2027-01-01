@@ -40,6 +40,11 @@ public class TrxReportParserTest
             Skipped: 1));
         parsed.FailedTests.Should().ContainSingle()
             .Which.Should().Contain("Sample.MathTest.Remove_Boundary");
+        parsed.TestNames.Should().Equal(
+            "Sample.MathTest.Add_Works(a: 1, b: 2)",
+            "Sample.MathTest.Add_Works(a: 3, b: 4)",
+            "Sample.MathTest.Remove_Boundary",
+            "Sample.MathTest.Pending_Case");
     }
 
     [Fact]

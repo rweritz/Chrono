@@ -1,4 +1,5 @@
 using Aion.Verify.Models;
+using Aion.Verify.Mutation;
 
 namespace Aion.Verify.Execution;
 
@@ -8,7 +9,13 @@ public sealed record MutationCheckRequest(
     IReadOnlyList<string> ExplicitTargets,
     bool CoreChanged,
     bool GenericArithmeticChanged,
-    bool TestOnlyChanges);
+    bool TestOnlyChanges,
+    TrxParseResult? CleanCoreTestBaseline = null,
+    IReadOnlyList<string>? KnownFailures = null,
+    string? OutputDirectory = null,
+    TimeSpan? Timeout = null,
+    bool IsAdvisoryFullMode = false,
+    IReadOnlyDictionary<string, IReadOnlyList<LineRange>>? ChangedLinesByFile = null);
 
 /// <summary>
 /// Extension seam for scoped mutation testing checks executed during <c>standard</c> verification.

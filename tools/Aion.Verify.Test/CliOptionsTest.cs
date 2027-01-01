@@ -200,4 +200,31 @@ public class CliOptionsTest
         var blankKnown = CliOptions.Parse(["full", "--known-failure", "   "]);
         blankKnown.Error.Should().Contain("--known-failure");
     }
+
+    [Fact]
+    public void Parse_ShouldAcceptMutationOptionsInStandardAndFullModes()
+    {
+        var standard = CliOptions.Parse([
+            "standard",
+            "--mutation-output", "artifacts/mut-out",
+            "--mutation-timeout", "120"
+        ]);
+        standard.Error.Should().BeNull();
+        standard.Standard!.MutationOutputDirectory.Should().Be("artifacts/mut-out");
+        standard.Standard.MutationTimeoutSeconds.Should().Be(120);
+
+        var full = CliOptions.Parse([
+            "full",
+            "--target", "src/Aion/Internal/Storage/SlotWindow.cs:115-129",
+            "--mutation-output=artifacts/full-mut",
+            "--mutation-timeout=180"
+        ]);
+        full.Error.Should().BeNull();
+        full.Full!.Targets.Should().Equal("src/Aion/Internal/Storage/SlotWindow.cs:115-129");
+        full.Full.MutationOutputDirectory.Should().Be("artifacts/full-mut");
+        full.Full.MutationTimeoutSeconds.Should().Be(180);
+
+        CliOptions.Parse(["standard", "--mutation-timeout", "0"]).Error.Should().Contain("--mutation-timeout");
+        CliOptions.Parse(["full", "--mutation-timeout", "abc"]).Error.Should().Contain("--mutation-timeout");
+    }
 }

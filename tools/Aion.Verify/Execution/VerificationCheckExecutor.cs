@@ -15,6 +15,8 @@ internal sealed class VerificationCheckExecutor(
     private readonly IProcessRunner _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
     private readonly IHostEnvironment _hostEnvironment = hostEnvironment ?? throw new ArgumentNullException(nameof(hostEnvironment));
 
+    public TrxParseResult? LastUnfilteredCoreTrx { get; private set; }
+
     public string? ResolvePythonCommand()
     {
         if (_hostEnvironment.FindExecutable("python") is not null)
@@ -581,6 +583,12 @@ internal sealed class VerificationCheckExecutor(
                     null,
                     $"TRX report could not be parsed: {ex.Message}",
                     ExtractTailDiagnostics(execution));
+            }
+
+            if (string.IsNullOrWhiteSpace(filter) &&
+                projectRelPath.Replace('\\', '/').Equals("tests/Aion.Test/Aion.Test.csproj", StringComparison.OrdinalIgnoreCase))
+            {
+                LastUnfilteredCoreTrx = parsed;
             }
 
             var counts = parsed.Counts;

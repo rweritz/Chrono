@@ -14,7 +14,8 @@ public sealed record TrxParseResult(
     TestCounts Counts,
     IReadOnlyList<string> FailedTests,
     string? SummaryOutcome,
-    IReadOnlyList<TrxFailedTest>? FailedTestEntries = null);
+    IReadOnlyList<TrxFailedTest>? FailedTestEntries = null,
+    IReadOnlyList<string>? TestNames = null);
 
 public static class TrxReportParser
 {
@@ -60,12 +61,17 @@ public static class TrxReportParser
 
         var failedTests = new List<string>();
         var failedTestEntries = new List<TrxFailedTest>();
+        var testNames = new List<string>();
         var skippedUnitResults = 0;
         var resultsElement = root.Element(ns + "Results");
         if (resultsElement is not null)
         {
             foreach (var result in resultsElement.Elements(ns + "UnitTestResult"))
             {
+                var testName = result.Attribute("testName")?.Value;
+                if (!string.IsNullOrWhiteSpace(testName))
+                    testNames.Add(testName);
+
                 var outcome = result.Attribute("outcome")?.Value;
                 if (IsSkippedOutcome(outcome))
                 {
@@ -76,7 +82,7 @@ public static class TrxReportParser
                 if (!IsFailureOutcome(outcome))
                     continue;
 
-                var testName = result.Attribute("testName")?.Value ?? "(unnamed test)";
+                var effectiveName = testName ?? "(unnamed test)";
                 var message = result
                     .Element(ns + "Output")
                     ?.Element(ns + "ErrorInfo")
@@ -92,7 +98,7 @@ public static class TrxReportParser
                         ?.Trim();
                 }
 
-                var entry = new TrxFailedTest(testName, string.IsNullOrEmpty(firstLine) ? null : firstLine);
+                var entry = new TrxFailedTest(effectiveName, string.IsNullOrEmpty(firstLine) ? null : firstLine);
                 failedTestEntries.Add(entry);
                 failedTests.Add(entry.DisplayText);
             }
@@ -106,7 +112,8 @@ public static class TrxReportParser
             new TestCounts(Discovered: total, Passed: passed, Failed: failed, Skipped: skipped),
             failedTests,
             summary?.Attribute("outcome")?.Value,
-            failedTestEntries);
+            failedTestEntries,
+            testNames);
     }
 
     private static int ReadInt(XElement element, string attributeName)
