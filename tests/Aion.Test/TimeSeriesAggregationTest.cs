@@ -85,7 +85,7 @@ public class TimeSeriesAggregationTest
 
         var result = TimeSeriesAggregation.Sum(slots, Granularity.Hour);
 
-        result.GetPoints().Should().Equal(
+        result.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(start, 3),
             new TimeSeriesPoint<int>(end, 9));
         result.TryGetValue(emptyBucket, out _).Should().BeFalse();

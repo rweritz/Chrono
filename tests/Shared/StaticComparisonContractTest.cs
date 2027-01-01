@@ -277,7 +277,7 @@ public sealed class StaticComparisonContractTest
 #if NODATIME
         const string secondText = "2026-10-25T01:00:00Z";
 #else
-        const string secondText = "2026-10-25T02:00:00.0000000+01:00";
+        const string secondText = "2026-10-25T01:00:00.0000000+00:00";
 #endif
         var failure = Fails(() => SeriesAssert.Equal(expected, actual), "1 differing instant.",
             $"value mismatch at {secondText}. Expected 2. Actual 3.");
@@ -348,10 +348,11 @@ public sealed class StaticComparisonContractTest
         utc[At(0)] = 1;
         otherBerlin[At(3)] = 9;
 
-        SeriesAssert.CalendarEqual(utc, Create<int>(Granularity.Day));
+        SeriesAssert.CalendarEqual(utc, Create<int>(Granularity.Day, zone: Zone.Utc));
+        Create<int>(zone: Zone.Utc).Should().HaveSameCalendarAs(utc);
         SeriesAssert.CalendarEqual(berlin, new ReadOnlyProjection<int>(otherBerlin, forbidReads: true));
         Fails(() => SeriesAssert.CalendarEqual(utc, berlin), "Time series calendar mismatch",
-            "Expected canonical UTC", "Actual Europe/Berlin");
+            "Expected UTC", "Actual Europe/Berlin");
         var otherVersion = new ReadOnlyProjection<int>(otherBerlin, version: "{context}", forbidReads: true);
         var failure = Fails(() => SeriesAssert.CalendarEqual(berlin, otherVersion),
             "Time series calendar mismatch", "version {context}");
@@ -387,7 +388,7 @@ public sealed class StaticComparisonContractTest
         public Granularity Granularity => series.Granularity;
         public TimeSeriesProfile Profile => series.Profile;
         public Zone? TimeZone => zoneHidden ? null : series.TimeZone;
-        public string? CalendarId => series.CalendarId;
+        public string CalendarId => series.CalendarId;
         public string? CalendarVersion => version ?? series.CalendarVersion;
         public int Count => series.Count;
         public Stamp MinDate => series.MinDate;
@@ -402,11 +403,11 @@ public sealed class StaticComparisonContractTest
         }
 
 #if NODATIME
-        public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() =>
+        public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() =>
 #else
-        public IEnumerable<TimeSeriesPoint<T>> GetPoints() =>
+        public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() =>
 #endif
-            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetPoints();
+            forbidReads ? throw new InvalidOperationException("Invalid inputs must be rejected before enumeration.") : series.GetUtcPoints();
     }
 
     private static TimeSeriesAssertionException Fails(Action assertion, params string[] fragments)

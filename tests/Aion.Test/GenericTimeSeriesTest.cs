@@ -14,7 +14,7 @@ public class GenericTimeSeriesTest
         series[start.AddHours(2).ToOffset(TimeSpan.FromHours(1))] = 3;
         series[start.AddHours(1)] = 2;
 
-        series.GetPoints().Select(point => point.Value).Should().Equal(1, 2, 3);
+        series.GetUtcPoints().Select(point => point.Value).Should().Equal(1, 2, 3);
 
         series.Clear();
         series[start.AddHours(-1)] = 4;
@@ -38,7 +38,7 @@ public class GenericTimeSeriesTest
         view.MinDate.Should().Be(first);
         view.MaxDate.Should().Be(last);
         view.TryGetValue(missing, out _).Should().BeFalse();
-        view.GetPoints().Select(point => point.Timestamp).Should().Equal(first, last);
+        view.GetUtcPoints().Select(point => point.Timestamp).Should().Equal(first, last);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class GenericTimeSeriesTest
             series[second].Should().Be(10);
             series[third].Should().Be(10);
             series.TryGetValue(end, out _).Should().BeFalse();
-            series.GetPoints().Select(point => point.Timestamp).Should().Equal(second, third);
+            series.GetUtcPoints().Select(point => point.Timestamp).Should().Equal(second, third);
         }
     }
 
@@ -99,7 +99,7 @@ public class GenericTimeSeriesTest
             series.TryGetValue(first, out _).Should().BeFalse();
             series.TryGetValue(end, out _).Should().BeFalse();
             series[after].Should().Be(99);
-            series.GetPoints().Select(point => point.Timestamp).Should().Equal(second, third, after);
+            series.GetUtcPoints().Select(point => point.Timestamp).Should().Equal(second, third, after);
         }
     }
 
@@ -164,7 +164,7 @@ public class GenericTimeSeriesTest
             series.MinDate.Should().Be(left);
             series.MaxDate.Should().Be(right);
             series.TryGetValue(missing, out _).Should().BeFalse();
-            series.GetPoints().Select(point => point.Timestamp).Should().Equal(left, first, last, right);
+            series.GetUtcPoints().Select(point => point.Timestamp).Should().Equal(left, first, last, right);
 
             series.Remove(left).Should().BeTrue();
             series.Remove(right).Should().BeTrue();
@@ -174,7 +174,7 @@ public class GenericTimeSeriesTest
 
             series.Clear();
             series.Count.Should().Be(0);
-            series.GetPoints().Should().BeEmpty();
+            series.GetUtcPoints().Should().BeEmpty();
             FluentActions.Invoking(() => _ = series.MinDate)
                 .Should().Throw<InvalidOperationException>();
         }

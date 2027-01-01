@@ -2,9 +2,9 @@
 
 An **observation** is a value at one UTC instant. A **gap** is the absence of an observation. A stored zero is an observation.
 
-A **regular grid** defines allowed timestamps using a granularity. Factory grids default to canonical UTC boundaries. A **series time zone** supplies the offset at each observation and the rules for local calendar boundaries. Through the hour, slots follow elapsed UTC time even when the displayed hour repeats or disappears. A **calendar grid** uses the actual boundary instants resolved in a named zone. Each position on the grid is a **slot**. An **irregular series** accepts arbitrary UTC instants with tick precision.
+A **regular grid** defines allowed timestamps using a granularity. Factory grids default to canonical UTC boundaries. Every series has a **series time zone**, which is UTC unless chosen. It supplies the offset at each observation and the rules for local calendar boundaries. Through the hour, slots follow elapsed UTC time even when the displayed hour repeats or disappears. A **calendar grid** uses the actual boundary instants resolved in a named zone. Each position on the grid is a **slot**. An **irregular series** accepts arbitrary UTC instants with tick precision.
 
-A **projection** reads the same observations as native local or UTC timestamps, NodaTime instants or zoned timestamps. Projection preserves bucket membership.
+A **projection** reads the same observations as UTC points or zoned points in either timestamp API. Projection preserves bucket membership.
 
 **Explicit-point bounds** are the earliest and latest present timestamps, exposed as `MinDate` and `MaxDate`. Coverage between them may contain gaps.
 

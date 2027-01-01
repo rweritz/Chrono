@@ -52,7 +52,7 @@ var spring = TimeSeriesGenerator.For<int>(Granularity.Hour).Constant(0)
 Console.WriteLine(spring.Count); // 23
 ```
 
-`NodaTimeSeriesGenerator` retains the supplied `DateTimeZone` and its rules. Input `Instant` values must fit UTC years 1 through 9999 and have exact 100-nanosecond precision. Month and year overloads use ISO calendar dates.
+`NodaTimeSeriesGenerator` retains the supplied zone rules. Zones equivalent to UTC normalize to `DateTimeZone.Utc`. Input `Instant` values must fit UTC years 1 through 9999 and have exact 100-nanosecond precision. Month and year overloads use ISO calendar dates.
 
 ## Exact instants and bounded stepwise values
 

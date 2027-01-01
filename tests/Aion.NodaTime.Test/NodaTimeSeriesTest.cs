@@ -24,12 +24,12 @@ public class NodaTimeSeriesTest
 
         series.MinDate.Should().Be(NodaConstants.BclEpoch);
         series.MaxDate.Should().Be(Instant.MaxValue.PlusNanoseconds(-99));
-        series.GetPoints().Should().Equal(instants.Select((at, i) => new NodaTimeSeriesPoint<int>(at, i)));
+        series.GetUtcPoints().Should().Equal(instants.Select((at, i) => new NodaTimeSeriesPoint<int>(at, i)));
         var native = series.ToDateTimeOffsetSeries();
         native.MinDate.Should().Be(DateTimeOffset.MinValue);
         native.MaxDate.Should().Be(DateTimeOffset.MaxValue);
         native[DateTimeOffset.UnixEpoch.AddTicks(-1)].Should().Be(3);
-        native.ToNodaTimeSeries().GetPoints().Should().Equal(series.GetPoints());
+        native.ToNodaTimeSeries().GetUtcPoints().Should().Equal(series.GetUtcPoints());
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class NodaTimeSeriesTest
             FluentActions.Invoking(() => series.SetSegment(invalid, _epoch + _hour, 9)).Should().Throw<ArgumentOutOfRangeException>();
             FluentActions.Invoking(() => series.SetSegment(_epoch, invalid, 9)).Should().Throw<ArgumentOutOfRangeException>();
         }
-        series.GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(_epoch, 8));
+        series.GetUtcPoints().Should().Equal(new NodaTimeSeriesPoint<int>(_epoch, 8));
         irregular.Count.Should().Be(0);
     }
 
@@ -96,14 +96,14 @@ public class NodaTimeSeriesTest
         right[_epoch] = 1.5m;
         right[_epoch + _hour] = -2m;
 
-        (left + right).GetPoints().Should().Equal(new NodaTimeSeriesPoint<decimal>(_epoch, 5.25m));
+        (left + right).GetUtcPoints().Should().Equal(new NodaTimeSeriesPoint<decimal>(_epoch, 5.25m));
         (left - right)[_epoch].Should().Be(2.25m);
         (left * right)[_epoch].Should().Be(5.625m);
         (left / right)[_epoch].Should().Be(2.5m);
         (left / right).Profile.Should().Be(TimeSeriesProfile.MemoryEfficient);
         (((left + 1m) * 2m - 1m) / 2m)[_epoch].Should().Be(4.25m);
         NodaTimeSeriesMath.Subtract(left, right, MissingValuePolicy.UnionWithZero)
-            .Select(point => point.Value).Should().Equal(1m, 2.25m, 2m);
+            .GetUtcPoints().Select(point => point.Value).Should().Equal(1m, 2.25m, 2m);
         FluentActions.Invoking(() => NodaTimeSeriesMath.Add(left, right, MissingValuePolicy.Throw))
             .Should().Throw<InvalidOperationException>();
         left[_epoch].Should().Be(3.75m);
@@ -117,7 +117,7 @@ public class NodaTimeSeriesTest
         series[Instant.FromUtc(1969, 12, 29, 0, 0)] = 3;
         series[_epoch] = 4;
         series[Instant.MaxValue.PlusNanoseconds(-99)] = 5;
-        series.Sum(Granularity.Week).GetPoints().Should().Equal(
+        series.Sum(Granularity.Week).GetUtcPoints().Should().Equal(
             new NodaTimeSeriesPoint<int>(Instant.FromUtc(1969, 12, 22, 0, 0), 2),
             new NodaTimeSeriesPoint<int>(Instant.FromUtc(1969, 12, 29, 0, 0), 7),
             new NodaTimeSeriesPoint<int>(Instant.FromUtc(9999, 12, 27, 0, 0), 5));
@@ -164,7 +164,7 @@ public class NodaTimeSeriesTest
         var right = source.Sum(Granularity.Day, DateTimeZone.ForOffset(offset));
         (left + right)[_epoch - Duration.FromSeconds(871)].Should().Be(8);
         var plan = left.CreateAggregationPlan(Granularity.Month);
-        right.Sum(plan).GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(_epoch - Duration.FromSeconds(871), 4));
+        right.Sum(plan).GetUtcPoints().Should().Equal(new NodaTimeSeriesPoint<int>(_epoch - Duration.FromSeconds(871), 4));
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public class NodaTimeSeriesTest
         input[_epoch] = 9;
         var expected = Instant.FromUtc(1969, 12, 31, 18, 15);
         var plan = input.CreateAggregationPlan(Granularity.Day, zone);
-        input.Resample(plan).GetPoints().Should().Equal(new NodaTimeSeriesPoint<int>(expected, 9));
+        input.Resample(plan).GetUtcPoints().Should().Equal(new NodaTimeSeriesPoint<int>(expected, 9));
         input.Resample(Granularity.Day, zone).CalendarId.Should().Be(zone.Id);
         input[_epoch.PlusTicks(1)] = 2;
         FluentActions.Invoking(() => input.Resample(Granularity.Day, zone)).Should().Throw<InvalidOperationException>();

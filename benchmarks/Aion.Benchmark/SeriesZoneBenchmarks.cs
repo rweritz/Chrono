@@ -93,7 +93,7 @@ public class SeriesZoneBenchmarks
     public double NodaInstant()
     {
         double total = 0;
-        foreach (var point in _noda.GetPoints())
+        foreach (var point in _noda.GetUtcPoints())
             total += point.Value;
         return total;
     }
@@ -120,7 +120,7 @@ public class SeriesZoneBenchmarks
     public long NativeBerlin()
     {
         long ticks = 0;
-        foreach (var point in _nativeBerlin.GetPoints())
+        foreach (var point in _nativeBerlin.GetZonedPoints())
             ticks += point.Timestamp.Offset.Ticks;
         return ticks;
     }

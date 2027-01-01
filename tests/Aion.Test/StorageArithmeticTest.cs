@@ -31,18 +31,18 @@ public class StorageArithmeticTest
         left.Remove(Hour(63));
         right.Remove(Hour(128 + shift));
 
-        var a = left.GetPoints().ToDictionary(p => p.Timestamp, p => p.Value);
-        var b = right.GetPoints().ToDictionary(p => p.Timestamp, p => p.Value);
+        var a = left.GetUtcPoints().ToDictionary(p => p.Timestamp, p => p.Value);
+        var b = right.GetUtcPoints().ToDictionary(p => p.Timestamp, p => p.Value);
         var union = TimeSeriesMath.Subtract(left, right, MissingValuePolicy.UnionWithZero);
         var intersection = TimeSeriesMath.Multiply(left, right);
 
-        union.GetPoints().Should().Equal(a.Keys.Union(b.Keys).Order().Select(t =>
+        union.GetUtcPoints().Should().Equal(a.Keys.Union(b.Keys).Order().Select(t =>
             new TimeSeriesPoint<int>(t, a.GetValueOrDefault(t) - b.GetValueOrDefault(t))));
         union.Count.Should().Be(a.Keys.Union(b.Keys).Count());
-        intersection.GetPoints().Should().Equal(a.Keys.Intersect(b.Keys).Order().Select(t =>
+        intersection.GetUtcPoints().Should().Equal(a.Keys.Intersect(b.Keys).Order().Select(t =>
             new TimeSeriesPoint<int>(t, a[t] * b[t])));
         intersection.Count.Should().Be(a.Keys.Intersect(b.Keys).Count());
-        TimeSeriesMath.Add(left, left, MissingValuePolicy.Throw).GetPoints().Should()
+        TimeSeriesMath.Add(left, left, MissingValuePolicy.Throw).GetUtcPoints().Should()
             .Equal(a.Select(p => new TimeSeriesPoint<int>(p.Key, 2 * p.Value)));
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(left, right, MissingValuePolicy.Throw));
     }
@@ -58,7 +58,7 @@ public class StorageArithmeticTest
         b[Hour(70)] = 3;
 
         var result = TimeSeriesMath.Divide(a, b);
-        result.GetPoints().Should().Equal(
+        result.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(Hour(-2), 6),
             new TimeSeriesPoint<int>(Hour(70), 9));
         result[Hour(70)] = 0;
@@ -97,7 +97,7 @@ public class StorageArithmeticTest
 
         var result = TimeSeriesMath.Subtract(a, b, MissingValuePolicy.Throw);
 
-        result.GetPoints().Should().Equal(times.Select((time, i) => new TimeSeriesPoint<int>(time, i + 1)));
+        result.GetUtcPoints().Should().Equal(times.Select((time, i) => new TimeSeriesPoint<int>(time, i + 1)));
     }
 
     [Fact]
@@ -108,10 +108,10 @@ public class StorageArithmeticTest
         b[Hour(-50)] = 2;
         b[Hour(73)] = 5;
         var expected = new[] { new TimeSeriesPoint<int>(Hour(-50), -2), new TimeSeriesPoint<int>(Hour(73), -5) };
-        TimeSeriesMath.Subtract(a, b, MissingValuePolicy.UnionWithZero).GetPoints().Should().Equal(expected);
+        TimeSeriesMath.Subtract(a, b, MissingValuePolicy.UnionWithZero).GetUtcPoints().Should().Equal(expected);
         a[Hour(-100)] = 9;
         a.Clear();
-        TimeSeriesMath.Subtract(a, b, MissingValuePolicy.UnionWithZero).GetPoints().Should().Equal(expected);
+        TimeSeriesMath.Subtract(a, b, MissingValuePolicy.UnionWithZero).GetUtcPoints().Should().Equal(expected);
         TimeSeriesMath.Add(a, b).Count.Should().Be(0);
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(a, b, MissingValuePolicy.Throw));
     }

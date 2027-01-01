@@ -24,7 +24,7 @@ public class SnapshotStorageTest
         native[epoch.AddHours(3099)] = 3;
         native.Optimize();
 
-        var expected = native.GetPoints().ToArray();
+        var expected = native.GetUtcPoints().ToArray();
         var noda = native.ToNodaTimeSeries();
         var roundTrip = noda.ToDateTimeOffsetSeries();
 
@@ -32,7 +32,7 @@ public class SnapshotStorageTest
         native.Remove(epoch.AddHours(128));
         native.SetSegment(epoch.AddHours(512), epoch.AddHours(1800), -2);
         native[epoch.AddHours(3099)] = 10;
-        noda.AsDateTimeOffsetSeries().GetPoints().Should().Equal(expected);
+        noda.AsDateTimeOffsetSeries().GetUtcPoints().Should().Equal(expected);
 
         noda[Instant.FromUnixTimeSeconds(60).FloorTo(Granularity.Hour)] = 200;
         noda.Remove(Instant.FromUnixTimeSeconds(3600));
@@ -44,7 +44,7 @@ public class SnapshotStorageTest
         native.Clear();
         noda.Clear();
         roundTrip.Profile.Should().Be(profile);
-        roundTrip.GetPoints().Should().Equal(expected);
+        roundTrip.GetUtcPoints().Should().Equal(expected);
         roundTrip[epoch.AddMinutes(1).FloorTo(Granularity.Hour)].Should().Be(0);
         roundTrip.TryGetValue(epoch.AddHours(3072), out _).Should().BeFalse();
     }

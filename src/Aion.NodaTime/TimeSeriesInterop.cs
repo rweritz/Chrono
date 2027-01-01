@@ -45,9 +45,7 @@ public static class TimeSeriesInterop
         if (source is TimeSeries<T> owner)
             return new(owner.Snapshot());
 
-        var zone = source.TimeZone ?? throw MissingRules();
-        var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, TimeZoneInfo.Utc)
-            ? null : new NativeCalendar(zone, source.CalendarVersion);
+        var calendar = source.TimeZone is { } zone ? new NativeCalendar(zone, source.CalendarVersion) : null;
         return new(Copy(source.Granularity, source.Profile, source.CalendarId, calendar,
             source.GetUtcPoints()));
     }
@@ -61,11 +59,9 @@ public static class TimeSeriesInterop
         if (source is NodaTimeSeries<T> series)
             return series.Source.Snapshot();
 
-        var zone = source.TimeZone ?? throw MissingRules();
-        var calendar = source.CalendarId is null && source.CalendarVersion is null && ReferenceEquals(zone, DateTimeZone.Utc)
-            ? null : new NodaCalendar(zone, source.CalendarVersion);
+        var calendar = source.TimeZone is { } zone ? new NodaCalendar(zone, source.CalendarVersion) : null;
         return Copy(source.Granularity, source.Profile, source.CalendarId, calendar,
-            source.GetPoints().Select(point =>
+            source.GetUtcPoints().Select(point =>
                 new TimeSeriesPoint<T>(InstantConversion.ToNative(point.Timestamp), point.Value)));
     }
 
@@ -73,12 +69,13 @@ public static class TimeSeriesInterop
         new("A third-party calendar requires a typed zone matching the declared identifier.");
 
     private static TimeSeries<T> Copy<T>(Granularity granularity, TimeSeriesProfile profile,
-        string? calendarId, SeriesCalendar? calendar, IEnumerable<TimeSeriesPoint<T>> points)
+        string calendarId, SeriesCalendar? calendar, IEnumerable<TimeSeriesPoint<T>> points)
         where T : struct, INumber<T>
     {
-        if (calendarId is not null && calendarId != calendar?.Id)
-            throw MissingRules();
         var copy = new TimeSeries<T>(granularity, profile, 0, calendar);
+        // Accept the supplied zone's ID or its canonical UTC identity.
+        if (calendarId != calendar?.Id && calendarId != copy.CalendarId)
+            throw MissingRules();
         DateTimeOffset? previous = null;
         foreach (var point in points)
         {
@@ -99,7 +96,7 @@ public static class TimeSeriesInterop
         IReadOnlyNodaTimeSeries<T> IViewOf<IReadOnlyNodaTimeSeries<T>>.Data => Source;
         public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
-        public string? CalendarId => Source.CalendarId;
+        public string CalendarId => Source.CalendarId;
         public string? CalendarVersion => Source.CalendarVersion;
         public int Count => Source.Count;
         public Instant MinDate => Source.MinDate;
@@ -107,7 +104,7 @@ public static class TimeSeriesInterop
         public T this[Instant timestamp] => Source[timestamp];
         public bool TryGetValue(Instant timestamp, out T value) => Source.TryGetValue(timestamp, out value);
         public DateTimeZone? TimeZone => Source.TimeZone;
-        public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => Source.GetPoints();
+        public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() => Source.GetUtcPoints();
         public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => Source.GetZonedPoints();
         public IEnumerable<T> GetValues() => Source.GetValues();
     }
@@ -119,7 +116,7 @@ public static class TimeSeriesInterop
         IReadOnlyTimeSeries<T> IViewOf<IReadOnlyTimeSeries<T>>.Data => Source;
         public Granularity Granularity => Source.Granularity;
         public TimeSeriesProfile Profile => Source.Profile;
-        public string? CalendarId => Source.CalendarId;
+        public string CalendarId => Source.CalendarId;
         public string? CalendarVersion => Source.CalendarVersion;
         public int Count => Source.Count;
         public DateTimeOffset MinDate => Source.MinDate;
@@ -127,7 +124,7 @@ public static class TimeSeriesInterop
         public T this[DateTimeOffset timestamp] => Source[timestamp];
         public bool TryGetValue(DateTimeOffset timestamp, out T value) => Source.TryGetValue(timestamp, out value);
         public TimeZoneInfo? TimeZone => Source.TimeZone;
-        public IEnumerable<TimeSeriesPoint<T>> GetPoints() => Source.GetPoints();
+        public IEnumerable<TimeSeriesPoint<T>> GetZonedPoints() => Source.GetZonedPoints();
         public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => Source.GetUtcPoints();
         public IEnumerable<T> GetValues() => Source.GetValues();
     }

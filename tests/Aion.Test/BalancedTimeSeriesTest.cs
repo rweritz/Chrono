@@ -26,7 +26,7 @@ public class BalancedTimeSeriesTest
         var compressed = adaptive.GetStatistics();
         compressed.ConstantBlocks.Should().Be(16);
         compressed.BufferBytes.Should().BeLessThan(contiguous.GetStatistics().BufferBytes);
-        adaptive.GetPoints().Should().Equal(contiguous.GetPoints());
+        adaptive.GetUtcPoints().Should().Equal(contiguous.GetUtcPoints());
         adaptive.TryGetValue(At(-1), out _).Should().BeFalse();
         adaptive.TryGetValue(At(0), out _).Should().BeFalse();
 
@@ -66,9 +66,9 @@ public class BalancedTimeSeriesTest
         stats.DictionaryBlocks.Should().Be(1);
         stats.DenseBlocks.Should().Be(1);
         actual.Optimize();
-        actual.GetPoints().Should().Equal(expected.GetPoints());
-        TimeSeriesMath.Add(actual, 3d).GetPoints().Should().Equal(TimeSeriesMath.Add(expected, 3d).GetPoints());
-        TimeSeriesMath.Add(actual, expected).GetPoints().Should().Equal(TimeSeriesMath.Add(expected, expected).GetPoints());
+        actual.GetUtcPoints().Should().Equal(expected.GetUtcPoints());
+        TimeSeriesMath.Add(actual, 3d).GetUtcPoints().Should().Equal(TimeSeriesMath.Add(expected, 3d).GetUtcPoints());
+        TimeSeriesMath.Add(actual, expected).GetUtcPoints().Should().Equal(TimeSeriesMath.Add(expected, expected).GetUtcPoints());
         foreach (var i in new[] { -42, 31, 65, 191 })
         {
             actual[At(i)].Should().Be(expected[At(i)]);
@@ -77,7 +77,7 @@ public class BalancedTimeSeriesTest
             expected[At(i)] = actual[At(i)] = 42;
         }
         actual.Optimize();
-        actual.GetPoints().Should().Equal(expected.GetPoints());
+        actual.GetUtcPoints().Should().Equal(expected.GetUtcPoints());
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class BalancedTimeSeriesTest
             actual.Optimize();
             actual.MinDate.Should().Be(expected.MinDate);
             actual.MaxDate.Should().Be(expected.MaxDate);
-            actual.GetPoints().Should().Equal(expected.GetPoints());
+            actual.GetUtcPoints().Should().Equal(expected.GetUtcPoints());
         }
     }
 
@@ -149,7 +149,7 @@ public class BalancedTimeSeriesTest
         var storage = series.GetStatistics();
         storage.ConstantBlocks.Should().Be(2);
         storage.AllocatedBlocks.Should().Be(32, "only the two occupied 16-block pages should be allocated");
-        series.GetPoints().Should().Equal(
+        series.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<double>(At(-10_000_000), 0),
             new TimeSeriesPoint<double>(At(10_000_000), 0));
         series.TryGetValue(At(0), out var missing).Should().BeFalse();
@@ -164,11 +164,11 @@ public class BalancedTimeSeriesTest
         series.Optimize();
         series.Count.Should().Be(0);
         series.GetStatistics().AllocatedBlocks.Should().Be(0);
-        series.GetPoints().Should().BeEmpty();
+        series.GetUtcPoints().Should().BeEmpty();
         Assert.Throws<InvalidOperationException>(() => series.MinDate);
         Assert.Throws<InvalidOperationException>(() => series.MaxDate);
         series[At(-1)] = 3;
-        series.GetPoints().Should().Equal(new TimeSeriesPoint<double>(At(-1), 3));
+        series.GetUtcPoints().Should().Equal(new TimeSeriesPoint<double>(At(-1), 3));
     }
 
     [Fact]
@@ -224,15 +224,15 @@ public class BalancedTimeSeriesTest
 
         var scaled = TimeSeriesMath.Multiply(left, 2d);
         scaled.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        scaled.GetPoints().Should().Equal(TimeSeriesMath.Multiply(a, 2d).GetPoints());
+        scaled.GetUtcPoints().Should().Equal(TimeSeriesMath.Multiply(a, 2d).GetUtcPoints());
         var intersection = TimeSeriesMath.Divide(left, right);
         intersection.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        intersection.GetPoints().Should().Equal(TimeSeriesMath.Divide(a, b).GetPoints());
+        intersection.GetUtcPoints().Should().Equal(TimeSeriesMath.Divide(a, b).GetUtcPoints());
         var union = TimeSeriesMath.Subtract(right, left, MissingValuePolicy.UnionWithZero);
         union.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        union.GetPoints().Should().Equal(TimeSeriesMath.Subtract(b, a, MissingValuePolicy.UnionWithZero).GetPoints());
+        union.GetUtcPoints().Should().Equal(TimeSeriesMath.Subtract(b, a, MissingValuePolicy.UnionWithZero).GetUtcPoints());
         Assert.Throws<InvalidOperationException>(() => TimeSeriesMath.Add(left, right, MissingValuePolicy.Throw));
-        TimeSeriesMath.Add(left, left, MissingValuePolicy.Throw).GetPoints().Should().Equal(scaled.GetPoints());
+        TimeSeriesMath.Add(left, left, MissingValuePolicy.Throw).GetUtcPoints().Should().Equal(scaled.GetUtcPoints());
 
         scaled[At(0)] = 99;
         intersection.Remove(At(0));
@@ -264,7 +264,7 @@ public class BalancedTimeSeriesTest
         right.SetSegment(At(-256), At(256), 3);
         var result = TimeSeriesMath.Add(left, right);
 
-        result.GetPoints().Should().Equal(Enumerable.Range(-256, 512).Select(i => new TimeSeriesPoint<double>(At(i), 7)));
+        result.GetUtcPoints().Should().Equal(Enumerable.Range(-256, 512).Select(i => new TimeSeriesPoint<double>(At(i), 7)));
     }
 
     [Theory]
@@ -284,11 +284,11 @@ public class BalancedTimeSeriesTest
         }
         var sum = TimeSeriesAggregation.Sum(actual, target);
         sum.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        sum.GetPoints().Should().Equal(TimeSeriesAggregation.Sum(expected, target).GetPoints());
-        TimeSeriesAggregation.Average(actual, target).GetPoints().Should()
-            .Equal(TimeSeriesAggregation.Average(expected, target).GetPoints());
-        TimeSeriesAggregation.Count(actual, target).GetPoints().Should()
-            .Equal(TimeSeriesAggregation.Count(expected, target).GetPoints());
+        sum.GetUtcPoints().Should().Equal(TimeSeriesAggregation.Sum(expected, target).GetUtcPoints());
+        TimeSeriesAggregation.Average(actual, target).GetUtcPoints().Should()
+            .Equal(TimeSeriesAggregation.Average(expected, target).GetUtcPoints());
+        TimeSeriesAggregation.Count(actual, target).GetUtcPoints().Should()
+            .Equal(TimeSeriesAggregation.Count(expected, target).GetUtcPoints());
     }
 
     [Fact]
@@ -299,7 +299,7 @@ public class BalancedTimeSeriesTest
         series[At(13)] = 6;
         var result = TimeSeriesAggregation.Resample(series, Granularity.Hour);
         result.Profile.Should().Be(TimeSeriesProfile.Balanced);
-        result.GetPoints().Should().Equal(
+        result.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<double>(At(-12), 4),
             new TimeSeriesPoint<double>(At(12), 6));
         series[At(15)] = 6;
@@ -320,7 +320,7 @@ public class BalancedTimeSeriesTest
         series.Remove(epoch.AddDays(12).FloorTo(Granularity.Month)).Should().BeTrue();
         series[epoch.AddMonths(2).AddDays(3).FloorTo(Granularity.Month)] = 2;
         var result = TimeSeriesAggregation.Sum(series, Granularity.Year);
-        result.GetPoints().Should().Equal(
+        result.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(epoch.AddYears(-1), 5),
             new TimeSeriesPoint<int>(epoch, 7));
     }
@@ -374,7 +374,7 @@ public class BalancedTimeSeriesTest
         right.Optimize();
         var output = TimeSeriesMath.Multiply(left, right);
         output.GetStatistics().RunLengthBlocks.Should().BePositive();
-        output.GetPoints().Should().Equal(Enumerable.Range(0, length).Select(i =>
+        output.GetUtcPoints().Should().Equal(Enumerable.Range(0, length).Select(i =>
             new TimeSeriesPoint<double>(At(i - 1200), (1 + i / 97) * (1 + i / 17))));
     }
 
@@ -386,7 +386,7 @@ public class BalancedTimeSeriesTest
         source[At(60000000)] = 20;
         var count = TimeSeriesAggregation.Count(source, Granularity.Hour);
         count.GetStatistics().AllocatedBlocks.Should().Be(32);
-        count.GetPoints().Should().Equal(
+        count.GetUtcPoints().Should().Equal(
             new TimeSeriesPoint<int>(At(-60000000), 1),
             new TimeSeriesPoint<int>(At(60000000), 1));
     }
@@ -449,7 +449,7 @@ public class BalancedTimeSeriesTest
         {
             result.Optimize();
             result.GetStatistics().ConstantBlocks.Should().Be(3);
-            result.GetPoints().Should().OnlyContain(point => point.Value == 0);
+            result.GetUtcPoints().Should().OnlyContain(point => point.Value == 0);
         }
         series[At(1)].Should().Be(2);
     }

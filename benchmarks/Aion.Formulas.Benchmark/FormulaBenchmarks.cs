@@ -31,8 +31,8 @@ public class FormulaBenchmarks
         var solar = _engine.Register(new FormulaBinding(Guid.NewGuid(), "solar", generation.Granularity, "kW"), generation);
         _inputs = new Dictionary<Guid, IEnumerable<TimeSeriesPoint<double>>>
         {
-            [load] = demand.GetPoints(),
-            [solar] = generation.GetPoints()
+            [load] = demand.GetUtcPoints(),
+            [solar] = generation.GetUtcPoints()
         };
         _formula = _engine.Compile(Expression);
     }

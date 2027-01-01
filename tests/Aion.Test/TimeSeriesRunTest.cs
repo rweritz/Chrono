@@ -98,7 +98,7 @@ public class TimeSeriesRunTest
         series.MinDate.Should().Be(Hour(7));
         series.MaxDate.Should().Be(Hour(7));
         series.RemoveSegment(Hour(7), Hour(10));
-        series.GetPoints().Should().BeEmpty();
+        series.GetUtcPoints().Should().BeEmpty();
     }
 
     [Theory]

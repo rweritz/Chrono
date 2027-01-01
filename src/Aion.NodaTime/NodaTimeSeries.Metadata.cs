@@ -37,7 +37,7 @@ public sealed class NodaTimeSeries<T, TMetadata>(IReadOnlyNodaTimeSeries<T> data
     /// <inheritdoc/>
     public DateTimeZone? TimeZone => Data.TimeZone;
     /// <inheritdoc/>
-    public string? CalendarId => Data.CalendarId;
+    public string CalendarId => Data.CalendarId;
     /// <inheritdoc/>
     public string? CalendarVersion => Data.CalendarVersion;
     /// <inheritdoc/>
@@ -51,7 +51,7 @@ public sealed class NodaTimeSeries<T, TMetadata>(IReadOnlyNodaTimeSeries<T> data
     /// <inheritdoc/>
     public bool TryGetValue(Instant timestamp, out T value) => Data.TryGetValue(timestamp, out value);
     /// <inheritdoc/>
-    public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => Data.GetPoints();
+    public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() => Data.GetUtcPoints();
     /// <inheritdoc/>
     public IEnumerable<ZonedTimeSeriesPoint<T>> GetZonedPoints() => Data.GetZonedPoints();
     /// <inheritdoc/>
@@ -73,11 +73,13 @@ public sealed class NodaTimeSeries<T, TMetadata>(IReadOnlyNodaTimeSeries<T> data
     public static NodaTimeSeries<T> operator /(NodaTimeSeries<T, TMetadata> left, NodaTimeSeries<T, TMetadata> right) =>
         left.Combine(right, new DivideOperator<T>());
 
+    private bool IsUtc => TimeZone is { } zone && NodaCalendar.HasUtcRules(zone);
+
     private NodaTimeSeries<T> Combine<TOp>(NodaTimeSeries<T, TMetadata> other, TOp op)
         where TOp : struct, INumericOperator<T> =>
         new(MetadataViews.Combine(
-            Storage(Data), Granularity, CalendarId, Points(this),
-            Storage(other.Data), other.Granularity, other.CalendarId, Points(other),
+            Storage(Data), Granularity, IsUtc, Points(this),
+            Storage(other.Data), other.Granularity, other.IsUtc, Points(other),
             static timestamp => InstantConversion.ToUtcTicks(timestamp), op));
 
     private static TimeSeries<T>? Storage(IReadOnlyNodaTimeSeries<T> source) =>
@@ -85,7 +87,7 @@ public sealed class NodaTimeSeries<T, TMetadata>(IReadOnlyNodaTimeSeries<T> data
 
     private static IEnumerable<(Instant, T)> Points(IReadOnlyNodaTimeSeries<T> series)
     {
-        foreach (var point in series.GetPoints())
+        foreach (var point in series.GetUtcPoints())
             yield return (point.Timestamp, point.Value);
     }
 }

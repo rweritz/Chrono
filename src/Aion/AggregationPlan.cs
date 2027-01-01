@@ -21,8 +21,8 @@ public sealed class AggregationPlan
     public DateTimeOffset? MaxDate { get; }
     /// <summary>Output granularity.</summary>
     public Granularity TargetGranularity { get; }
-    /// <summary>Provider zone identifier, or null for the canonical UTC grid.</summary>
-    public string? CalendarId => Calendar?.Id;
+    /// <summary>Target zone identifier, "UTC" for the canonical UTC grid.</summary>
+    public string CalendarId => Calendar?.Id ?? "UTC";
     /// <summary>Provider rule version when available.</summary>
     public string? CalendarVersion => Calendar?.Version;
 
@@ -42,7 +42,8 @@ public sealed class AggregationPlan
         MinDate = min;
         MaxDate = max;
         TargetGranularity = target;
-        Calendar = calendar ?? sourceCalendar;
+        // An omitted target inherits the source. Check explicit UTC for compatibility before normalizing it.
+        Calendar = SeriesCalendar.Normalize(calendar ?? sourceCalendar);
 
         if (Calendar is null || target <= Granularity.Hour || min is null)
         {

@@ -30,7 +30,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     /// <inheritdoc/>
     public TimeZoneInfo? TimeZone => Data.TimeZone;
     /// <inheritdoc/>
-    public string? CalendarId => Data.CalendarId;
+    public string CalendarId => Data.CalendarId;
     /// <inheritdoc/>
     public string? CalendarVersion => Data.CalendarVersion;
     /// <inheritdoc/>
@@ -44,7 +44,7 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     /// <inheritdoc/>
     public bool TryGetValue(DateTimeOffset timestamp, out T value) => Data.TryGetValue(timestamp, out value);
     /// <inheritdoc/>
-    public IEnumerable<TimeSeriesPoint<T>> GetPoints() => Data.GetPoints();
+    public IEnumerable<TimeSeriesPoint<T>> GetZonedPoints() => Data.GetZonedPoints();
     /// <inheritdoc/>
     public IEnumerable<TimeSeriesPoint<T>> GetUtcPoints() => Data.GetUtcPoints();
     /// <inheritdoc/>
@@ -66,16 +66,18 @@ public sealed class TimeSeries<T, TMetadata>(IReadOnlyTimeSeries<T> data, TMetad
     public static TimeSeries<T> operator /(TimeSeries<T, TMetadata> left, TimeSeries<T, TMetadata> right) =>
         left.Combine(right, new DivideOperator<T>());
 
+    private bool IsUtc => TimeZone is { } zone && zone.HasSameRules(TimeZoneInfo.Utc);
+
     private TimeSeries<T> Combine<TOp>(TimeSeries<T, TMetadata> other, TOp op)
         where TOp : struct, INumericOperator<T> =>
         MetadataViews.Combine(
-            MetadataViews.Unwrap(Data) as TimeSeries<T>, Granularity, CalendarId, Points(this),
-            MetadataViews.Unwrap(other.Data) as TimeSeries<T>, other.Granularity, other.CalendarId, Points(other),
+            MetadataViews.Unwrap(Data) as TimeSeries<T>, Granularity, IsUtc, Points(this),
+            MetadataViews.Unwrap(other.Data) as TimeSeries<T>, other.Granularity, other.IsUtc, Points(other),
             static timestamp => timestamp.UtcTicks, op);
 
     private static IEnumerable<(DateTimeOffset, T)> Points(IReadOnlyTimeSeries<T> series)
     {
-        foreach (var point in series.GetPoints())
+        foreach (var point in series.GetUtcPoints())
             yield return (point.Timestamp, point.Value);
     }
 }

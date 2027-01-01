@@ -15,3 +15,5 @@ An immutable plan resolves nominal wall-clock boundaries with a specific provide
 The enum migration to `Granularity` leaves the property `Period` and serialized enum member names unchanged. The native and companion packages ship together because the companion consumes internal methods. CI restores standalone consumers from the packed artifacts.
 
 [ADR 0005](0005-granularity-names.md) supersedes the decision to retain the property name in the next breaking release.
+
+[ADR 0007](0007-series-time-zone-and-point-reads.md) supersedes the unzoned default and the separate NodaTime zoned enumeration. Every series has a time zone, and both APIs read UTC or zoned points.

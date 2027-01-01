@@ -140,7 +140,7 @@ public static partial class TimeSeriesAssert
             () => series.Count,
             () => series.MinDate.UtcTicks,
             () => series.MaxDate.UtcTicks,
-            () => series.GetPoints().Select(point => point.Timestamp.UtcTicks),
+            () => series.GetUtcPoints().Select(point => point.Timestamp.UtcTicks),
             ticks => FormatTicks(ticks, calendar));
     }
 
@@ -148,13 +148,11 @@ public static partial class TimeSeriesAssert
         where T : struct, INumber<T>
     {
         rulesAvailable = true;
-        if (series is TimeSeries<T> concrete)
+        if (MetadataViews.Unwrap(series) is TimeSeries<T> concrete)
             return concrete.Calendar;
-        if (series.CalendarId is null)
-            return null;
         if (series.TimeZone is { } zone)
-            return new NativeCalendar(zone);
-        rulesAvailable = false;
+            return SeriesCalendar.Normalize(new NativeCalendar(zone));
+        rulesAvailable = series.CalendarId == "UTC";
         return null;
     }
 

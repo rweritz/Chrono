@@ -20,7 +20,7 @@ if (plan.SourceGranularity != readings.Granularity || plan.TargetGranularity != 
     totals.Granularity != plan.TargetGranularity || point.Timestamp.Date != date || point.Timestamp.Offset != Offset.FromHours(2) ||
     point.Timestamp.ToInstant() != start || totals.GetValues().Single() != 25 ||
     totals[start] != 25 || readings.Count(plan)[start] != 25 ||
-    totals.Sum(Granularity.Month).Single().Value != 25)
+    totals.Sum(Granularity.Month).GetUtcPoints().Single().Value != 25)
     throw new Exception("Unexpected NodaTime total.");
 
 var labeled = readings.WithMetadata(new { DeviceId = "Plant A/42", Unit = "kW" });

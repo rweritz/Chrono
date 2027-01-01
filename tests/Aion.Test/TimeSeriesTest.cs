@@ -96,7 +96,7 @@ public class TimeSeriesTest
 
         series.SetSegment(startInclusive.FloorTo(granularity), endExclusive.FloorTo(granularity), 7);
 
-        series.GetPoints().Should().Equal(expectedTimestamps.Select(timestamp => new TimeSeriesPoint<int>(timestamp, 7)));
+        series.GetUtcPoints().Should().Equal(expectedTimestamps.Select(timestamp => new TimeSeriesPoint<int>(timestamp, 7)));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class TimeSeriesTest
         series[t1] = 1.5m;
         series[t2] = 2.5m;
 
-        var points = series.GetPoints().ToArray();
+        var points = series.GetUtcPoints().ToArray();
         points.Length.Should().Be(2);
         points[0].Timestamp.Should().Be(t1);
         points[1].Timestamp.Should().Be(t2);

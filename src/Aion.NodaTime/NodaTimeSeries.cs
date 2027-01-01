@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using NodaTime;
@@ -7,7 +6,7 @@ using static Aion.NodaTime.InstantConversion;
 namespace Aion.NodaTime;
 
 /// <summary>Numeric observations at absolute instants with 100-nanosecond precision.</summary>
-public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<NodaTimeSeriesPoint<T>>
+public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>
     where T : struct, INumber<T>
 {
     internal NodaTimeSeries(TimeSeries<T> source) => Source = source;
@@ -18,7 +17,8 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     public static NodaTimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0) => new(TimeSeries<T>.Create(granularity, profile, capacity));
 
-    /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.</summary>
+    /// <summary>Uses elapsed UTC slots through the hour and strict local boundaries from half-days onward.
+    /// A null zone or a zone with UTC rules uses the canonical UTC grid.</summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
     public static NodaTimeSeries<T> Create(Granularity granularity, TimeSeriesProfile profile = TimeSeriesProfile.Performance,
         int capacity = 0, DateTimeZone? timeZone = null) =>
@@ -48,7 +48,7 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     /// <inheritdoc/>
     public DateTimeZone? TimeZone => NodaCalendar.ZoneFor(Source.Calendar);
     /// <inheritdoc/>
-    public string? CalendarId => Source.CalendarId;
+    public string CalendarId => Source.CalendarId;
     /// <inheritdoc/>
     public string? CalendarVersion => Source.CalendarVersion;
     /// <inheritdoc/>
@@ -92,7 +92,7 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
     public TimeSeriesStatistics GetStatistics() => Source.GetStatistics();
 
     /// <inheritdoc/>
-    public IEnumerable<NodaTimeSeriesPoint<T>> GetPoints() => GetPoints(Source);
+    public IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints() => GetUtcPoints(Source);
 
     /// <inheritdoc/>
     public IEnumerable<T> GetValues() => Source.GetValues();
@@ -131,7 +131,7 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
         }
     }
 
-    internal static IEnumerable<NodaTimeSeriesPoint<T>> GetPoints(TimeSeries<T> source) =>
+    internal static IEnumerable<NodaTimeSeriesPoint<T>> GetUtcPoints(TimeSeries<T> source) =>
         source.ProjectPoints<NodaTimeSeriesPoint<T>, InstantProjection>(default);
 
     private readonly struct InstantProjection : TimeSeries<T>.IPointProjection<NodaTimeSeriesPoint<T>>
@@ -166,11 +166,6 @@ public sealed class NodaTimeSeries<T> : IReadOnlyNodaTimeSeries<T>, IEnumerable<
         foreach (var run in runs)
             yield return new(ToInstant(run.StartInclusive), run.EndExclusive is { } end ? ToInstant(end) : null, run.Value);
     }
-
-    /// <summary>Enumerates observations in ascending order.</summary>
-    public IEnumerator<NodaTimeSeriesPoint<T>> GetEnumerator() => GetPoints().GetEnumerator();
-
-    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     /// <summary>Adds corresponding values on the intersection of the two series.</summary>
     public static NodaTimeSeries<T> operator +(NodaTimeSeries<T> left, NodaTimeSeries<T> right) =>
