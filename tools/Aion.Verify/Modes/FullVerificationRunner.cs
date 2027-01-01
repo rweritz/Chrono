@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Aion.Verify.Execution;
 using Aion.Verify.Models;
-using Aion.Verify.Selection;
 
 namespace Aion.Verify.Modes;
 
@@ -17,13 +16,11 @@ public sealed class FullVerificationRunner(
     IProcessRunner processRunner,
     IEnvironmentProbe environmentProbe,
     IHostEnvironment hostEnvironment,
-    IMutationCheckProvider? mutationCheckProvider = null,
-    IGitChangeCollector? gitChangeCollector = null)
+    IMutationCheckProvider? mutationCheckProvider = null)
 {
     private readonly VerificationCheckExecutor _executor = new(processRunner, hostEnvironment);
     private readonly IEnvironmentProbe _environmentProbe = environmentProbe ?? throw new ArgumentNullException(nameof(environmentProbe));
     private readonly IMutationCheckProvider? _mutationCheckProvider = mutationCheckProvider;
-    private readonly IGitChangeCollector? _gitChangeCollector = gitChangeCollector;
 
     public async Task<VerificationReport> RunAsync(
         FullVerificationRequest request,
@@ -104,37 +101,22 @@ public sealed class FullVerificationRunner(
             verifyDocPackages: request.VerifyDocPackages,
             cancellationToken));
 
-        // 8. Advisory isolated Core mutation checks (#176 Mutato / #177 Stryker.NET)
+        // 8. Advisory isolated Core mutation checks (diff-independent: never inspects git diff)
         if (_mutationCheckProvider is not null)
         {
             var explicitTargets = request.ExplicitTargets ?? [];
-            IReadOnlyList<string> changedCoreFiles = [];
-            if (explicitTargets.Count == 0 && _gitChangeCollector is not null)
-            {
-                var changes = await _gitChangeCollector.CollectAsync(repoRoot, null, cancellationToken);
-                if (changes.IsMergeBaseVerified)
-                {
-                    changedCoreFiles = changes.AllChangedFiles
-                        .Where(f => f.StartsWith("src/Aion/", StringComparison.OrdinalIgnoreCase) &&
-                                    f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
-                        .ToArray();
-                }
-            }
-
-            var hasCoreScope = explicitTargets.Count > 0 || changedCoreFiles.Count > 0;
             var mutationChecks = await _mutationCheckProvider.RunAsync(
                 new MutationCheckRequest(
                     RepositoryRoot: repoRoot,
-                    ChangedProductionFiles: changedCoreFiles,
+                    ChangedProductionFiles: [],
                     ExplicitTargets: explicitTargets,
-                    CoreChanged: hasCoreScope,
+                    CoreChanged: explicitTargets.Count > 0,
                     GenericArithmeticChanged: true,
                     TestOnlyChanges: false,
                     CleanCoreTestBaseline: _executor.LastUnfilteredCoreTrx,
                     KnownFailures: request.KnownFailures,
                     OutputDirectory: request.MutationOutputDirectory,
                     Timeout: request.MutationTimeout,
-                    IsAdvisoryFullMode: true,
                     IsFullMode: true,
                     BuildPassed: buildPassed),
                 cancellationToken);

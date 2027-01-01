@@ -27,7 +27,7 @@ public class StandardVerificationRunnerTest
             new StubEnvironmentProbe(),
             host,
             collector,
-            new PendingMutationCheckProvider());
+            new StubNotRunMutationCheckProvider());
 
         var report = await sut.RunAsync(new StandardVerificationRequest(
             RepositoryRoot: repo.Root,
@@ -87,7 +87,7 @@ public class StandardVerificationRunnerTest
             new StubEnvironmentProbe(),
             host,
             collector,
-            new PendingMutationCheckProvider());
+            new StubNotRunMutationCheckProvider());
 
         var report = await sut.RunAsync(new StandardVerificationRequest(
             RepositoryRoot: repo.Root,
@@ -130,7 +130,7 @@ public class StandardVerificationRunnerTest
             new StubEnvironmentProbe(),
             host,
             collector,
-            new PendingMutationCheckProvider());
+            new StubNotRunMutationCheckProvider());
 
         var report = await sut.RunAsync(new StandardVerificationRequest(
             RepositoryRoot: repo.Root,
@@ -159,7 +159,7 @@ public class StandardVerificationRunnerTest
             new StubEnvironmentProbe(),
             host,
             collector,
-            new PendingMutationCheckProvider());
+            new StubNotRunMutationCheckProvider());
 
         var report = await sut.RunAsync(new StandardVerificationRequest(
             RepositoryRoot: repo.Root,
@@ -194,7 +194,7 @@ public class StandardVerificationRunnerTest
             new StubEnvironmentProbe(),
             host,
             collector,
-            new PendingMutationCheckProvider());
+            new StubNotRunMutationCheckProvider());
 
         var report = await sut.RunAsync(new StandardVerificationRequest(
             RepositoryRoot: repo.Root,
@@ -233,7 +233,7 @@ public class StandardVerificationRunnerTest
             new StubEnvironmentProbe(),
             host,
             collector,
-            new PendingMutationCheckProvider());
+            new StubNotRunMutationCheckProvider());
 
         var report = await sut.RunAsync(new StandardVerificationRequest(
             RepositoryRoot: repo.Root,
@@ -297,7 +297,7 @@ public class StandardVerificationRunnerTest
             new StubEnvironmentProbe(),
             host,
             collector,
-            new PendingMutationCheckProvider());
+            new StubNotRunMutationCheckProvider());
 
         var report = await sut.RunAsync(new StandardVerificationRequest(
             RepositoryRoot: repo.Root,
@@ -325,7 +325,7 @@ public class StandardVerificationRunnerTest
         var probe = new StubEnvironmentProbe();
         var app = new VerifyApplication(
             new FocusedVerificationRunner(runner, probe),
-            new StandardVerificationRunner(runner, probe, host, collector, new PendingMutationCheckProvider()),
+            new StandardVerificationRunner(runner, probe, host, collector, new StubNotRunMutationCheckProvider()),
             new FullVerificationRunner(runner, probe, host),
             new ConsoleReportFormatter(),
             new JsonReportFormatter());
@@ -366,7 +366,7 @@ public class StandardVerificationRunnerTest
         var probe = new StubEnvironmentProbe();
         var app = new VerifyApplication(
             new FocusedVerificationRunner(runner, probe),
-            new StandardVerificationRunner(runner, probe, host, collector, new PendingMutationCheckProvider()),
+            new StandardVerificationRunner(runner, probe, host, collector, new StubNotRunMutationCheckProvider()),
             new FullVerificationRunner(runner, probe, host),
             new ConsoleReportFormatter(),
             new JsonReportFormatter());
@@ -431,6 +431,50 @@ public class StandardVerificationRunnerTest
         public string? FindExecutable(string name) => _executables.Contains(name) ? $"/usr/bin/{name}" : null;
 
         public string? GetEnvironmentVariable(string name) => envVars.GetValueOrDefault(name);
+    }
+
+    private sealed class StubNotRunMutationCheckProvider : IMutationCheckProvider
+    {
+        public Task<IReadOnlyList<CheckResult>> RunAsync(MutationCheckRequest request, CancellationToken cancellationToken = default)
+        {
+            var hasTargets = request.CoreChanged ||
+                request.ChangedProductionFiles.Count > 0 ||
+                request.ExplicitTargets.Count > 0 ||
+                request.TestOnlyChanges;
+
+            if (!hasTargets)
+                return Task.FromResult<IReadOnlyList<CheckResult>>([]);
+
+            var checks = new List<CheckResult>
+            {
+                new(
+                    Name: "mutation:mutato",
+                    Description: "Stub Mutato check",
+                    Outcome: CheckOutcome.NotRun,
+                    Elapsed: TimeSpan.Zero,
+                    Command: null,
+                    Counts: null,
+                    Summary: "Stub mutation check not run.",
+                    Details: [],
+                    SelectionReason: "Production or test target in scope.")
+            };
+
+            if (request.GenericArithmeticChanged)
+            {
+                checks.Add(new CheckResult(
+                    Name: "mutation:stryker",
+                    Description: "Stub Stryker check",
+                    Outcome: CheckOutcome.NotRun,
+                    Elapsed: TimeSpan.Zero,
+                    Command: null,
+                    Counts: null,
+                    Summary: "Stub Stryker check not run.",
+                    Details: [],
+                    SelectionReason: "Generic arithmetic target in scope."));
+            }
+
+            return Task.FromResult<IReadOnlyList<CheckResult>>(checks);
+        }
     }
 
     private sealed class SpyMutationCheckProvider : IMutationCheckProvider

@@ -111,9 +111,9 @@ dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard --format j
 | Option | Required | Description |
 | --- | --- | --- |
 | `--base <ref>` | No | Explicit Git base ref used to compute `<merge-base>..HEAD` (defaults to `origin/main`, then `main`). If the merge base cannot be verified, `standard` exits `1` with `Overall: INCOMPLETE`. |
-| `--target <path[:start[-end]]>` | No | Repeatable. Explicit production file, directory, or line-range target for test-only edits or scoped Core Mutato verification. |
-| `--mutation-output <dir>` | No | Directory to retain isolated Mutato logs, JSON, and HTML reports (defaults to `artifacts/verify-mutation/<run-id>`). |
-| `--mutation-timeout <seconds>` | No | Per-invocation Mutato timeout in seconds (default `180`, positive integer). |
+| `--target <path[:start[-end]\|:Symbol]>` | No | Repeatable. Explicit production file, directory, line-range, or `:Symbol` target for test-only edits or scoped Core Mutato and Stryker.NET verification. |
+| `--mutation-output <dir>` | No | Directory to retain isolated Mutato and Stryker.NET logs, JSON, and HTML reports (defaults to `artifacts/verify-mutation/<run-id>`). |
+| `--mutation-timeout <seconds>` | No | Per-invocation Mutato / Stryker.NET timeout in seconds (default `180`, positive integer). |
 | `--repo <path>` | No | Repository root (defaults to discovering `Aion.slnx` or `.git` upward). |
 | `--restore` / `--no-restore` | No | Control solution NuGet restore before Release build (`--restore` is default in `standard` mode). |
 | `--verify-doc-packages` | No | Pass `--verify-packages` to `python scripts/docs.py` when docs checks are selected. |
@@ -179,10 +179,11 @@ Example JSON structure (`schemaVersion: 1`):
     ]
   },
   "counts": { "discovered": 101, "passed": 101, "failed": 0, "skipped": 0, "knownFailures": 0, "suiteCount": 1 },
-  "outcomeCounts": { "PASS": 3, "FAIL": 0, "SKIPPED": 0, "BLOCKED": 0, "INCOMPLETE": 0, "NOT RUN": 1, "REVIEW": 0 },
+  "outcomeCounts": { "PASS": 3, "FAIL": 0, "SKIPPED": 0, "BLOCKED": 0, "INCOMPLETE": 0, "NOT RUN": 2, "REVIEW": 0 },
   "checks": [ ... ],
   "unresolvedChecks": [
-    { "name": "mutation:mutato", "outcome": "NOT RUN", "summary": "Pending Mutato 0.9.15 integration (#176); mutation survivors were not evaluated." }
+    { "name": "mutation:mutato", "outcome": "NOT RUN", "summary": "No changed Core files in src/Aion/ and no explicit --target; Mutato was not run." },
+    { "name": "mutation:stryker", "outcome": "NOT RUN", "summary": "No generic arithmetic files or spans in scope; Stryker.NET was not run." }
   ]
 }
 ```
@@ -238,9 +239,9 @@ dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll full \
 | `--repo <path>` | No | Repository root (defaults to discovering `Aion.slnx` or `.git` upward). |
 | `--verify-doc-packages` | No | Pass `--verify-packages` to `python scripts/docs.py`. |
 | `--known-failure <name>` | No | Repeatable. Marks matching failing test names (exact or method prefix) as `Known fail:` in the report while still keeping the check and overall verdict as `FAIL` (exit `1`). |
-| `--target <path[:start[-end]]>` | No | Repeatable. Optional Core production target(s) for the post-ordinary advisory `mutation:mutato` cross-check. |
-| `--mutation-output <dir>` | No | Directory to retain isolated Mutato logs, JSON, and HTML reports (defaults to `artifacts/verify-mutation/<run-id>`). |
-| `--mutation-timeout <seconds>` | No | Per-invocation Mutato timeout in seconds (default `180`, positive integer). |
+| `--target <path[:start[-end]\|:Symbol]>` | No | Repeatable. Optional Core production target(s) for the post-ordinary advisory `mutation:mutato` and `mutation:stryker` cross-checks (diff-independent; when omitted, `mutation:mutato` reports `NOT RUN` and `mutation:stryker` evaluates all four generic arithmetic operators in `NumericSpanOperations.cs`). |
+| `--mutation-output <dir>` | No | Directory to retain isolated Mutato and Stryker.NET logs, JSON, and HTML reports (defaults to `artifacts/verify-mutation/<run-id>`). |
+| `--mutation-timeout <seconds>` | No | Per-invocation Mutato / Stryker.NET timeout in seconds (default `180`, positive integer). |
 | `--json <path\|->` | No | Write a matching JSON report to `<path>` alongside console output, or `-` for stdout. |
 | `--format <console\|json>` | No | Select stdout report format (`console` default, or `json`). |
 | `-h`, `--help` | No | Print usage and available modes. |
@@ -274,7 +275,7 @@ Every check is recorded with an explicit outcome:
 | `BLOCKED` | Check could not run because a prerequisite failed (for example, `test` is `BLOCKED` when `build` fails so stale binaries are never reused). |
 | `INCOMPLETE` | Partial or unverifiable evidence (for example, skipped tests or a missing/unreadable TRX report). |
 | `NOT RUN` | Intentionally omitted from the selected mode's scope (for example, `unselected-checks` in `focused` mode). |
-| `REVIEW` | Advisory findings that require human judgment (such as surviving or uncovered Core mutations from `mutation:mutato`, without a mandatory mutation score threshold). |
+| `REVIEW` | Advisory findings that require human judgment (such as surviving or uncovered Core mutations from `mutation:mutato` or `mutation:stryker`, without a mandatory mutation score threshold). |
 
 Exit codes:
 
@@ -388,23 +389,21 @@ Passing those three names via `--known-failure` separates them under `Known fail
 - **Missing prerequisites**: Observed live for `lean-build`, `lean-vectors` (`lake`), `test:Aion.EntityFrameworkCore.PostgreSQL.Test` (`AION_TEST_POSTGRES`), and `postgres-example` (`AION_POSTGRES`), and covered deterministically in `tools/Aion.Verify.Test/FullVerificationRunnerTest.cs` for missing `lake`, missing PostgreSQL env vars, missing `PyYAML`, missing `bash`/unconfigured WSL `bash.exe`, and missing release tags.
 - **Failed check propagation**: Verified both live (failed `package-consumers`, test suites, and `docs` keep overall verdict `FAIL` / exit `1`) and in `FullVerificationRunnerTest` (failed `restore` or `build` blocks `pack`, all solution tests, and `postgres-example` with zero `--no-build` reuse; failed `lean-build` blocks `lean-vectors`; skipped or zero-discovered test runs never exit `0`).
 
-## Pilot boundary and follow-up work
+## Implemented verification capabilities
 
-The verification pilot (#151) ships six self-contained capabilities:
+The verification pilot (#151) ships all five CLI modes (`focused`, `standard`, `full`, `mutation`, and `weekly`) and both advisory CI workflows:
 
 1. **`focused` mode** (#171) — fast offline edit-loop verification with fresh Release build, TRX discovery verification, and structured reports.
 2. **Arithmetic behavior coverage audit** (#172) — documented coverage map for arithmetic edge cases and profiles.
 3. **Replayable FsCheck storage-history property tests** (#173) — independent-model verification across all nine regular storage profile pairs.
-4. **`full` mode** (#174) — complete local CI reproduction with explicit prerequisite blocking and baseline parity.
+4. **`full` mode** (#174) — complete, diff-independent local CI reproduction with explicit prerequisite blocking and baseline parity.
 5. **`standard` mode and agent workflow** (#175) — diff-aware scope selection from a verified merge base plus committed/staged/unstaged/untracked changes, automatic inclusion of dependent packages and ADR 0006 timestamp/assertion parity, explicit `--target` production paths for test-only edits, a repository-local `verify-aion` skill, and matching console/JSON reports.
-6. **Isolated Mutato Core mutation checks** (#176) — repository-local Mutato `0.9.15` in a disposable staged workspace (max 2 workers, 180s timeout, delegating-wrapper targeting, clean Release TRX test identity verification, structured console/JSON metrics, and retained logs/JSON/HTML reports; see [Mutato verification](mutato-verification.md)).
+6. **Isolated Mutato Core mutation checks** (#176) — repository-local Mutato `0.9.15` in a disposable staged workspace (max 2 workers, 180s timeout, delegating-wrapper targeting, `:Symbol` and `:start-end` targeting, clean Release TRX test identity verification, structured console/JSON metrics, and retained logs/JSON/HTML reports; see [Mutato verification](mutato-verification.md)).
+7. **Scoped Stryker.NET generic arithmetic cross-check** (#177) — repository-local Stryker.NET `5.2.0` fallback for generic arithmetic operators in `NumericSpanOperations.cs` and their delegating wrappers, wired into `standard`, `mutation`, `weekly`, and `full` modes through `IMutationCheckProvider` (see [Stryker.NET arithmetic cross-check](stryker-arithmetic-verification.md)).
+8. **Advisory PR mutation workflow (`mutation` mode)** (#178) — standalone read-only workflow (`.github/workflows/mutation-advisory.yml`) backed by `Aion.Verify mutation` with bounded timeouts, Markdown `$GITHUB_STEP_SUMMARY` reports, and uploaded evidence bundles (see [Advisory mutation CI](advisory-mutation-ci.md)).
+9. **Scheduled weekly verification rotation (`weekly` mode)** (#179) — deterministic 4-slice weekly rotation (`.github/workflows/weekly-verification.yml`) backed by `Aion.Verify weekly` running expanded bounded FsCheck property samples with preserved replay seeds alongside isolated Mutato and Stryker.NET checks (see [Weekly verification review](weekly-verification-review.md)).
 
-The following capabilities remain sequenced follow-ups:
-
-1. **Scoped Stryker.NET fallback integration** (#177) — repository-local Stryker.NET `5.2.0` fallback for generic arithmetic and formula behavior where Mutato operators do not apply, plugged into `IMutationCheckProvider`.
-2. **Advisory CI automation and evidence-driven expansion** — a separate read-only PR job with downloadable reports and weekly expanded property samples, plus selective property/Lean expansion guided by observed defects.
-
-**CI authority**: Existing GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/docs.yml`) remain **unconditional for every PR scenario** now and after follow-up modes ship. `Aion.Verify` never relaxes, replaces, or conditionally skips required CI merge checks.
+**CI authority**: Existing GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/docs.yml`) remain **unconditional for every PR scenario**. `Aion.Verify` never relaxes, replaces, or conditionally skips required CI merge checks, and advisory mutation/weekly checks enforce no mandatory mutation score threshold.
 
 ## Troubleshooting
 

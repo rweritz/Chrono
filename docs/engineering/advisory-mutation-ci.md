@@ -10,7 +10,7 @@ Aion publishes advisory mutation testing results for pull requests through a ded
 | Triggers | `pull_request` (`branches: [main]`) and `workflow_dispatch` (`base_ref`, `targets`) | Runs automatically on PRs targeting `main` and allows maintainers to run targeted manual trials. |
 | Permissions | `contents: read` (workflow-level) | Read-only token; no PR comments, status writes, or secret access. |
 | Checkout | `fetch-depth: 0`, `persist-credentials: false` | Full history ensures `git merge-base` is verifiable; unverified merge bases report `INCOMPLETE` instead of silently passing. |
-| Artifact isolation | `artifacts/advisory-mutation` + disposable `artifacts/verify-mutation-stage` | Never touches `artifacts/packages` or shared build outputs. |
+| Artifact isolation | `artifacts/mutation-advisory` + disposable `artifacts/verify-mutation-stage` | Never touches `artifacts/packages` or shared build outputs. |
 | Merge gating | None (no score threshold) | Survivors and uncovered sites are reported as `REVIEW`; failures emit a non-blocking workflow warning while preserving evidence. |
 
 ## Timeout and worker budget
@@ -38,28 +38,28 @@ dotnet build tools/Aion.Verify/Aion.Verify.csproj -c Release
 # Diff-scoped advisory run against origin/main
 dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll mutation \
   --base origin/main \
-  --mutation-output artifacts/advisory-mutation \
+  --mutation-output artifacts/mutation-advisory \
   --mutation-timeout 180 \
-  --json artifacts/advisory-mutation/verify-report.json \
-  --summary artifacts/advisory-mutation/summary.md
+  --json artifacts/mutation-advisory/verify-report.json \
+  --summary artifacts/mutation-advisory/summary.md
 ```
 
-For test-only changes or targeted checks, pass one or more `--target <path[:start[-end]]>` flags:
+For test-only changes or targeted checks, pass one or more `--target <path[:start[-end]|:Symbol]>` flags:
 
 ```bash
 # Core storage slice (Mutato only; Stryker.NET reports NOT RUN)
 dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll mutation \
   --base origin/main \
   --target src/Aion/Internal/Storage/SlotWindow.cs:115-129 \
-  --mutation-output artifacts/advisory-mutation \
-  --summary artifacts/advisory-mutation/summary.md
+  --mutation-output artifacts/mutation-advisory \
+  --summary artifacts/mutation-advisory/summary.md
 
 # Generic arithmetic slice (Mutato + Stryker.NET cross-check)
 dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll mutation \
   --base origin/main \
   --target src/Aion/Internal/Operations/NumericSpanOperations.cs:14-19 \
-  --mutation-output artifacts/advisory-mutation \
-  --summary artifacts/advisory-mutation/summary.md
+  --mutation-output artifacts/mutation-advisory \
+  --summary artifacts/mutation-advisory/summary.md
 ```
 
 ### How scoping works
@@ -91,12 +91,13 @@ Every failure mode is surfaced explicitly in console output, `verify-report.json
 
 ## Uploaded artifact layout
 
-Every workflow run uploads `advisory-mutation-run-<run_id>-attempt-<attempt>` (retained for 14 days) with all available evidence:
+Every workflow run uploads `advisory-mutation-evidence` (retained for 14 days) with all available evidence:
 
 ```text
-artifacts/advisory-mutation/
+artifacts/mutation-advisory/
 ├── summary.md                        # Markdown summary published to $GITHUB_STEP_SUMMARY
 ├── verify-report.json                # Machine-readable Aion.Verify report (schemaVersion: 1)
+├── aion-verify-console.log           # Full Aion.Verify console output
 ├── baseline/
 │   ├── build.log                     # Isolated Release build log
 │   ├── test.log                      # Isolated Release VSTest console log

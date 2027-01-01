@@ -29,35 +29,6 @@ public sealed class StrykerArithmeticCheckRunner(
     public const string ToolVersion = "5.2.0";
     public static readonly TimeSpan DefaultInvocationTimeout = TimeSpan.FromSeconds(180);
 
-    private static readonly string[] RequiredRootFiles =
-    [
-        "Directory.Build.props",
-        "Directory.Packages.props",
-        "global.json",
-        "README.md",
-        "nuget.config",
-        "NuGet.Config"
-    ];
-
-    private static readonly string[] RequiredDirectories =
-    [
-        ".config",
-        "src/Aion",
-        "src/Aion.Assertions",
-        "tests/Aion.Test",
-        "tests/Shared",
-        "verification/vectors"
-    ];
-
-    private static readonly HashSet<string> ExcludedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "bin",
-        "obj",
-        "TestResults",
-        "StrykerOutput",
-        ".git"
-    };
-
     private readonly IProcessRunner _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
     private readonly TimeSpan _invocationTimeout = invocationTimeout ?? DefaultInvocationTimeout;
     private readonly int _maxConcurrency = Math.Clamp(maxConcurrency, 1, 2);
@@ -163,7 +134,7 @@ public sealed class StrykerArithmeticCheckRunner(
 
         try
         {
-            PrepareIsolatedWorkspace(repoRoot, workspaceDir);
+            IsolatedWorkspaceStager.StageCoreWorkspace(repoRoot, workspaceDir);
 
             var isolatedTestDir = Path.Combine(workspaceDir, "tests", "Aion.Test");
 
@@ -271,7 +242,7 @@ public sealed class StrykerArithmeticCheckRunner(
 
             // 5. Clean Stryker build outputs inside the isolated workspace and collect a clean
             // Release VSTest TRX baseline for exact discovery and [Theory] row-multiplicity reconciliation.
-            CleanWorkspaceBuildOutputs(workspaceDir);
+            IsolatedWorkspaceStager.CleanBuildOutputs(workspaceDir);
 
             var trxArgs = new[]
             {
@@ -358,7 +329,7 @@ public sealed class StrykerArithmeticCheckRunner(
         }
         finally
         {
-            TryDeleteDirectory(workspaceDir);
+            IsolatedWorkspaceStager.TryDeleteDirectory(workspaceDir);
         }
     }
 
@@ -492,43 +463,6 @@ public sealed class StrykerArithmeticCheckRunner(
             details);
     }
 
-    private static void PrepareIsolatedWorkspace(string repoRoot, string workspaceDir)
-    {
-        foreach (var file in RequiredRootFiles)
-        {
-            var source = Path.Combine(repoRoot, file);
-            if (File.Exists(source))
-                File.Copy(source, Path.Combine(workspaceDir, file), overwrite: true);
-        }
-
-        foreach (var relativeDir in RequiredDirectories)
-        {
-            var sourceDir = Path.Combine(repoRoot, relativeDir.Replace('/', Path.DirectorySeparatorChar));
-            if (!Directory.Exists(sourceDir))
-                continue;
-
-            var destinationDir = Path.Combine(workspaceDir, relativeDir.Replace('/', Path.DirectorySeparatorChar));
-            CopyDirectoryFiltered(sourceDir, destinationDir);
-        }
-    }
-
-    private static void CopyDirectoryFiltered(string sourceDir, string destinationDir)
-    {
-        Directory.CreateDirectory(destinationDir);
-
-        foreach (var file in Directory.GetFiles(sourceDir))
-            File.Copy(file, Path.Combine(destinationDir, Path.GetFileName(file)), overwrite: true);
-
-        foreach (var subDir in Directory.GetDirectories(sourceDir))
-        {
-            var name = Path.GetFileName(subDir);
-            if (ExcludedDirectoryNames.Contains(name))
-                continue;
-
-            CopyDirectoryFiltered(subDir, Path.Combine(destinationDir, name));
-        }
-    }
-
     private static IReadOnlyList<string> BuildProbeDetails(ProcessExecutionResult probe)
     {
         var lines = new List<string>();
@@ -539,136 +473,5 @@ public sealed class StrykerArithmeticCheckRunner(
         if (lines.Count == 0)
             lines.Add($"dotnet tool run dotnet-stryker exited with code {probe.Command.ExitCode}.");
         return lines;
-    }
-
-    private static void CleanWorkspaceBuildOutputs(string workspaceDir)
-    {
-        foreach (var relativeDir in RequiredDirectories)
-        {
-            var root = Path.Combine(workspaceDir, relativeDir.Replace('/', Path.DirectorySeparatorChar));
-            if (!Directory.Exists(root))
-                continue;
-
-            foreach (var dirName in new[] { "bin", "obj", "TestResults", "StrykerOutput" })
-                TryDeleteDirectory(Path.Combine(root, dirName));
-        }
-    }
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch
-        {
-            // Best-effort cleanup of disposable workspace; never mask the verification result.
-        }
-    }
-}
-
-/// <summary>
-/// Default mutation check provider combining the pending Mutato 0.9.15 placeholder (#176)
-/// with the live isolated Stryker.NET 5.2.0 generic arithmetic cross-check (#177).
-/// </summary>
-public sealed class AionMutationCheckProvider(StrykerArithmeticCheckRunner strykerRunner) : IMutationCheckProvider
-{
-    private readonly StrykerArithmeticCheckRunner _strykerRunner =
-        strykerRunner ?? throw new ArgumentNullException(nameof(strykerRunner));
-
-    public async Task<IReadOnlyList<CheckResult>> RunAsync(
-        MutationCheckRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var checks = new List<CheckResult>();
-
-        if (request.IsFullMode || request.IsAdvisoryFullMode)
-        {
-            if (!request.BuildPassed)
-            {
-                checks.Add(new CheckResult(
-                    Name: "mutation:stryker",
-                    Description: "Advisory Stryker.NET 5.2.0 generic arithmetic cross-check",
-                    Outcome: CheckOutcome.Skipped,
-                    Elapsed: TimeSpan.Zero,
-                    Command: null,
-                    Counts: null,
-                    Summary: "Skipped advisory Stryker.NET cross-check because solution build failed.",
-                    Details: [],
-                    SelectionReason: "Full mode advisory generic arithmetic cross-check."));
-                return checks;
-            }
-
-            checks.Add(await _strykerRunner.RunAsync(
-                new StrykerArithmeticRequest(
-                    RepositoryRoot: request.RepositoryRoot,
-                    CandidatePaths: [],
-                    IncludeAllOperators: true,
-                    SelectionReason: "Full mode advisory generic arithmetic cross-check across all NumericSpanOperations operators."),
-                cancellationToken));
-            return checks;
-        }
-
-        var hasMutationTargets = request.CoreChanged ||
-            request.ChangedProductionFiles.Count > 0 ||
-            request.ExplicitTargets.Count > 0 ||
-            request.TestOnlyChanges;
-
-        if (!hasMutationTargets)
-            return checks;
-
-        // Keep mutation:mutato untouched as pending (#176) so parallel Mutato integration merges cleanly.
-        var mutatoReason = request.ExplicitTargets.Count > 0
-            ? $"Explicit production target(s) specified for scoped mutation verification: {string.Join(", ", request.ExplicitTargets)}."
-            : request.TestOnlyChanges
-                ? "Test-only change; scoped mutation verification requires --target <production-path> once #176 lands."
-                : "Production code changed; scoped Mutato mutation verification applies.";
-
-        checks.Add(new CheckResult(
-            Name: "mutation:mutato",
-            Description: "Scoped Mutato 0.9.15 mutation check (pending #176)",
-            Outcome: CheckOutcome.NotRun,
-            Elapsed: TimeSpan.Zero,
-            Command: null,
-            Counts: null,
-            Summary: "Pending Mutato 0.9.15 integration (#176); mutation survivors were not evaluated.",
-            Details: ["Tracked in #176; plug in via IMutationCheckProvider."],
-            SelectionReason: mutatoReason));
-
-        if (!request.GenericArithmeticChanged)
-            return checks;
-
-        if (!request.BuildPassed)
-        {
-            checks.Add(new CheckResult(
-                Name: "mutation:stryker",
-                Description: "Advisory Stryker.NET 5.2.0 generic arithmetic cross-check",
-                Outcome: CheckOutcome.Skipped,
-                Elapsed: TimeSpan.Zero,
-                Command: null,
-                Counts: null,
-                Summary: "Skipped Stryker.NET generic arithmetic cross-check because solution build failed.",
-                Details: [],
-                SelectionReason: "Generic arithmetic or delegating wrapper changed."));
-            return checks;
-        }
-
-        var candidates = request.ExplicitTargets
-            .Concat(request.ChangedProductionFiles)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-        checks.Add(await _strykerRunner.RunAsync(
-            new StrykerArithmeticRequest(
-                RepositoryRoot: request.RepositoryRoot,
-                CandidatePaths: candidates,
-                IncludeAllOperators: false,
-                SelectionReason: "Generic arithmetic operator or delegating wrapper changed/targeted."),
-            cancellationToken));
-
-        return checks;
     }
 }

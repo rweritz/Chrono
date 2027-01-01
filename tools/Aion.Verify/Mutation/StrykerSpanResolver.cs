@@ -30,7 +30,7 @@ public static partial class StrykerSpanResolver
     public const string NumericSpanOperationsCoreRelativePath = "Internal/Operations/NumericSpanOperations.cs";
     public const string NumericSpanOperationsRepoRelativePath = "src/Aion/Internal/Operations/NumericSpanOperations.cs";
 
-    private static readonly string[] CanonicalOperatorNames =
+    private static readonly string[] _canonicalOperatorNames =
     [
         "AddOperator<T>",
         "SubtractOperator<T>",
@@ -38,7 +38,7 @@ public static partial class StrykerSpanResolver
         "DivideOperator<T>"
     ];
 
-    private static readonly HashSet<string> DirectArithmeticFileNames = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> _directArithmeticFileNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "NumericSpanOperations.cs",
         "SortedArrayMath.cs",
@@ -47,7 +47,7 @@ public static partial class StrykerSpanResolver
         "SlotWindow.cs"
     };
 
-    private static readonly Dictionary<string, string> WrapperDescriptions = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> _wrapperDescriptions = new(StringComparer.OrdinalIgnoreCase)
     {
         ["src/Aion/TimeSeriesMath.cs"] = "TimeSeriesMath delegating wrappers",
         ["src/Aion/TimeSeries.cs"] = "TimeSeries arithmetic operators and Combine/Transform dispatch",
@@ -56,6 +56,31 @@ public static partial class StrykerSpanResolver
         ["src/Aion.NodaTime/NodaTimeSeries.cs"] = "NodaTimeSeries arithmetic operator wrappers",
         ["src/Aion.NodaTime/NodaTimeSeries.Metadata.cs"] = "Named NodaTimeSeries arithmetic operator wrappers"
     };
+
+    public static IReadOnlyList<string> ExpandCandidatesWithChangedLines(
+        IReadOnlyList<string> productionTargets,
+        IReadOnlyDictionary<string, IReadOnlyList<LineRange>>? changedLinesByFile)
+    {
+        if (changedLinesByFile is null || changedLinesByFile.Count == 0)
+            return productionTargets;
+
+        var expanded = new List<string>();
+        foreach (var path in productionTargets)
+        {
+            var normalized = GitChangeCollector.NormalizeRepoPath(path);
+            if (changedLinesByFile.TryGetValue(normalized, out var ranges) && ranges.Count > 0)
+            {
+                foreach (var range in ranges)
+                    expanded.Add($"{normalized}:{range.Start}-{range.End}");
+            }
+            else
+            {
+                expanded.Add(normalized);
+            }
+        }
+
+        return expanded;
+    }
 
     public static StrykerArithmeticScope Resolve(
         string repositoryRoot,
@@ -80,7 +105,7 @@ public static partial class StrykerSpanResolver
             if (normalizedPath.Length == 0)
                 continue;
 
-            if (WrapperDescriptions.TryGetValue(normalizedPath, out var wrapperDesc))
+            if (_wrapperDescriptions.TryGetValue(normalizedPath, out var wrapperDesc))
             {
                 AddUnique(triggers, normalizedPath);
                 if (operatorFilter is not null)
@@ -126,8 +151,8 @@ public static partial class StrykerSpanResolver
         }
 
         var operatorNames = includeAllFromTrigger || numericOpsLineRanges.Count > 0
-            ? CanonicalOperatorNames
-            : CanonicalOperatorNames.Where(op => MatchesRequestedOperator(op, requestedOperators)).ToArray();
+            ? _canonicalOperatorNames
+            : _canonicalOperatorNames.Where(op => MatchesRequestedOperator(op, requestedOperators)).ToArray();
 
         if (operatorNames.Length == 0)
         {
@@ -188,7 +213,7 @@ public static partial class StrykerSpanResolver
             return false;
 
         var (normalized, _, _) = SplitPathAndFilter(path);
-        return WrapperDescriptions.ContainsKey(normalized) || IsDirectArithmeticPath(normalized);
+        return _wrapperDescriptions.ContainsKey(normalized) || IsDirectArithmeticPath(normalized);
     }
 
     private static bool IsDirectArithmeticPath(string normalizedPath)
@@ -204,7 +229,7 @@ public static partial class StrykerSpanResolver
             return false;
 
         var fileName = Path.GetFileName(normalizedPath);
-        return DirectArithmeticFileNames.Contains(fileName);
+        return _directArithmeticFileNames.Contains(fileName);
     }
 
     private static (string Path, string? OperatorFilter, LineRange? Range) SplitPathAndFilter(string rawPath)

@@ -67,6 +67,37 @@ public class MutatoTargetResolverTest
             .Which.Should().Match("src/Aion/Internal/Storage/SlotWindow.cs:*");
     }
 
+    [Theory]
+    [InlineData("src/Aion/Internal/Operations/NumericSpanOperations.cs:AddOperator", "src/Aion/Internal/Operations/NumericSpanOperations.cs:14-19")]
+    [InlineData("src/Aion/Internal/Operations/NumericSpanOperations.cs:AddOperator<T>", "src/Aion/Internal/Operations/NumericSpanOperations.cs:14-19")]
+    [InlineData("src/Aion/Internal/Operations/NumericSpanOperations.cs:SubtractOperator", "src/Aion/Internal/Operations/NumericSpanOperations.cs:21-26")]
+    [InlineData("src/Aion/Internal/Operations/NumericSpanOperations.cs:MultiplyOperator", "src/Aion/Internal/Operations/NumericSpanOperations.cs:28-33")]
+    [InlineData("src/Aion/Internal/Operations/NumericSpanOperations.cs:DivideOperator", "src/Aion/Internal/Operations/NumericSpanOperations.cs:35-40")]
+    public void Resolve_ForSymbolicOperatorTarget_ShouldResolveTypeLineRangeAndReportMissingOperators(
+        string candidate,
+        string expectedFilter)
+    {
+        var selection = MutatoTargetResolver.Resolve(
+            repoRoot: FindRepoRoot(),
+            candidatePaths: [candidate]);
+
+        selection.MutatoFileFilters.Should().Equal(expectedFilter);
+        selection.MissingOperators.Should().ContainSingle()
+            .Which.Should().Contain("NumericSpanOperations.cs")
+            .And.Contain("AddOperator");
+    }
+
+    [Fact]
+    public void Resolve_ForUnmatchedSymbolicSuffix_ShouldFallBackToCoreFilePathInsteadOfDroppingTarget()
+    {
+        var selection = MutatoTargetResolver.Resolve(
+            repoRoot: FindRepoRoot(),
+            candidatePaths: ["src/Aion/Internal/Operations/NumericSpanOperations.cs:NonExistentOperator"]);
+
+        selection.MutatoFileFilters.Should().Equal("src/Aion/Internal/Operations/NumericSpanOperations.cs");
+        selection.MissingOperators.Should().ContainSingle();
+    }
+
     private static string FindRepoRoot()
     {
         var current = new DirectoryInfo(AppContext.BaseDirectory);

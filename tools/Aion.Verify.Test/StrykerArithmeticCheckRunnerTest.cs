@@ -310,45 +310,6 @@ public class StrykerArithmeticCheckRunnerTest
     }
 
     [Fact]
-    public async Task AionMutationCheckProvider_ShouldKeepMutatoPendingAndRunStrykerForStandardAndFullModes()
-    {
-        using var repo = FakeStrykerRepo.Create(SampleOps);
-        var runner = CreateStandardFakeRunner(BuildAllOperatorsJson(allKilled: true));
-        var provider = new AionMutationCheckProvider(new StrykerArithmeticCheckRunner(runner));
-
-        // 1. Standard mode with test-only change + explicit wrapper target
-        var standardChecks = await provider.RunAsync(new MutationCheckRequest(
-            RepositoryRoot: repo.Root,
-            ChangedProductionFiles: ["src/Aion/TimeSeriesMath.cs"],
-            ExplicitTargets: ["src/Aion/TimeSeriesMath.cs"],
-            CoreChanged: true,
-            GenericArithmeticChanged: true,
-            TestOnlyChanges: true,
-            IsFullMode: false,
-            BuildPassed: true));
-
-        standardChecks.Select(c => (c.Name, c.Outcome)).Should().Equal(
-            ("mutation:mutato", CheckOutcome.NotRun),
-            ("mutation:stryker", CheckOutcome.Pass));
-
-        // 2. Full mode advisory cross-check emits only mutation:stryker (all 4 operators)
-        var fullChecks = await provider.RunAsync(new MutationCheckRequest(
-            RepositoryRoot: repo.Root,
-            ChangedProductionFiles: [],
-            ExplicitTargets: [],
-            CoreChanged: true,
-            GenericArithmeticChanged: true,
-            TestOnlyChanges: false,
-            IsFullMode: true,
-            BuildPassed: true));
-
-        fullChecks.Should().ContainSingle();
-        fullChecks[0].Name.Should().Be("mutation:stryker");
-        fullChecks[0].Outcome.Should().Be(CheckOutcome.Pass);
-        fullChecks[0].StrykerMutation!.SelectedSites.Should().HaveCount(4);
-    }
-
-    [Fact]
     public async Task CompositeMutationCheckProvider_WithBothRunners_ShouldExecuteMutatoAndStrykerTogether()
     {
         using var repo = FakeStrykerRepo.Create(SampleOps);
@@ -364,7 +325,6 @@ public class StrykerArithmeticCheckRunnerTest
             CoreChanged: false,
             GenericArithmeticChanged: true,
             TestOnlyChanges: false,
-            IsAdvisoryFullMode: true,
             IsFullMode: true,
             BuildPassed: true));
 
@@ -372,6 +332,108 @@ public class StrykerArithmeticCheckRunnerTest
         fullChecks[0].Outcome.Should().Be(CheckOutcome.NotRun);
         fullChecks[1].Outcome.Should().Be(CheckOutcome.Pass);
         fullChecks[1].StrykerMutation!.SelectedSites.Should().HaveCount(4);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CompositeMutationCheckProvider_WhenBuildFailed_ShouldBlockBothMutationChecksWithoutInvokingEitherTool(bool isFullMode)
+    {
+        using var repo = FakeStrykerRepo.Create(SampleOps);
+        var runner = new FakeStrykerProcessRunner((_, _, _) =>
+            throw new InvalidOperationException("No mutation tool should be invoked when the build failed."));
+        var provider = new CompositeMutationCheckProvider(
+            new MutatoCheckRunner(runner),
+            new StrykerArithmeticCheckRunner(runner));
+
+        var checks = await provider.RunAsync(new MutationCheckRequest(
+            RepositoryRoot: repo.Root,
+            ChangedProductionFiles: isFullMode ? [] : ["src/Aion/TimeSeriesMath.cs"],
+            ExplicitTargets: [],
+            CoreChanged: !isFullMode,
+            GenericArithmeticChanged: true,
+            TestOnlyChanges: false,
+            IsFullMode: isFullMode,
+            BuildPassed: false));
+
+        runner.Calls.Should().BeEmpty();
+        checks.Select(c => (c.Name, c.Outcome)).Should().Equal(
+            ("mutation:mutato", CheckOutcome.Blocked),
+            ("mutation:stryker", CheckOutcome.Blocked));
+        checks.Should().OnlyContain(c =>
+            c.Summary != null &&
+            (c.Summary.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
+             c.Summary.Contains("stale", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public async Task CompositeMutationCheckProvider_InStandardMode_ShouldForwardChangedLinesByFileToStryker()
+    {
+        using var repo = FakeStrykerRepo.Create(SampleOps);
+        var storageDir = Path.Combine(repo.Root, "src", "Aion", "Internal", "Storage");
+        Directory.CreateDirectory(storageDir);
+        File.WriteAllText(
+            Path.Combine(storageDir, "SlotWindow.cs"),
+            string.Join("\n", Enumerable.Range(1, 200).Select(i => i switch
+            {
+                115 => "public bool Remove(int slot) { return true; }",
+                160 => "public SlotWindow<T> Combine<TOp>(SlotWindow<T> other) => other;",
+                180 => "public SlotWindow<T> Transform<TOp>() => this;",
+                _ => $"// line {i}"
+            })));
+
+        var strykerInvokedForNonArithmetic = false;
+        var nonArithmeticRunner = new FakeStrykerProcessRunner((_, args, _) =>
+        {
+            if (args.Contains("dotnet-stryker"))
+                strykerInvokedForNonArithmetic = true;
+            return (0, "ok", "");
+        });
+
+        var provider = new CompositeMutationCheckProvider(
+            new MutatoCheckRunner(nonArithmeticRunner),
+            new StrykerArithmeticCheckRunner(nonArithmeticRunner));
+
+        var nonArithmeticChecks = await provider.RunAsync(new MutationCheckRequest(
+            RepositoryRoot: repo.Root,
+            ChangedProductionFiles: ["src/Aion/Internal/Storage/SlotWindow.cs"],
+            ExplicitTargets: [],
+            CoreChanged: true,
+            GenericArithmeticChanged: true,
+            TestOnlyChanges: false,
+            ChangedLinesByFile: new Dictionary<string, IReadOnlyList<LineRange>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["src/Aion/Internal/Storage/SlotWindow.cs"] = [new LineRange(115, 118)]
+            },
+            IsFullMode: false,
+            BuildPassed: true));
+
+        strykerInvokedForNonArithmetic.Should().BeFalse();
+        nonArithmeticChecks.Single(c => c.Name == "mutation:stryker").Outcome.Should().Be(CheckOutcome.NotRun);
+
+        // Also verify single-operator line edit in NumericSpanOperations.cs scopes Stryker to only AddOperator<T>
+        var scopedRunner = CreateStandardFakeRunner(BuildAllOperatorsJson(allKilled: true));
+        var scopedProvider = new CompositeMutationCheckProvider(
+            new MutatoCheckRunner(scopedRunner),
+            new StrykerArithmeticCheckRunner(scopedRunner));
+
+        var scopedChecks = await scopedProvider.RunAsync(new MutationCheckRequest(
+            RepositoryRoot: repo.Root,
+            ChangedProductionFiles: ["src/Aion/Internal/Operations/NumericSpanOperations.cs"],
+            ExplicitTargets: [],
+            CoreChanged: true,
+            GenericArithmeticChanged: true,
+            TestOnlyChanges: false,
+            ChangedLinesByFile: new Dictionary<string, IReadOnlyList<LineRange>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["src/Aion/Internal/Operations/NumericSpanOperations.cs"] = [new LineRange(5, 6)]
+            },
+            IsFullMode: false,
+            BuildPassed: true));
+
+        var strykerCheck = scopedChecks.Single(c => c.Name == "mutation:stryker");
+        strykerCheck.Outcome.Should().Be(CheckOutcome.Pass);
+        strykerCheck.StrykerMutation!.SelectedSites.Should().ContainSingle(s => s.Symbol == "AddOperator<T>");
     }
 
     [Fact]

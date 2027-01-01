@@ -23,7 +23,7 @@ public static class ChangeImpactSelector
         CoreTestProject
     ];
 
-    private static readonly string[] ArithmeticFileHints =
+    private static readonly string[] _arithmeticFileHints =
     [
         "TimeSeriesMath.cs",
         "NodaTimeSeriesMath.cs",
@@ -38,7 +38,7 @@ public static class ChangeImpactSelector
         "SlotWindow.cs"
     ];
 
-    private static readonly HashSet<string> KnownAgentOrRepoDocs = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> _knownAgentOrRepoDocs = new(StringComparer.OrdinalIgnoreCase)
     {
         "AGENTS.md",
         "CONTRIBUTING.md",
@@ -435,7 +435,7 @@ public static class ChangeImpactSelector
 
         // Local agent skills and contributor markdown files
         if (path.StartsWith(".agents/", StringComparison.OrdinalIgnoreCase) ||
-            KnownAgentOrRepoDocs.Contains(path))
+            _knownAgentOrRepoDocs.Contains(path))
         {
             builder.SelectConfiguration("Repository instructions or agent skills changed; confirm CI configuration stays valid.", triggerLabel);
             return;
@@ -458,7 +458,7 @@ public static class ChangeImpactSelector
             return true;
 
         var fileName = Path.GetFileName(filePath);
-        return ArithmeticFileHints.Any(hint => fileName.Equals(hint, StringComparison.OrdinalIgnoreCase));
+        return _arithmeticFileHints.Any(hint => fileName.Equals(hint, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string BuildSummaryReason(

@@ -9,7 +9,7 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
 {
     public const int SchemaVersion = 1;
 
-    private static readonly JsonSerializerOptions SerializerOptions = new()
+    private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -122,7 +122,7 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
                 Outcome: u.Outcome.ToDisplayString(),
                 Summary: u.Summary ?? u.Description)).ToArray());
 
-        return JsonSerializer.Serialize(payload, SerializerOptions) + Environment.NewLine;
+        return JsonSerializer.Serialize(payload, _serializerOptions) + Environment.NewLine;
     }
 
     private static double RoundMs(TimeSpan duration) => Math.Round(duration.TotalMilliseconds, 3);

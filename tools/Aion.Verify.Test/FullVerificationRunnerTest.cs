@@ -459,6 +459,59 @@ public class FullVerificationRunnerTest
         report.ExitCode.Should().Be(0);
     }
 
+    [Fact]
+    public async Task RunAsync_ShouldNeverConsultGitDiffAndShouldEmitIdenticalMutationRequestsRegardlessOfWorkspaceChanges()
+    {
+        // FullVerificationRunner must not even accept an IGitChangeCollector dependency.
+        typeof(FullVerificationRunner).GetConstructors()
+            .Should().OnlyContain(c => c.GetParameters().All(p => p.ParameterType.Name != nameof(Aion.Verify.Selection.IGitChangeCollector)));
+
+        using var cleanRepo = FakeFullRepoLayout.Create();
+        using var modifiedRepo = FakeFullRepoLayout.Create();
+        Directory.CreateDirectory(Path.Combine(modifiedRepo.RootPath, "src", "Aion"));
+        File.WriteAllText(Path.Combine(modifiedRepo.RootPath, "src", "Aion", "PeriodGeometry.cs"), "// modified");
+
+        var host = CreateFullHost();
+        var observedRequests = new List<MutationCheckRequest>();
+        var provider = new StubMutationCheckProvider(req =>
+        {
+            observedRequests.Add(req);
+            return
+            [
+                new CheckResult("mutation:mutato", "mutato", CheckOutcome.NotRun, TimeSpan.Zero, null, null, "Not run", []),
+                new CheckResult("mutation:stryker", "stryker", CheckOutcome.Pass, TimeSpan.Zero, null, null, "Passed", [])
+            ];
+        });
+
+        var cleanRunner = CreatePassingRunner();
+        var modifiedRunner = CreatePassingRunner();
+
+        var sutClean = new FullVerificationRunner(cleanRunner, new FakeEnvironmentProbe(), host, provider);
+        var sutModified = new FullVerificationRunner(modifiedRunner, new FakeEnvironmentProbe(), host, provider);
+
+        await sutClean.RunAsync(new FullVerificationRequest(cleanRepo.RootPath, VerifyDocPackages: false, KnownFailures: []));
+        await sutModified.RunAsync(new FullVerificationRequest(modifiedRepo.RootPath, VerifyDocPackages: false, KnownFailures: []));
+
+        cleanRunner.Calls.Concat(modifiedRunner.Calls)
+            .Should().NotContain(c =>
+                c.FileName == "git" &&
+                c.Arguments.Count > 0 &&
+                (c.Arguments[0] == "diff" || c.Arguments[0] == "status" || c.Arguments[0] == "merge-base"));
+
+        observedRequests.Should().HaveCount(2);
+        var first = observedRequests[0];
+        var second = observedRequests[1];
+
+        first.ChangedProductionFiles.Should().BeEmpty();
+        second.ChangedProductionFiles.Should().BeEmpty();
+        first.ExplicitTargets.Should().Equal(second.ExplicitTargets);
+        first.CoreChanged.Should().Be(second.CoreChanged);
+        first.GenericArithmeticChanged.Should().BeTrue().And.Be(second.GenericArithmeticChanged);
+        first.TestOnlyChanges.Should().BeFalse().And.Be(second.TestOnlyChanges);
+        first.IsFullMode.Should().BeTrue().And.Be(second.IsFullMode);
+        first.BuildPassed.Should().BeTrue().And.Be(second.BuildPassed);
+    }
+
     private sealed class StubMutationCheckProvider(Func<MutationCheckRequest, IReadOnlyList<CheckResult>> handler) : IMutationCheckProvider
     {
         public Task<IReadOnlyList<CheckResult>> RunAsync(

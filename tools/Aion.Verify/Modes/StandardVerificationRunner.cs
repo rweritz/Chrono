@@ -228,7 +228,6 @@ public sealed partial class StandardVerificationRunner(
                 KnownFailures: request.KnownFailures,
                 OutputDirectory: request.MutationOutputDirectory,
                 Timeout: request.MutationTimeout,
-                IsAdvisoryFullMode: false,
                 ChangedLinesByFile: changedLinesByFile,
                 IsFullMode: false,
                 BuildPassed: !plan.RunSolutionBuild || buildPassed),
