@@ -5,7 +5,6 @@
   <Project Path="benchmarks/Aion.Benchmark/Aion.Benchmark.csproj" />
   <Project Path="benchmarks/Aion.Formulas.Benchmark/Aion.Formulas.Benchmark.csproj" />
   <Project Path="benchmarks/Aion.PostgreSQL.Benchmark/Aion.PostgreSQL.Benchmark.csproj" />
-  <Project Path="benchmarks/Aion.Workbench.Scale/Aion.Workbench.Scale.csproj" />
   <Project Path="tests/Aion.Testing.Test/Aion.Testing.Test.csproj" />
   <Project Path="tests/Aion.NodaTime.Test/Aion.NodaTime.Test.csproj" />
   <Project Path="tests/Aion.NodaTime.Testing.Test/Aion.NodaTime.Testing.Test.csproj" />
@@ -18,13 +17,5 @@
   <Project Path="src/Aion/Aion.csproj" />
   <Project Path="src/Aion.Formulas/Aion.Formulas.csproj" />
   <Project Path="src/Aion.EntityFrameworkCore.PostgreSQL/Aion.EntityFrameworkCore.PostgreSQL.csproj" />
-  <Project Path="examples/Workbench/Aion.Workbench.Api/Aion.Workbench.Api.csproj" />
-  <Project Path="examples/Workbench/Aion.Workbench.AppHost/Aion.Workbench.AppHost.csproj" />
-  <Project Path="examples/Workbench/Aion.Workbench.Migrations/Aion.Workbench.Migrations.csproj" />
-  <Project Path="examples/Workbench/Aion.Workbench.Persistence/Aion.Workbench.Persistence.csproj" />
-  <Project Path="examples/Workbench/Aion.Workbench.ServiceDefaults/Aion.Workbench.ServiceDefaults.csproj" />
-  <Project Path="examples/Workbench/Aion.Workbench.Worker/Aion.Workbench.Worker.csproj" />
-  <Project Path="tests/Aion.Workbench.StartupTest/Aion.Workbench.StartupTest.csproj" />
-  <Project Path="tests/Aion.Workbench.Test/Aion.Workbench.Test.csproj" />
   <Project Path="examples/Quickstart/Quickstart.csproj" />
 </Solution>

@@ -8,7 +8,7 @@ Keep the public API of the `Aion` package minimal and domain-agnostic. When prop
 
 1. **What does it guarantee?** Describe the time series behavior callers can rely on across domains. Keep storage details internal.
 2. **Can callers express it clearly today?** Prefer existing operations, generic metadata and standard .NET collections when they already cover the use case.
-3. **Who owns the rules?** Keep formula syntax in `Aion.Formulas` and Workbench identity and persistence rules in Workbench. For example, adding two series should require no formula alias or Workbench ID.
+3. **Who owns the rules?** Keep formula syntax in `Aion.Formulas` and keep application identity and persistence rules in the consuming app. For example, adding two series should require no formula alias or application-specific ID.
 
 Apply the same questions when revisiting existing APIs. If simplifying a published contract would break callers, document the migration and plan the change for a breaking release.
 
@@ -117,10 +117,9 @@ python scripts/check_ci.py
 | Missing token permissions or expired release credentials | Read-only workflow defaults, job-scoped permissions and release-please's built-in token |
 | Unsupported release type or missed package version | Compare each XML update with the manifest and the packages selected for publication |
 | Gaps confused with zeros or unmatched tails silently ignored | Exercise every pair of storage profiles with the same observations |
-| Workbench restart or keyboard sheet selection fails | Read a saved sheet through the API and web proxy with the worker offline, and delay a second sheet creation in Chromium |
 | Missing documentation versions or disabled Pages | Check every version menu and search index and verify the Pages source before deployment |
 
-See the [publishing guide](docs/publishing.md) and [Workbench checks](#workbench-checks) for the full integration runs.
+See the [publishing guide](docs/publishing.md) for the full integration runs.
 
 ## How Releases Work
 
@@ -174,38 +173,6 @@ Maintainers should ensure the following branch protection rules are enabled on `
 - ✅ Require status checks to pass: `build-and-test`, `validate-pr-title`
 - ✅ Allow only squash merging
 - ✅ Require linear history
-
-## Workbench checks
-
-See [Workbench setup](docs/users/workbench.md) for .NET, Docker and Node.js prerequisites. Run `npm ci --prefix examples/Workbench/Aion.Workbench.Web` before the Aspire startup tests. The startup tests use their own PostgreSQL containers and disposable named volumes.
-
-```sh
-dotnet test tests/Aion.Workbench.StartupTest -c Release
-```
-
-The HTTP integration suite creates and drops a uniquely named database. Set `WORKBENCH_TEST_POSTGRES` to an Npgsql connection string for a local PostgreSQL 17 role with permission to create databases. For example, with a disposable server available on port 5432, run
-
-```sh
-export WORKBENCH_TEST_POSTGRES='Host=127.0.0.1;Database=postgres;Username=postgres;Password=local-test'
-dotnet test tests/Aion.Workbench.Test -c Release
-```
-
-The browser tests write data. Use a fresh, disposable database and point `ConnectionStrings__workbench` at it. Run the migrations and leave the API running in one terminal.
-
-```sh
-dotnet run --project examples/Workbench/Aion.Workbench.Migrations
-dotnet run --project examples/Workbench/Aion.Workbench.Api --no-launch-profile -- --urls http://127.0.0.1:5187
-```
-
-Start the worker in a second terminal with the same database setting using `dotnet run --project examples/Workbench/Aion.Workbench.Worker`. In a third terminal, start Playwright. It launches the Angular server and exercises the same-origin proxy.
-
-```sh
-cd examples/Workbench/Aion.Workbench.Web
-npm run check:e2e
-npm run build
-npx playwright install --with-deps chromium
-API_URL=http://127.0.0.1:5187 npm run e2e
-```
 
 ## Formula benchmarks
 

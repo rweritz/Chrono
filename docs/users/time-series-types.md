@@ -110,7 +110,7 @@ Upgrading from Aion 0.1.0 breaks source and binary compatibility. Update all Aio
 | `PeriodGrid`, `PeriodGrid.AddPeriods(...)` | `GranularityGrid`, `GranularityGrid.AddIntervals(...)` |
 | `PeriodGrid.FloorToBucket(timestamp, period)` | `timestamp.FloorTo(granularity)` or `GranularityGrid.FloorTo(timestamp, granularity)` |
 
-Implement `Granularity Granularity { get; }` in custom implementations and test doubles of `IReadOnlyTimeSeries<T>` and `IReadOnlyNodaTimeSeries<T>`. Return `Granularity.NonStandard` for irregular timestamps. Update reflection lookups and map any persisted `Period` fields explicitly if your serializer derives names from properties. Workbench keeps its existing field names, canonical formula JSON and revision hashes. Enum values and `NodaTime.Period` are unchanged.
+Implement `Granularity Granularity { get; }` in custom implementations and test doubles of `IReadOnlyTimeSeries<T>` and `IReadOnlyNodaTimeSeries<T>`. Return `Granularity.NonStandard` for irregular timestamps. Update reflection lookups and map any persisted `Period` fields explicitly if your serializer derives names from properties. Enum values and `NodaTime.Period` are unchanged.
 
 ### Reading zoned timestamps
 

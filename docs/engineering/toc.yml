@@ -6,10 +6,6 @@
   href: timestamp-benchmarks.md
 - name: Testing
   href: ../users/testing.md
-- name: Workbench validation
-  href: ../validation/README.md
-- name: Scale measurements
-  href: ../validation/scale/README.md
 - name: NuGet prerelease proposal
   href: prereleases.md
 - name: Architecture decisions

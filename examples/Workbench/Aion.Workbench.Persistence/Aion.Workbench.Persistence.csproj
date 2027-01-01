@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <PackageReference Include="Npgsql" />
-    <PackageReference Include="CsvHelper" />
-    <ProjectReference Include="../../../src/Aion/Aion.csproj" />
-    <ProjectReference Include="../../../src/Aion.Formulas/Aion.Formulas.csproj" />
-    <EmbeddedResource Include="Migrations/*.sql" />
-  </ItemGroup>
-</Project>

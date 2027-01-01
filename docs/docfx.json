@@ -30,8 +30,6 @@
           "engineering/*.md",
           "engineering/toc.yml",
           "adr/*.md",
-          "validation/README.md",
-          "validation/scale/README.md",
           "api/*.yml"
         ]
       }

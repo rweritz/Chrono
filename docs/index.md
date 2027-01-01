@@ -57,7 +57,7 @@ Console.WriteLine(hourly[at]); // 12
 
 ## Try Aion Workbench
 
-[Run the example application](users/workbench.md) to import CSV readings, compare versions and save formulas. Workbench uses PostgreSQL and a web client. You can use the libraries independently in memory.
+[Run the example application](https://github.com/rweritz/aion-workbench-example) to import CSV readings, compare versions and save formulas. Workbench uses PostgreSQL and a web client. You can use the libraries independently in memory.
 
 <!-- demo -->
 

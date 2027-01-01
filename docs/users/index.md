@@ -14,7 +14,7 @@ Welcome to the Aion time series library documentation. Aion provides high-perfor
 8. [Choosing a Profile](choosing-a-time-series.md) — benchmark-informed storage selection by workload shape
 9. [Application keys](named.md) — index live views and choose formula aliases
 10. [Formulas](formulas.md) — evaluate expressions and plan dependent calculations
-11. [Aion Workbench](workbench.md) — import CSV data, compare versions and save formulas in a local workspace
+11. [Aion Workbench](https://github.com/rweritz/aion-workbench-example) — import CSV data, compare versions and save formulas in a local workspace
 12. [NodaTime](nodatime.md) — instants, zone rules, shared views and copies
 13. [Generating time series](generation.md) — deterministic native and NodaTime generators (preview)
 
