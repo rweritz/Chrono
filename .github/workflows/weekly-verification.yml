@@ -1,0 +1,160 @@
+name: Weekly Verification
+
+on:
+  schedule:
+    # Runs Sundays at 04:00 UTC on the default branch (main), rotating across
+    # the 4 documented Core slices by ISO week number.
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      rotation_slot:
+        description: "Optional rotation slot override (0/storage-window, 1/storage-arithmetic, 2/aggregation-geometry, 3/series-generation; blank = automatic ISO week)"
+        required: false
+        default: ""
+        type: string
+      fscheck_samples:
+        description: "Bounded FsCheck storage-history sample count (1..10000; default 500)"
+        required: false
+        default: "500"
+        type: string
+      fscheck_seed:
+        description: "Optional FsCheck replay seed ('<seed>,<gamma>' or '<seed>,<gamma>,<size>'; blank = generate and record)"
+        required: false
+        default: ""
+        type: string
+      mutation_timeout_seconds:
+        description: "Per-invocation timeout ceiling in seconds for FsCheck/Mutato/Stryker (default 180)"
+        required: false
+        default: "180"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-verification-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  weekly-verification:
+    name: Advisory weekly verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore local .NET tools and build Aion.Verify
+        timeout-minutes: 2
+        run: |
+          dotnet tool restore
+          dotnet build tools/Aion.Verify/Aion.Verify.csproj -c Release
+
+      - name: Run weekly rotating verification
+        id: weekly
+        timeout-minutes: 15
+        continue-on-error: true
+        env:
+          INPUT_ROTATION_SLOT: ${{ inputs.rotation_slot }}
+          INPUT_FSCHECK_SAMPLES: ${{ inputs.fscheck_samples }}
+          INPUT_FSCHECK_SEED: ${{ inputs.fscheck_seed }}
+          INPUT_MUTATION_TIMEOUT: ${{ inputs.mutation_timeout_seconds }}
+        run: |
+          set -o pipefail
+          mkdir -p artifacts/weekly-verification
+
+          SAMPLES="${INPUT_FSCHECK_SAMPLES:-500}"
+          TIMEOUT_SEC="${INPUT_MUTATION_TIMEOUT:-180}"
+
+          ARGS=(
+            weekly
+            --fscheck-samples "$SAMPLES"
+            --mutation-output artifacts/weekly-verification
+            --mutation-timeout "$TIMEOUT_SEC"
+            --json artifacts/weekly-verification/verify-report.json
+            --summary artifacts/weekly-verification/summary.md
+          )
+
+          if [ -n "$INPUT_ROTATION_SLOT" ]; then
+            ARGS+=(--rotation-slot "$INPUT_ROTATION_SLOT")
+          fi
+
+          if [ -n "$INPUT_FSCHECK_SEED" ]; then
+            ARGS+=(--fscheck-seed "$INPUT_FSCHECK_SEED")
+          fi
+
+          set +e
+          dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll "${ARGS[@]}" \
+            2>&1 | tee artifacts/weekly-verification/aion-verify-console.log
+          VERIFY_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          echo "exit_code=$VERIFY_EXIT" >> "$GITHUB_OUTPUT"
+          exit "$VERIFY_EXIT"
+
+      - name: Publish weekly verification summary
+        if: always()
+        env:
+          STEP_OUTCOME: ${{ steps.weekly.outcome }}
+          VERIFY_EXIT: ${{ steps.weekly.outputs.exit_code }}
+        run: |
+          mkdir -p artifacts/weekly-verification
+          SUMMARY_PATH="artifacts/weekly-verification/summary.md"
+          REPORT_PATH="artifacts/weekly-verification/verify-report.json"
+
+          if [ -f "$SUMMARY_PATH" ]; then
+            cat "$SUMMARY_PATH" >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "# Advisory Weekly Verification"
+              echo ""
+              echo "**Overall outcome:** \`INCOMPLETE\` (verification step ended with \`${STEP_OUTCOME:-unknown}\` before writing summary.md)"
+              echo ""
+              echo "> Advisory only: enforces no mutation score threshold and does not replace or gate standard CI."
+              echo ""
+              echo "## Unresolved Outcomes"
+              echo ""
+              echo "### Tool / execution issues (\`INCOMPLETE\` / \`BLOCKED\`) — not confirmed regressions"
+              echo ""
+              echo "- **\`[INCOMPLETE]\` \`weekly-verification\`**: Verification step did not complete cleanly (step outcome: \`${STEP_OUTCOME:-unknown}\`, exit code: \`${VERIFY_EXIT:-n/a}\`). Inspect uploaded logs, TRX, and partial tool reports."
+              echo ""
+              echo "## Retained Files"
+              echo ""
+              find artifacts/weekly-verification -maxdepth 4 -type f | sort | sed 's/^/- `/' | sed 's/$/`/'
+            } | tee "$SUMMARY_PATH" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ -f "$REPORT_PATH" ]; then
+            OVERALL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["overallOutcome"])' "$REPORT_PATH" 2>/dev/null || echo "INCOMPLETE")"
+          else
+            OVERALL="INCOMPLETE"
+          fi
+
+          case "$OVERALL" in
+            FAIL)
+              echo "::warning title=Weekly verification behavioral regression (FAIL)::A baseline test or expanded FsCheck property failed. Review the workflow summary for the recorded seed, minimized counterexample, and replay command."
+              ;;
+            INCOMPLETE|BLOCKED)
+              echo "::warning title=Weekly verification tool/execution issue (${OVERALL})::Weekly verification finished with ${OVERALL} (not a confirmed behavioral regression). Inspect the workflow summary and uploaded logs/reports."
+              ;;
+            REVIEW)
+              echo "::warning title=Weekly verification advisory findings (REVIEW)::Advisory mutation surfaced survivors or uncovered sites for review (no score threshold or mandatory gate is enforced)."
+              ;;
+          esac
+
+      - name: Upload weekly verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-verification-evidence
+          path: artifacts/weekly-verification/
+          if-no-files-found: warn
+          retention-days: 30

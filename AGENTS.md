@@ -17,9 +17,24 @@ dotnet test tests/Aion.Test/Aion.Test.csproj
 # Test (single test by name)
 dotnet test tests/Aion.Test/Aion.Test.csproj --filter "FullyQualifiedName~<TestMethodName>"
 
+# Focused verification (fresh Release build + filtered VSTest + structured report)
+dotnet build tools/Aion.Verify/Aion.Verify.csproj -c Release
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll focused --project tests/Aion.Test/Aion.Test.csproj --filter "FullyQualifiedName~<TestMethodName>"
+
+# Standard verification (diff-aware checks from verified merge base + working tree; required before finishing implementation work)
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard
+
+# Standard verification for test-only edits (point at the production target) + matching JSON report
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard --target src/Aion/TimeSeriesMath.cs --json artifacts/verify-report.json
+
+# Full verification (reproduce complete CI checks locally; reports blocked prerequisites explicitly)
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll full
+
 # Benchmarks (must run Release)
 dotnet run --project benchmarks/Aion.Benchmark/Aion.Benchmark.csproj -c Release
 ```
+
+Before completing implementation work, run `Aion.Verify standard` (using the `verify-aion` skill in `.agents/skills/verify-aion/`), supply `--target <path>` for test-only changes, and explicitly disclose every non-`PASS` outcome (`FAIL`, `BLOCKED`, `INCOMPLETE`, `REVIEW`, `NOT RUN`) in your summary. For setup, selection rules, JSON schema, outcomes, timings and troubleshooting of `Aion.Verify`, see [the verification command guide](docs/engineering/verification-command.md).
 
 ## Documentation
 

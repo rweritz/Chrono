@@ -1,5 +1,19 @@
 - name: Verification
   href: index.md
+- name: Verification command
+  href: verification-command.md
+- name: Mutato verification
+  href: mutato-verification.md
+- name: Stryker.NET arithmetic cross-check
+  href: stryker-arithmetic-verification.md
+- name: Advisory mutation CI
+  href: advisory-mutation-ci.md
+- name: Weekly verification review
+  href: weekly-verification-review.md
+- name: Arithmetic coverage audit
+  href: arithmetic-coverage-audit.md
+- name: Property testing
+  href: property-testing.md
 - name: Benchmarks
   href: ../users/benchmarks.md
 - name: Timestamp benchmarks

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Verify Aion"
+  short_description: "Run diff-aware Aion.Verify checks and report all outcomes"
