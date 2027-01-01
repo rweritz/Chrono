@@ -1,17 +1,23 @@
 using Aion.Verify.Execution;
+using Aion.Verify.Models;
 using Aion.Verify.Modes;
 using Aion.Verify.Reporting;
+using Aion.Verify.Selection;
 
 namespace Aion.Verify;
 
 public sealed class VerifyApplication(
     FocusedVerificationRunner focusedRunner,
+    StandardVerificationRunner standardRunner,
     FullVerificationRunner fullRunner,
-    IVerificationReportFormatter reportFormatter)
+    IVerificationReportFormatter consoleFormatter,
+    IVerificationReportFormatter jsonFormatter)
 {
     private readonly FocusedVerificationRunner _focusedRunner = focusedRunner ?? throw new ArgumentNullException(nameof(focusedRunner));
+    private readonly StandardVerificationRunner _standardRunner = standardRunner ?? throw new ArgumentNullException(nameof(standardRunner));
     private readonly FullVerificationRunner _fullRunner = fullRunner ?? throw new ArgumentNullException(nameof(fullRunner));
-    private readonly IVerificationReportFormatter _reportFormatter = reportFormatter ?? throw new ArgumentNullException(nameof(reportFormatter));
+    private readonly IVerificationReportFormatter _consoleFormatter = consoleFormatter ?? throw new ArgumentNullException(nameof(consoleFormatter));
+    private readonly IVerificationReportFormatter _jsonFormatter = jsonFormatter ?? throw new ArgumentNullException(nameof(jsonFormatter));
 
     public static VerifyApplication CreateDefault()
     {
@@ -19,8 +25,19 @@ public sealed class VerifyApplication(
         var environmentProbe = new EnvironmentProbe(processRunner);
         var hostEnvironment = new SystemHostEnvironment();
         var focusedRunner = new FocusedVerificationRunner(processRunner, environmentProbe);
+        var standardRunner = new StandardVerificationRunner(
+            processRunner,
+            environmentProbe,
+            hostEnvironment,
+            new GitChangeCollector(processRunner),
+            new PendingMutationCheckProvider());
         var fullRunner = new FullVerificationRunner(processRunner, environmentProbe, hostEnvironment);
-        return new VerifyApplication(focusedRunner, fullRunner, new ConsoleReportFormatter());
+        return new VerifyApplication(
+            focusedRunner,
+            standardRunner,
+            fullRunner,
+            new ConsoleReportFormatter(),
+            new JsonReportFormatter());
     }
 
     public async Task<int> RunAsync(
@@ -36,12 +53,13 @@ public sealed class VerifyApplication(
             return 0;
         }
 
-        if (parsed.Error is not null || (parsed.Focused is null && parsed.Full is null))
+        if (parsed.Error is not null || (parsed.Focused is null && parsed.Standard is null && parsed.Full is null))
         {
             await stderr.WriteLineAsync($"Error: {parsed.Error ?? "Invalid arguments."}");
             return 2;
         }
 
+        VerificationReport report;
         if (parsed.Full is not null)
         {
             var fullOptions = parsed.Full;
@@ -58,51 +76,111 @@ public sealed class VerifyApplication(
                 return 2;
             }
 
-            var fullReport = await _fullRunner.RunAsync(
+            report = await _fullRunner.RunAsync(
                 new FullVerificationRequest(
                     RepositoryRoot: fullRepoRoot,
                     VerifyDocPackages: fullOptions.VerifyDocPackages,
                     KnownFailures: fullOptions.KnownFailures),
                 cancellationToken);
-
-            await stdout.WriteAsync(_reportFormatter.Format(fullReport));
-            return fullReport.ExitCode;
         }
-
-        var options = parsed.Focused!;
-        var repoRoot = ResolveRepositoryRoot(options.RepositoryRoot);
-        if (!Directory.Exists(repoRoot))
+        else if (parsed.Standard is not null)
         {
-            await stderr.WriteLineAsync($"Error: Repository root '{repoRoot}' does not exist.");
-            return 2;
+            var stdOptions = parsed.Standard;
+            var stdRepoRoot = ResolveRepositoryRoot(stdOptions.RepositoryRoot);
+            if (!Directory.Exists(stdRepoRoot))
+            {
+                await stderr.WriteLineAsync($"Error: Repository root '{stdRepoRoot}' does not exist.");
+                return 2;
+            }
+
+            if (!File.Exists(Path.Combine(stdRepoRoot, "Aion.slnx")))
+            {
+                await stderr.WriteLineAsync($"Error: Repository root '{stdRepoRoot}' does not contain Aion.slnx.");
+                return 2;
+            }
+
+            report = await _standardRunner.RunAsync(
+                new StandardVerificationRequest(
+                    RepositoryRoot: stdRepoRoot,
+                    BaseRef: stdOptions.BaseRef,
+                    ExplicitTargets: stdOptions.Targets,
+                    Restore: stdOptions.Restore,
+                    VerifyDocPackages: stdOptions.VerifyDocPackages,
+                    KnownFailures: stdOptions.KnownFailures),
+                cancellationToken);
         }
-
-        var projectFullPath = Path.IsPathRooted(options.ProjectPath)
-            ? Path.GetFullPath(options.ProjectPath)
-            : Path.GetFullPath(Path.Combine(repoRoot, options.ProjectPath));
-
-        if (!File.Exists(projectFullPath))
+        else
         {
-            await stderr.WriteLineAsync($"Error: Test project '{projectFullPath}' does not exist.");
-            return 2;
+            var options = parsed.Focused!;
+            var repoRoot = ResolveRepositoryRoot(options.RepositoryRoot);
+            if (!Directory.Exists(repoRoot))
+            {
+                await stderr.WriteLineAsync($"Error: Repository root '{repoRoot}' does not exist.");
+                return 2;
+            }
+
+            var projectFullPath = Path.IsPathRooted(options.ProjectPath)
+                ? Path.GetFullPath(options.ProjectPath)
+                : Path.GetFullPath(Path.Combine(repoRoot, options.ProjectPath));
+
+            if (!File.Exists(projectFullPath))
+            {
+                await stderr.WriteLineAsync($"Error: Test project '{projectFullPath}' does not exist.");
+                return 2;
+            }
+
+            if (!projectFullPath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            {
+                await stderr.WriteLineAsync($"Error: Target project '{projectFullPath}' must be a .csproj file.");
+                return 2;
+            }
+
+            report = await _focusedRunner.RunAsync(
+                new FocusedVerificationRequest(
+                    RepositoryRoot: repoRoot,
+                    ProjectPath: options.ProjectPath,
+                    Filter: options.Filter,
+                    Restore: options.Restore),
+                cancellationToken);
         }
 
-        if (!projectFullPath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-        {
-            await stderr.WriteLineAsync($"Error: Target project '{projectFullPath}' must be a .csproj file.");
-            return 2;
-        }
-
-        var report = await _focusedRunner.RunAsync(
-            new FocusedVerificationRequest(
-                RepositoryRoot: repoRoot,
-                ProjectPath: options.ProjectPath,
-                Filter: options.Filter,
-                Restore: options.Restore),
-            cancellationToken);
-
-        await stdout.WriteAsync(_reportFormatter.Format(report));
+        await WriteReportAsync(report, parsed.Output, stdout, stderr, cancellationToken);
         return report.ExitCode;
+    }
+
+    private async Task WriteReportAsync(
+        VerificationReport report,
+        ReportOutputOptions output,
+        TextWriter stdout,
+        TextWriter stderr,
+        CancellationToken cancellationToken)
+    {
+        var jsonToStdout = output.Format == ReportOutputFormat.Json ||
+            string.Equals(output.JsonPath, "-", StringComparison.Ordinal);
+
+        string? jsonText = null;
+        if (jsonToStdout || !string.IsNullOrWhiteSpace(output.JsonPath))
+            jsonText = _jsonFormatter.Format(report);
+
+        if (!string.IsNullOrWhiteSpace(output.JsonPath) &&
+            !string.Equals(output.JsonPath, "-", StringComparison.Ordinal))
+        {
+            var fullJsonPath = Path.GetFullPath(output.JsonPath);
+            var parentDir = Path.GetDirectoryName(fullJsonPath);
+            if (!string.IsNullOrWhiteSpace(parentDir))
+                Directory.CreateDirectory(parentDir);
+
+            await File.WriteAllTextAsync(fullJsonPath, jsonText!, cancellationToken);
+        }
+
+        if (jsonToStdout)
+        {
+            await stdout.WriteAsync(jsonText!);
+        }
+        else
+        {
+            await stdout.WriteAsync(_consoleFormatter.Format(report));
+        }
     }
 
     private static string ResolveRepositoryRoot(string? explicitRoot)

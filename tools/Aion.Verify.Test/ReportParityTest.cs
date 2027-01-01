@@ -1,0 +1,184 @@
+using System.Globalization;
+using System.Text.Json;
+using Aion.Verify.Models;
+using Aion.Verify.Reporting;
+using FluentAssertions;
+using Xunit;
+
+namespace Aion.Verify.Test;
+
+public class ReportParityTest
+{
+    [Fact]
+    public void ConsoleAndJsonFormatters_ShouldAgreeAcrossAllFieldsForStandardReport()
+    {
+        var report = new VerificationReport(
+            Environment: new EnvironmentMetadata(
+                Revision: "44ef308a1234567890abcdef1234567890abcdef",
+                Branch: "spec-151-ticket-175",
+                WorkingChanges: new WorkingTreeStatus(
+                    IsGitRepository: true,
+                    IsClean: false,
+                    ChangedFiles: ["M src/Aion/TimeSeriesMath.cs", "?? tests/Aion.Test/NewTest.cs"]),
+                SdkVersion: "10.0.405",
+                OsDescription: "Microsoft Windows 10.0.26300 (X64)",
+                StartedAtUtc: new DateTimeOffset(2027, 1, 1, 15, 30, 0, TimeSpan.Zero)),
+            Selection: new VerificationSelection(
+                Mode: "standard",
+                ProjectPath: "Aion.slnx",
+                Filter: null,
+                Reason: "Diff-aware selection from origin/main (4b31af842c): 2 changed file(s); 1 explicit --target path(s)",
+                BaseRef: "origin/main",
+                MergeBase: "4b31af842c26618893024009b1e1ea2519cf9cac",
+                IsMergeBaseVerified: true,
+                ChangedFiles: ["src/Aion/TimeSeriesMath.cs", "tests/Aion.Test/NewTest.cs"],
+                ExplicitTargets: ["src/Aion/Internal/Storage/SlotWindow.cs"],
+                UnmappedFiles: [],
+                SelectedChecks:
+                [
+                    new SelectedCheckReason("build", "Core library change requires fresh Release solution build.", ["src/Aion/TimeSeriesMath.cs"]),
+                    new SelectedCheckReason("test:Aion.Test", "Core behavior, FsCheck storage properties, and Lean reference comparisons.", ["src/Aion/TimeSeriesMath.cs", "--target:src/Aion/Internal/Storage/SlotWindow.cs"]),
+                    new SelectedCheckReason("test:Aion.EntityFrameworkCore.PostgreSQL.Test", "Dependent PostgreSQL persistence package built on Core.", ["src/Aion/TimeSeriesMath.cs"])
+                ],
+                Broadened: false),
+            Checks:
+            [
+                new CheckResult(
+                    Name: "build",
+                    Description: "Release build with CI warning policy (Aion.slnx)",
+                    Outcome: CheckOutcome.Pass,
+                    Elapsed: TimeSpan.FromMilliseconds(1420),
+                    Command: new CommandRecord(
+                        "dotnet",
+                        ["build", "Aion.slnx", "--no-restore", "-c", "Release"],
+                        "C:\\repo",
+                        ExitCode: 0,
+                        Elapsed: TimeSpan.FromMilliseconds(1420)),
+                    Counts: null,
+                    Summary: "Release build succeeded.",
+                    Details: [],
+                    SelectionReason: "Core library change requires fresh Release solution build."),
+                new CheckResult(
+                    Name: "test:Aion.Test",
+                    Description: "Serial Release VSTest (tests/Aion.Test/Aion.Test.csproj)",
+                    Outcome: CheckOutcome.Fail,
+                    Elapsed: TimeSpan.FromMilliseconds(2350),
+                    Command: new CommandRecord(
+                        "dotnet",
+                        ["test", "tests/Aion.Test/Aion.Test.csproj", "-m:1", "--no-build", "-c", "Release"],
+                        "C:\\repo",
+                        ExitCode: 1,
+                        Elapsed: TimeSpan.FromMilliseconds(2350)),
+                    Counts: new TestCounts(Discovered: 1105, Passed: 1103, Failed: 2, Skipped: 0),
+                    Summary: "1105 discovered, 1103 passed, 2 failed (2 known/pre-existing, 0 unexpected), 0 skipped.",
+                    Details: [],
+                    KnownFailures: ["CalendarContractTest.MidnightAndSkippedDates: Windows TZ", "CalendarContractTest.SparseReadersKeepExactLocalClocks: Windows TZ"],
+                    SelectionReason: "Core behavior, FsCheck storage properties, and Lean reference comparisons."),
+                new CheckResult(
+                    Name: "test:Aion.EntityFrameworkCore.PostgreSQL.Test",
+                    Description: "Serial Release VSTest (tests/Aion.EntityFrameworkCore.PostgreSQL.Test/Aion.EntityFrameworkCore.PostgreSQL.Test.csproj)",
+                    Outcome: CheckOutcome.Blocked,
+                    Elapsed: TimeSpan.Zero,
+                    Command: null,
+                    Counts: null,
+                    Summary: "Prerequisite environment variable AION_TEST_POSTGRES is not set.",
+                    Details: [],
+                    SelectionReason: "Dependent PostgreSQL persistence package built on Core."),
+                new CheckResult(
+                    Name: "mutation:mutato",
+                    Description: "Scoped Mutato mutation check (pending #176)",
+                    Outcome: CheckOutcome.NotRun,
+                    Elapsed: TimeSpan.Zero,
+                    Command: null,
+                    Counts: null,
+                    Summary: "Pending Mutato 0.9.15 integration (#176).",
+                    Details: [],
+                    SelectionReason: "Core behavior changed or explicitly targeted.")
+            ],
+            OverallOutcome: CheckOutcome.Fail,
+            TotalElapsed: TimeSpan.FromMilliseconds(3900),
+            ExitCode: 1);
+
+        var consoleText = new ConsoleReportFormatter().Format(report);
+        var jsonText = new JsonReportFormatter().Format(report);
+
+        using var doc = JsonDocument.Parse(jsonText);
+        var root = doc.RootElement;
+
+        // Revision & environment parity
+        var revision = root.GetProperty("environment").GetProperty("revision").GetString()!;
+        var branch = root.GetProperty("environment").GetProperty("branch").GetString()!;
+        revision.Should().Be(report.Environment.Revision);
+        branch.Should().Be(report.Environment.Branch);
+        consoleText.Should().Contain(revision).And.Contain(branch);
+
+        // Merge base & working changes parity
+        var selection = root.GetProperty("selection");
+        var baseRef = selection.GetProperty("baseRef").GetString()!;
+        var mergeBase = selection.GetProperty("mergeBase").GetString()!;
+        selection.GetProperty("isMergeBaseVerified").GetBoolean().Should().BeTrue();
+        selection.GetProperty("changedFiles").EnumerateArray().Select(e => e.GetString()).Should().Equal("src/Aion/TimeSeriesMath.cs", "tests/Aion.Test/NewTest.cs");
+        selection.GetProperty("explicitTargets").EnumerateArray().Select(e => e.GetString()).Should().Equal("src/Aion/Internal/Storage/SlotWindow.cs");
+        consoleText.Should().Contain(baseRef).And.Contain(mergeBase);
+        consoleText.Should().Contain("src/Aion/Internal/Storage/SlotWindow.cs");
+
+        // Working tree changes parity
+        root.GetProperty("environment").GetProperty("workingChanges").GetProperty("changedFiles")
+            .EnumerateArray().Select(e => e.GetString())
+            .Should().Equal("M src/Aion/TimeSeriesMath.cs", "?? tests/Aion.Test/NewTest.cs");
+        consoleText.Should().Contain("M src/Aion/TimeSeriesMath.cs");
+
+        // Selected scope & reasons parity
+        var selectedChecks = selection.GetProperty("selectedChecks").EnumerateArray().ToArray();
+        selectedChecks.Should().HaveCount(3);
+        foreach (var item in selectedChecks)
+        {
+            var reason = item.GetProperty("reason").GetString()!;
+            consoleText.Should().Contain(reason);
+        }
+
+        // Commands, durations, counts, and per-check outcomes parity
+        var jsonChecks = root.GetProperty("checks").EnumerateArray().ToArray();
+        jsonChecks.Should().HaveCount(4);
+        foreach (var check in jsonChecks)
+        {
+            var name = check.GetProperty("name").GetString()!;
+            var outcome = check.GetProperty("outcome").GetString()!;
+            var elapsedSec = (check.GetProperty("elapsedMs").GetDouble() / 1000.0).ToString("F3", CultureInfo.InvariantCulture) + "s";
+            consoleText.Should().Contain($"[{outcome}] {name} ({elapsedSec})");
+
+            if (check.TryGetProperty("command", out var cmd) && cmd.ValueKind == JsonValueKind.Object)
+            {
+                consoleText.Should().Contain(cmd.GetProperty("commandLine").GetString()!);
+            }
+        }
+
+        // Aggregate counts including knownFailures
+        var counts = root.GetProperty("counts");
+        counts.GetProperty("discovered").GetInt32().Should().Be(1105);
+        counts.GetProperty("passed").GetInt32().Should().Be(1103);
+        counts.GetProperty("failed").GetInt32().Should().Be(2);
+        counts.GetProperty("skipped").GetInt32().Should().Be(0);
+        counts.GetProperty("knownFailures").GetInt32().Should().Be(2);
+        consoleText.Should().Contain("discovered=1105, passed=1103, failed=2, skipped=0");
+        consoleText.Should().Contain("Known fail:  CalendarContractTest.MidnightAndSkippedDates: Windows TZ");
+
+        // Overall verdict, total duration, exit code, and unresolved checks parity
+        root.GetProperty("overallOutcome").GetString().Should().Be("FAIL");
+        root.GetProperty("exitCode").GetInt32().Should().Be(1);
+        root.GetProperty("totalElapsedMs").GetDouble().Should().BeApproximately(3900.0, 0.01);
+        consoleText.Should().Contain("Total elapsed:   3.900s");
+        consoleText.Should().Contain("Overall: FAIL (exit 1)");
+
+        var unresolved = root.GetProperty("unresolvedChecks").EnumerateArray().ToArray();
+        unresolved.Select(u => (u.GetProperty("name").GetString(), u.GetProperty("outcome").GetString()))
+            .Should().Equal(
+                ("test:Aion.Test", "FAIL"),
+                ("test:Aion.EntityFrameworkCore.PostgreSQL.Test", "BLOCKED"),
+                ("mutation:mutato", "NOT RUN"));
+        consoleText.Should().Contain("Unresolved:");
+        consoleText.Should().Contain("[FAIL] test:Aion.Test");
+        consoleText.Should().Contain("[BLOCKED] test:Aion.EntityFrameworkCore.PostgreSQL.Test");
+        consoleText.Should().Contain("[NOT RUN] mutation:mutato");
+    }
+}
