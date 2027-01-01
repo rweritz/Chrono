@@ -374,6 +374,35 @@ public class StrykerArithmeticCheckRunnerTest
         fullChecks[1].StrykerMutation!.SelectedSites.Should().HaveCount(4);
     }
 
+    [Fact]
+    public async Task RunAsync_WithCustomOutputDirectoryAndTimeout_ShouldRetainAllArtifactsThereAndIsolateWorkspace()
+    {
+        using var repo = FakeStrykerRepo.Create(SampleOps);
+        var customOutputDir = Path.Combine(repo.Root, "artifacts", "custom-stryker-evidence");
+        var runner = CreateStandardFakeRunner(BuildAllOperatorsJson(allKilled: true));
+        var sut = new StrykerArithmeticCheckRunner(runner);
+
+        var result = await sut.RunAsync(new StrykerArithmeticRequest(
+            RepositoryRoot: repo.Root,
+            CandidatePaths: ["src/Aion/TimeSeriesMath.cs"],
+            IncludeAllOperators: false,
+            SelectionReason: "Custom output dir check.",
+            OutputDirectory: customOutputDir,
+            Timeout: TimeSpan.FromSeconds(120)));
+
+        result.Outcome.Should().Be(CheckOutcome.Pass);
+        result.StrykerMutation.Should().NotBeNull();
+        result.StrykerMutation!.Artifacts.JsonReportPath!.Should().StartWith(customOutputDir);
+        result.StrykerMutation.Artifacts.HtmlReportPath!.Should().StartWith(customOutputDir);
+        result.StrykerMutation.Artifacts.ConsoleLogPath!.Should().StartWith(customOutputDir);
+        result.StrykerMutation.Artifacts.BaselineTrxPath!.Should().StartWith(customOutputDir);
+        File.Exists(result.StrykerMutation.Artifacts.JsonReportPath).Should().BeTrue();
+        File.Exists(result.StrykerMutation.Artifacts.HtmlReportPath).Should().BeTrue();
+        File.Exists(result.StrykerMutation.Artifacts.ConsoleLogPath).Should().BeTrue();
+        File.Exists(result.StrykerMutation.Artifacts.BaselineTrxPath).Should().BeTrue();
+        Directory.Exists(Path.Combine(customOutputDir, "workspace")).Should().BeFalse();
+    }
+
     private static FakeStrykerProcessRunner CreateStandardFakeRunner(
         string strykerJson,
         int strykerConsoleTestsFound = 3) =>

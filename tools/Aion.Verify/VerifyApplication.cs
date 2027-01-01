@@ -12,13 +12,17 @@ public sealed class VerifyApplication(
     StandardVerificationRunner standardRunner,
     FullVerificationRunner fullRunner,
     IVerificationReportFormatter consoleFormatter,
-    IVerificationReportFormatter jsonFormatter)
+    IVerificationReportFormatter jsonFormatter,
+    AdvisoryMutationRunner? advisoryMutationRunner = null,
+    IVerificationReportFormatter? markdownFormatter = null)
 {
     private readonly FocusedVerificationRunner _focusedRunner = focusedRunner ?? throw new ArgumentNullException(nameof(focusedRunner));
     private readonly StandardVerificationRunner _standardRunner = standardRunner ?? throw new ArgumentNullException(nameof(standardRunner));
     private readonly FullVerificationRunner _fullRunner = fullRunner ?? throw new ArgumentNullException(nameof(fullRunner));
     private readonly IVerificationReportFormatter _consoleFormatter = consoleFormatter ?? throw new ArgumentNullException(nameof(consoleFormatter));
     private readonly IVerificationReportFormatter _jsonFormatter = jsonFormatter ?? throw new ArgumentNullException(nameof(jsonFormatter));
+    private readonly AdvisoryMutationRunner? _advisoryMutationRunner = advisoryMutationRunner;
+    private readonly IVerificationReportFormatter _markdownFormatter = markdownFormatter ?? new MarkdownSummaryFormatter();
 
     public static VerifyApplication CreateDefault()
     {
@@ -26,9 +30,9 @@ public sealed class VerifyApplication(
         var environmentProbe = new EnvironmentProbe(processRunner);
         var hostEnvironment = new SystemHostEnvironment();
         var gitChangeCollector = new GitChangeCollector(processRunner);
-        var mutationProvider = new CompositeMutationCheckProvider(
-            new MutatoCheckRunner(processRunner),
-            new StrykerArithmeticCheckRunner(processRunner));
+        var mutatoRunner = new MutatoCheckRunner(processRunner);
+        var strykerRunner = new StrykerArithmeticCheckRunner(processRunner);
+        var mutationProvider = new CompositeMutationCheckProvider(mutatoRunner, strykerRunner);
         var focusedRunner = new FocusedVerificationRunner(processRunner, environmentProbe);
         var standardRunner = new StandardVerificationRunner(
             processRunner,
@@ -42,12 +46,20 @@ public sealed class VerifyApplication(
             hostEnvironment,
             mutationProvider,
             gitChangeCollector);
+        var advisoryMutationRunner = new AdvisoryMutationRunner(
+            processRunner,
+            environmentProbe,
+            gitChangeCollector,
+            mutatoRunner,
+            strykerRunner);
         return new VerifyApplication(
             focusedRunner,
             standardRunner,
             fullRunner,
             new ConsoleReportFormatter(),
-            new JsonReportFormatter());
+            new JsonReportFormatter(),
+            advisoryMutationRunner,
+            new MarkdownSummaryFormatter());
     }
 
     public async Task<int> RunAsync(
@@ -63,14 +75,48 @@ public sealed class VerifyApplication(
             return 0;
         }
 
-        if (parsed.Error is not null || (parsed.Focused is null && parsed.Standard is null && parsed.Full is null))
+        if (parsed.Error is not null || (parsed.Focused is null && parsed.Standard is null && parsed.Full is null && parsed.Mutation is null))
         {
             await stderr.WriteLineAsync($"Error: {parsed.Error ?? "Invalid arguments."}");
             return 2;
         }
 
         VerificationReport report;
-        if (parsed.Full is not null)
+        if (parsed.Mutation is not null)
+        {
+            if (_advisoryMutationRunner is null)
+            {
+                await stderr.WriteLineAsync("Error: Advisory mutation runner is not configured.");
+                return 2;
+            }
+
+            var mutOptions = parsed.Mutation;
+            var mutRepoRoot = ResolveRepositoryRoot(mutOptions.RepositoryRoot);
+            if (!Directory.Exists(mutRepoRoot))
+            {
+                await stderr.WriteLineAsync($"Error: Repository root '{mutRepoRoot}' does not exist.");
+                return 2;
+            }
+
+            if (!File.Exists(Path.Combine(mutRepoRoot, "Aion.slnx")))
+            {
+                await stderr.WriteLineAsync($"Error: Repository root '{mutRepoRoot}' does not contain Aion.slnx.");
+                return 2;
+            }
+
+            report = await _advisoryMutationRunner.RunAsync(
+                new AdvisoryMutationRequest(
+                    RepositoryRoot: mutRepoRoot,
+                    BaseRef: mutOptions.BaseRef,
+                    ExplicitTargets: mutOptions.Targets,
+                    KnownFailures: mutOptions.KnownFailures,
+                    OutputDirectory: mutOptions.MutationOutputDirectory,
+                    Timeout: mutOptions.MutationTimeoutSeconds is int mutSec
+                        ? TimeSpan.FromSeconds(mutSec)
+                        : null),
+                cancellationToken);
+        }
+        else if (parsed.Full is not null)
         {
             var fullOptions = parsed.Full;
             var fullRepoRoot = ResolveRepositoryRoot(fullOptions.RepositoryRoot);
@@ -190,6 +236,17 @@ public sealed class VerifyApplication(
                 Directory.CreateDirectory(parentDir);
 
             await File.WriteAllTextAsync(fullJsonPath, jsonText!, cancellationToken);
+        }
+
+        if (!string.IsNullOrWhiteSpace(output.SummaryPath))
+        {
+            var fullSummaryPath = Path.GetFullPath(output.SummaryPath);
+            var parentDir = Path.GetDirectoryName(fullSummaryPath);
+            if (!string.IsNullOrWhiteSpace(parentDir))
+                Directory.CreateDirectory(parentDir);
+
+            var markdown = _markdownFormatter.Format(report);
+            await File.WriteAllTextAsync(fullSummaryPath, markdown, cancellationToken);
         }
 
         if (jsonToStdout)

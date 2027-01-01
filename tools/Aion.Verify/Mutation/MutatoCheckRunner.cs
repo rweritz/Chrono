@@ -840,7 +840,9 @@ public sealed class CompositeMutationCheckProvider(
                             RepositoryRoot: request.RepositoryRoot,
                             CandidatePaths: [],
                             IncludeAllOperators: true,
-                            SelectionReason: "Full mode advisory generic arithmetic cross-check across all NumericSpanOperations operators."),
+                            SelectionReason: "Full mode advisory generic arithmetic cross-check across all NumericSpanOperations operators.",
+                            OutputDirectory: string.IsNullOrWhiteSpace(request.OutputDirectory) ? null : Path.Combine(request.OutputDirectory, "stryker"),
+                            Timeout: request.Timeout),
                         cancellationToken));
                 }
             }
@@ -873,7 +875,9 @@ public sealed class CompositeMutationCheckProvider(
                             RepositoryRoot: request.RepositoryRoot,
                             CandidatePaths: candidatePaths,
                             IncludeAllOperators: false,
-                            SelectionReason: reason),
+                            SelectionReason: reason,
+                            OutputDirectory: string.IsNullOrWhiteSpace(request.OutputDirectory) ? null : Path.Combine(request.OutputDirectory, "stryker"),
+                            Timeout: request.Timeout),
                         cancellationToken));
                 }
             }
