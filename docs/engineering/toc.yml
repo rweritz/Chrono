@@ -8,6 +8,8 @@
   href: stryker-arithmetic-verification.md
 - name: Advisory mutation CI
   href: advisory-mutation-ci.md
+- name: Weekly verification review
+  href: weekly-verification-review.md
 - name: Arithmetic coverage audit
   href: arithmetic-coverage-audit.md
 - name: Property testing

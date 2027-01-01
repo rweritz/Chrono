@@ -14,7 +14,8 @@ public sealed class VerifyApplication(
     IVerificationReportFormatter consoleFormatter,
     IVerificationReportFormatter jsonFormatter,
     AdvisoryMutationRunner? advisoryMutationRunner = null,
-    IVerificationReportFormatter? markdownFormatter = null)
+    IVerificationReportFormatter? markdownFormatter = null,
+    WeeklyVerificationRunner? weeklyVerificationRunner = null)
 {
     private readonly FocusedVerificationRunner _focusedRunner = focusedRunner ?? throw new ArgumentNullException(nameof(focusedRunner));
     private readonly StandardVerificationRunner _standardRunner = standardRunner ?? throw new ArgumentNullException(nameof(standardRunner));
@@ -23,6 +24,7 @@ public sealed class VerifyApplication(
     private readonly IVerificationReportFormatter _jsonFormatter = jsonFormatter ?? throw new ArgumentNullException(nameof(jsonFormatter));
     private readonly AdvisoryMutationRunner? _advisoryMutationRunner = advisoryMutationRunner;
     private readonly IVerificationReportFormatter _markdownFormatter = markdownFormatter ?? new MarkdownSummaryFormatter();
+    private readonly WeeklyVerificationRunner? _weeklyVerificationRunner = weeklyVerificationRunner;
 
     public static VerifyApplication CreateDefault()
     {
@@ -52,6 +54,11 @@ public sealed class VerifyApplication(
             gitChangeCollector,
             mutatoRunner,
             strykerRunner);
+        var weeklyVerificationRunner = new WeeklyVerificationRunner(
+            processRunner,
+            environmentProbe,
+            mutatoRunner,
+            strykerRunner);
         return new VerifyApplication(
             focusedRunner,
             standardRunner,
@@ -59,7 +66,8 @@ public sealed class VerifyApplication(
             new ConsoleReportFormatter(),
             new JsonReportFormatter(),
             advisoryMutationRunner,
-            new MarkdownSummaryFormatter());
+            new MarkdownSummaryFormatter(),
+            weeklyVerificationRunner);
     }
 
     public async Task<int> RunAsync(
@@ -75,14 +83,49 @@ public sealed class VerifyApplication(
             return 0;
         }
 
-        if (parsed.Error is not null || (parsed.Focused is null && parsed.Standard is null && parsed.Full is null && parsed.Mutation is null))
+        if (parsed.Error is not null || (parsed.Focused is null && parsed.Standard is null && parsed.Full is null && parsed.Mutation is null && parsed.Weekly is null))
         {
             await stderr.WriteLineAsync($"Error: {parsed.Error ?? "Invalid arguments."}");
             return 2;
         }
 
         VerificationReport report;
-        if (parsed.Mutation is not null)
+        if (parsed.Weekly is not null)
+        {
+            if (_weeklyVerificationRunner is null)
+            {
+                await stderr.WriteLineAsync("Error: Weekly verification runner is not configured.");
+                return 2;
+            }
+
+            var weeklyOptions = parsed.Weekly;
+            var weeklyRepoRoot = ResolveRepositoryRoot(weeklyOptions.RepositoryRoot);
+            if (!Directory.Exists(weeklyRepoRoot))
+            {
+                await stderr.WriteLineAsync($"Error: Repository root '{weeklyRepoRoot}' does not exist.");
+                return 2;
+            }
+
+            if (!File.Exists(Path.Combine(weeklyRepoRoot, "Aion.slnx")))
+            {
+                await stderr.WriteLineAsync($"Error: Repository root '{weeklyRepoRoot}' does not contain Aion.slnx.");
+                return 2;
+            }
+
+            report = await _weeklyVerificationRunner.RunAsync(
+                new WeeklyVerificationRequest(
+                    RepositoryRoot: weeklyRepoRoot,
+                    RotationSlot: weeklyOptions.RotationSlot,
+                    FsCheckSamples: weeklyOptions.FsCheckSamples,
+                    FsCheckSeed: weeklyOptions.FsCheckSeed,
+                    KnownFailures: weeklyOptions.KnownFailures,
+                    OutputDirectory: weeklyOptions.MutationOutputDirectory,
+                    Timeout: weeklyOptions.MutationTimeoutSeconds is int weeklySec
+                        ? TimeSpan.FromSeconds(weeklySec)
+                        : null),
+                cancellationToken);
+        }
+        else if (parsed.Mutation is not null)
         {
             if (_advisoryMutationRunner is null)
             {

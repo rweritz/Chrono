@@ -17,9 +17,12 @@ public sealed class MarkdownSummaryFormatter : IVerificationReportFormatter
         ArgumentNullException.ThrowIfNull(report);
 
         var sb = new StringBuilder();
-        var title = string.Equals(report.Selection.Mode, "mutation", StringComparison.OrdinalIgnoreCase)
-            ? "# Advisory Mutation Verification"
-            : $"# Aion Verification ({report.Selection.Mode})";
+        var title = report.Selection.Mode.ToLowerInvariant() switch
+        {
+            "mutation" => "# Advisory Mutation Verification",
+            "weekly" => "# Advisory Weekly Verification",
+            _ => $"# Aion Verification ({report.Selection.Mode})"
+        };
 
         sb.AppendLine(title);
         sb.AppendLine();
@@ -30,6 +33,7 @@ public sealed class MarkdownSummaryFormatter : IVerificationReportFormatter
 
         AppendEnvironmentAndScope(sb, report);
         AppendChecksAndTimings(sb, report);
+        AppendPropertyTesting(sb, report);
         AppendDiscoveryParity(sb, report);
         AppendMutationFindings(sb, report);
         AppendLimitations(sb, report);
@@ -47,7 +51,12 @@ public sealed class MarkdownSummaryFormatter : IVerificationReportFormatter
         sb.AppendLine("| --- | --- |");
         sb.AppendLine($"| Started (UTC) | `{report.Environment.StartedAtUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)}` |");
         sb.AppendLine($"| Revision | `{EscapePipe(FormatRevision(report.Environment))}` |");
-        sb.AppendLine($"| Merge base | `{EscapePipe(FormatMergeBase(report.Selection))}` |");
+        if (!string.IsNullOrWhiteSpace(report.Selection.RotationSlot))
+            sb.AppendLine($"| Rotation slot | `{EscapePipe(report.Selection.RotationSlot)}` |");
+        if (!string.IsNullOrWhiteSpace(report.Selection.RotationWeek))
+            sb.AppendLine($"| Rotation week | `{EscapePipe(report.Selection.RotationWeek)}` |");
+        if (string.IsNullOrWhiteSpace(report.Selection.RotationSlot))
+            sb.AppendLine($"| Merge base | `{EscapePipe(FormatMergeBase(report.Selection))}` |");
         sb.AppendLine($"| .NET SDK | `{EscapePipe(report.Environment.SdkVersion)}` |");
         sb.AppendLine($"| OS | `{EscapePipe(report.Environment.OsDescription)}` |");
         sb.AppendLine($"| Total elapsed | `{FormatDuration(report.TotalElapsed)}` |");
@@ -61,7 +70,10 @@ public sealed class MarkdownSummaryFormatter : IVerificationReportFormatter
 
         if (report.Selection.ExplicitTargets is { Count: > 0 } targets)
         {
-            sb.AppendLine("**Explicit `--target` selectors:**");
+            var targetsHeading = string.Equals(report.Selection.Mode, "weekly", StringComparison.OrdinalIgnoreCase)
+                ? "**Rotation slot targets:**"
+                : "**Explicit `--target` selectors:**";
+            sb.AppendLine(targetsHeading);
             foreach (var target in targets.Take(MaxDisplayedListItems))
                 sb.AppendLine($"- `{target}`");
             if (targets.Count > MaxDisplayedListItems)
@@ -92,6 +104,54 @@ public sealed class MarkdownSummaryFormatter : IVerificationReportFormatter
             sb.AppendLine($"| `{EscapePipe(check.Name)}` | `{check.Outcome.ToDisplayString()}` | `{FormatDuration(check.Elapsed)}` | {EscapePipe(summary)} |");
         }
         sb.AppendLine();
+    }
+
+    private static void AppendPropertyTesting(StringBuilder sb, VerificationReport report)
+    {
+        var propertyChecks = report.Checks.Where(c => c.PropertyCheck is not null).ToArray();
+        if (propertyChecks.Length == 0)
+            return;
+
+        sb.AppendLine("## Property Testing (FsCheck)");
+        sb.AppendLine();
+        sb.AppendLine("| Check | Outcome | Samples | Run Seed | Failing-Step Seed | Elapsed |");
+        sb.AppendLine("| --- | --- | ---: | --- | --- | ---: |");
+
+        foreach (var check in propertyChecks)
+        {
+            var p = check.PropertyCheck!;
+            var stepSeed = string.IsNullOrWhiteSpace(p.FailingStepSeed) ? "—" : $"`{EscapePipe(p.FailingStepSeed)}`";
+            sb.AppendLine(
+                $"| `{EscapePipe(check.Name)}` | `{check.Outcome.ToDisplayString()}` | {p.SampleCount} | `{EscapePipe(p.RunSeed)}` | {stepSeed} | `{FormatDuration(check.Elapsed)}` |");
+        }
+
+        sb.AppendLine();
+
+        foreach (var check in propertyChecks)
+        {
+            var p = check.PropertyCheck!;
+            if (!string.IsNullOrWhiteSpace(p.MinimizedCounterexample))
+            {
+                var falsifiedNote = p.TestsBeforeFailure is int testsBefore
+                    ? p.Shrinks is int shrinks
+                        ? $" (after {testsBefore} test(s), {shrinks} shrink(s))"
+                        : $" (after {testsBefore} test(s))"
+                    : string.Empty;
+                sb.AppendLine($"**Minimized failure counterexample{falsifiedNote}:**");
+                sb.AppendLine("```text");
+                sb.AppendLine(p.MinimizedCounterexample);
+                sb.AppendLine("```");
+                sb.AppendLine();
+            }
+
+            if (p.ReplayCommands.Count > 0)
+            {
+                sb.AppendLine("**Replay instructions:**");
+                foreach (var cmd in p.ReplayCommands)
+                    sb.AppendLine($"- `{cmd}`");
+                sb.AppendLine();
+            }
+        }
     }
 
     private static void AppendDiscoveryParity(StringBuilder sb, VerificationReport report)
@@ -285,13 +345,58 @@ public sealed class MarkdownSummaryFormatter : IVerificationReportFormatter
             return;
         }
 
-        foreach (var item in unresolved)
+        var regressions = unresolved.Where(c => c.Outcome == CheckOutcome.Fail).ToArray();
+        var advisoryFindings = unresolved.Where(c => c.Outcome == CheckOutcome.Review).ToArray();
+        var toolIssues = unresolved.Where(c => c.Outcome is CheckOutcome.Incomplete or CheckOutcome.Blocked).ToArray();
+        var notRun = unresolved.Where(c => c.Outcome == CheckOutcome.NotRun).ToArray();
+
+        if (regressions.Length > 0)
         {
-            var summary = string.IsNullOrWhiteSpace(item.Summary) ? item.Description : item.Summary;
-            sb.AppendLine($"- **`[{item.Outcome.ToDisplayString()}]` `{item.Name}`**: {summary}");
+            sb.AppendLine("### Behavioral regressions (`FAIL`)");
+            sb.AppendLine();
+            foreach (var item in regressions)
+            {
+                var summary = string.IsNullOrWhiteSpace(item.Summary) ? item.Description : item.Summary;
+                sb.AppendLine($"- **`[{item.Outcome.ToDisplayString()}]` `{item.Name}`**: {summary}");
+            }
+            sb.AppendLine();
         }
 
-        sb.AppendLine();
+        if (advisoryFindings.Length > 0)
+        {
+            sb.AppendLine("### Advisory mutation findings (`REVIEW`)");
+            sb.AppendLine();
+            foreach (var item in advisoryFindings)
+            {
+                var summary = string.IsNullOrWhiteSpace(item.Summary) ? item.Description : item.Summary;
+                sb.AppendLine($"- **`[{item.Outcome.ToDisplayString()}]` `{item.Name}`**: {summary}");
+            }
+            sb.AppendLine();
+        }
+
+        if (toolIssues.Length > 0)
+        {
+            sb.AppendLine("### Tool / execution issues (`INCOMPLETE` / `BLOCKED`) — not confirmed regressions");
+            sb.AppendLine();
+            foreach (var item in toolIssues)
+            {
+                var summary = string.IsNullOrWhiteSpace(item.Summary) ? item.Description : item.Summary;
+                sb.AppendLine($"- **`[{item.Outcome.ToDisplayString()}]` `{item.Name}`**: {summary}");
+            }
+            sb.AppendLine();
+        }
+
+        if (notRun.Length > 0)
+        {
+            sb.AppendLine("### Out-of-scope / not run (`NOT RUN`)");
+            sb.AppendLine();
+            foreach (var item in notRun)
+            {
+                var summary = string.IsNullOrWhiteSpace(item.Summary) ? item.Description : item.Summary;
+                sb.AppendLine($"- **`[{item.Outcome.ToDisplayString()}]` `{item.Name}`**: {summary}");
+            }
+            sb.AppendLine();
+        }
     }
 
     private static void AppendArtifacts(StringBuilder sb, VerificationReport report)
@@ -308,6 +413,12 @@ public sealed class MarkdownSummaryFormatter : IVerificationReportFormatter
                 AddIfPresent(artifacts, strykerArtifacts.HtmlReportPath);
                 AddIfPresent(artifacts, strykerArtifacts.ConsoleLogPath);
                 AddIfPresent(artifacts, strykerArtifacts.BaselineTrxPath);
+            }
+
+            if (check.PropertyCheck is { } propertyCheck)
+            {
+                AddIfPresent(artifacts, propertyCheck.TrxPath);
+                AddIfPresent(artifacts, propertyCheck.LogPath);
             }
 
             foreach (var detail in check.Details)

@@ -251,4 +251,101 @@ public sealed class MarkdownSummaryFormatterTest
         markdown.Should().Contain("Could not verify merge base against origin/main.");
         markdown.Should().Contain("## Unresolved Outcomes");
     }
+
+    [Fact]
+    public void Format_WeeklyReportWithFsCheckReplayAndToolTimeout_ShouldPreserveSeedReplayAndSeparateToolFailureFromRegression()
+    {
+        var report = new VerificationReport(
+            Environment: new EnvironmentMetadata(
+                Revision: "abc1234",
+                Branch: "main",
+                WorkingChanges: new WorkingTreeStatus(true, true, []),
+                SdkVersion: "10.0.100",
+                OsDescription: "Linux 6.8",
+                StartedAtUtc: new DateTimeOffset(2026, 4, 19, 4, 0, 0, TimeSpan.Zero)),
+            Selection: new VerificationSelection(
+                Mode: "weekly",
+                ProjectPath: "tests/Aion.Test/Aion.Test.csproj",
+                Filter: "FullyQualifiedName~StorageHistoryPropertyTest",
+                Reason: "Weekly advisory rotation 'storage-arithmetic' (automatic ISO week 2026-W16).",
+                ExplicitTargets:
+                [
+                    "src/Aion/Internal/Storage/AdaptiveWindow.Operations.cs",
+                    "src/Aion/Internal/Operations/NumericSpanOperations.cs"
+                ],
+                RotationSlot: "storage-arithmetic",
+                RotationWeek: "2026-W16"),
+            Checks:
+            [
+                new CheckResult(
+                    Name: "properties:fscheck",
+                    Description: "Expanded bounded FsCheck storage history properties (500 pairs)",
+                    Outcome: CheckOutcome.Fail,
+                    Elapsed: TimeSpan.FromSeconds(1.8),
+                    Command: new CommandRecord("dotnet", ["test", "tests/Aion.Test/Aion.Test.csproj"], @"C:\stage", 1, TimeSpan.FromSeconds(1.8)),
+                    Counts: new TestCounts(22, 21, 1, 0),
+                    Summary: "Expanded FsCheck regression falsified after 2 test(s) (5 shrink(s)).",
+                    Details: [],
+                    PropertyCheck: new PropertyCheckData(
+                        Framework: "FsCheck",
+                        PropertyFilter: "FullyQualifiedName~StorageHistoryPropertyTest",
+                        SampleCount: 500,
+                        RunSeed: "1900857333478832510,12232759081967445215",
+                        FailingStepSeed: "3929899450073130541,16376607413541137627,3",
+                        TestsBeforeFailure: 2,
+                        Shrinks: 5,
+                        MinimizedCounterexample: "Left=[]; Right=[remove(0)]",
+                        ReplayCommands:
+                        [
+                            "AION_FSCHECK_MAX_TEST=500 AION_FSCHECK_REPLAY=\"1900857333478832510,12232759081967445215\" dotnet test tests/Aion.Test/Aion.Test.csproj -c Release --filter \"FullyQualifiedName~StorageHistoryPropertyTest\"",
+                            "AION_FSCHECK_MAX_TEST=1 AION_FSCHECK_REPLAY=\"3929899450073130541,16376607413541137627,3\" dotnet test tests/Aion.Test/Aion.Test.csproj -c Release --filter \"FullyQualifiedName~StorageHistoryPropertyTest\""
+                        ],
+                        TrxPath: "artifacts/weekly/fscheck/fscheck-property.trx",
+                        LogPath: "artifacts/weekly/fscheck/fscheck-property.log")),
+                new CheckResult(
+                    Name: "mutation:mutato",
+                    Description: "Advisory Mutato 0.9.15 weekly rotation check",
+                    Outcome: CheckOutcome.Incomplete,
+                    Elapsed: TimeSpan.FromSeconds(180),
+                    Command: null,
+                    Counts: null,
+                    Summary: "Mutato timed out after 180s.",
+                    Details: [])
+            ],
+            OverallOutcome: CheckOutcome.Fail,
+            TotalElapsed: TimeSpan.FromSeconds(181.8),
+            ExitCode: 1);
+
+        var markdown = _formatter.Format(report);
+        var console = new ConsoleReportFormatter().Format(report);
+        var json = new JsonReportFormatter().Format(report);
+
+        markdown.Should().Contain("# Advisory Weekly Verification");
+        markdown.Should().Contain("storage-arithmetic");
+        markdown.Should().Contain("2026-W16");
+        markdown.Should().Contain("## Property Testing (FsCheck)");
+        markdown.Should().Contain("500");
+        markdown.Should().Contain("1900857333478832510,12232759081967445215");
+        markdown.Should().Contain("3929899450073130541,16376607413541137627,3");
+        markdown.Should().Contain("Left=[]; Right=[remove(0)]");
+        markdown.Should().Contain("AION_FSCHECK_REPLAY");
+        markdown.Should().Contain("fscheck-property.trx");
+        markdown.Should().Contain("Behavioral regressions (`FAIL`)");
+        markdown.Should().Contain("Tool / execution issues (`INCOMPLETE` / `BLOCKED`)");
+
+        console.Should().Contain("Rotation slot:   storage-arithmetic");
+        console.Should().Contain("Rotation week:   2026-W16");
+        console.Should().Contain("Property:    FsCheck");
+        console.Should().Contain("1900857333478832510,12232759081967445215");
+        console.Should().Contain("Left=[]; Right=[remove(0)]");
+
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        doc.RootElement.GetProperty("selection").GetProperty("rotationSlot").GetString().Should().Be("storage-arithmetic");
+        doc.RootElement.GetProperty("selection").GetProperty("rotationWeek").GetString().Should().Be("2026-W16");
+        var propJson = doc.RootElement.GetProperty("checks")[0].GetProperty("propertyCheck");
+        propJson.GetProperty("sampleCount").GetInt32().Should().Be(500);
+        propJson.GetProperty("runSeed").GetString().Should().Be("1900857333478832510,12232759081967445215");
+        propJson.GetProperty("minimizedCounterexample").GetString().Should().Be("Left=[]; Right=[remove(0)]");
+        propJson.GetProperty("replayCommands").GetArrayLength().Should().Be(2);
+    }
 }
