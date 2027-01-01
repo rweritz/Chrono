@@ -9,4 +9,5 @@ public sealed record CheckResult(
     TestCounts? Counts,
     string? Summary,
     IReadOnlyList<string> Details,
-    IReadOnlyList<string>? KnownFailures = null);
+    IReadOnlyList<string>? KnownFailures = null,
+    string? SelectionReason = null);

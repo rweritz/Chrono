@@ -7,9 +7,9 @@
 | Mode | Status | Purpose |
 | --- | --- | --- |
 | `focused` | **Available** | Fresh incremental Release build and explicitly filtered VSTest run for one test project. Works offline after restore without Python or PostgreSQL. |
+| `standard` | **Available** | Diff-aware verification from a verified Git merge base plus committed, staged, unstaged, and untracked changes. Selects affected suites, dependent packages, ADR 0006 timestamp/assertion parity, docs, Lean, CI, or packaging checks with explicit reasons, and emits matching console and JSON reports. |
 | `full` | **Available** | Reproduce all CI merge checks (configuration, Lean, Release build, packaging, isolated consumers, all solution test suites, PostgreSQL example, docs) independently of the git diff. Reports missing prerequisites and pre-existing failures explicitly without treating partial evidence as a pass. |
-| `standard` | Planned (follow-up) | Diff-aware verification for changed files, dependent packages, parity, and scoped review. |
-| `mutation` | Planned (follow-up) | Scoped mutation cross-checks (Mutato and Stryker.NET) in isolated builds. |
+| `mutation` | Planned (follow-up) | Scoped mutation cross-checks (Mutato 0.9.15 in #176 and Stryker.NET 5.2.0 in #177) in isolated builds. |
 
 Existing CI checks (`.github/workflows/ci.yml`, `.github/workflows/docs.yml`, `scripts/check_ci.py`, `scripts/docs.py`, and `scripts/verify-packages.sh`) remain **unconditional and authoritative** for every PR scenario. Local `Aion.Verify` runs complement CI and clarify what still depends on CI; they never replace or conditionally skip CI jobs.
 
@@ -65,7 +65,126 @@ Passing `LeanReferenceTest` samples agreement between the compiled C# implementa
 | `--repo <path>` | No | Repository root (defaults to discovering `Aion.slnx` or `.git` upward). |
 | `--restore` | No | Allow NuGet restore during the target build (default is `--no-restore`). |
 | `--no-restore` | No | Explicitly disable NuGet restore during build (default). |
+| `--json <path\|->` | No | Write a machine-readable JSON report to `<path>` (alongside console output) or `-` (stdout). |
+| `--format <console\|json>` | No | Select stdout report format (`console` default, or `json`). |
 | `-h`, `--help` | No | Print usage and available modes. |
+
+## Standard verification (`standard` mode)
+
+`standard` mode selects checks from a verified Git merge base (`--base <ref>`, or auto-detected `origin/main` then `main`) across **committed** (`<merge-base>..HEAD`), **staged**, **unstaged**, and **untracked** files. Every selected check records its exact trigger(s) and selection reason in both console and JSON reports.
+
+### Exact `standard` mode invocations
+
+Using the prebuilt runner:
+
+```bash
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard
+```
+
+With an explicit merge base and a matching JSON report file alongside console output:
+
+```bash
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard \
+  --base origin/main \
+  --json artifacts/verify-report.json
+```
+
+For test-only edits (point `--target` at the production file(s) under test so dependent checks and mutation targets are selected):
+
+```bash
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard \
+  --target src/Aion/TimeSeriesMath.cs \
+  --target src/Aion/Internal/Storage/SlotWindow.cs
+```
+
+Emit JSON directly to stdout (`--format json` or `--json -`):
+
+```bash
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard --format json
+```
+
+### CLI options (`standard`)
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--base <ref>` | No | Explicit Git base ref used to compute `<merge-base>..HEAD` (defaults to `origin/main`, then `main`). If the merge base cannot be verified, `standard` exits `1` with `Overall: INCOMPLETE`. |
+| `--target <path>` | No | Repeatable. Explicit production file or directory path for test-only edits or targeted verification. |
+| `--repo <path>` | No | Repository root (defaults to discovering `Aion.slnx` or `.git` upward). |
+| `--restore` / `--no-restore` | No | Control solution NuGet restore before Release build (`--restore` is default in `standard` mode). |
+| `--verify-doc-packages` | No | Pass `--verify-packages` to `python scripts/docs.py` when docs checks are selected. |
+| `--known-failure <name>` | No | Repeatable. Separates matching known pre-existing failures under `Known fail:` while keeping the check and overall outcome `FAIL` (exit `1`). |
+| `--json <path\|->` | No | Write a matching JSON report to `<path>` alongside console output, or `-` for stdout. |
+| `--format <console\|json>` | No | Select stdout report format (`console` default, or `json`). |
+| `-h`, `--help` | No | Print usage and available modes. |
+
+### Selection rules
+
+| Changed or targeted path | Selected checks |
+| --- | --- |
+| `src/Aion/` | Solution Release build, `Aion.Test` (including FsCheck storage properties and `LeanReferenceTest`), all dependent suites (`Aion.NodaTime.Test`, `Aion.Assertions.Test`, `Aion.NodaTime.Assertions.Test` including ADR 0006 `PublicApiParityTest`, `Aion.Formulas.Test`, `Aion.EntityFrameworkCore.PostgreSQL.Test`), plus `pack` and `package-consumers` for public (non-`Internal/`) changes. |
+| `src/Aion.NodaTime/` | Solution Release build, `Aion.NodaTime.Test`, `Aion.Test`, `Aion.Assertions.Test`, `Aion.NodaTime.Assertions.Test` (ADR 0006 parity), `Aion.EntityFrameworkCore.PostgreSQL.Test`, plus `pack` and `package-consumers` for public changes. |
+| `src/Aion.Assertions/` or `src/Aion.NodaTime.Assertions/` | Solution Release build, both assertion suites (`Aion.Assertions.Test` and `Aion.NodaTime.Assertions.Test` with ADR 0006 `PublicApiParityTest`), `Aion.Test`, `Aion.NodaTime.Test`, plus `pack` and `package-consumers` for public changes. |
+| `tests/Shared/` | Shared behavioral and assertion contract suites across both native and NodaTime APIs (`Aion.Test`, `Aion.NodaTime.Test`, `Aion.Assertions.Test`, `Aion.NodaTime.Assertions.Test`). |
+| `src/Aion.Formulas/` | Solution Release build, `Aion.Formulas.Test`, `Aion.EntityFrameworkCore.PostgreSQL.Test`, plus `pack` and `package-consumers` for public changes. |
+| `src/Aion.EntityFrameworkCore.PostgreSQL/` or `examples/PostgreSQL/` | Solution Release build, `Aion.EntityFrameworkCore.PostgreSQL.Test`, `postgres-example` (`BLOCKED` cleanly when `AION_TEST_POSTGRES` / `AION_POSTGRES` is unset), plus packaging for public library changes. |
+| `verification/` | `lean-build`, `lean-vectors`, solution Release build, and filtered `Aion.Test` (`FullyQualifiedName~LeanReferenceTest`). |
+| `docs/` or `src/*/README.md` | `docs-tool-restore` and `docs` (`python scripts/docs.py`). |
+| `.github/workflows/`, `scripts/check_ci.py`, `Aion.slnx`, `release-please*` | `configuration` (`python scripts/check_ci.py`); `Aion.slnx` also broadens solution build and test suites. |
+| `scripts/verify-packages.sh`, `examples/PackageContracts/`, `Directory.Build.props`, `Directory.Packages.props`, `src/*/*.csproj` | Solution restore/build, `pack`, `package-consumers`, and broadened solution suites (`.csproj` also runs `configuration`). |
+| `tools/Aion.Verify/` or `tools/Aion.Verify.Test/` | `test:Aion.Verify.Test` (built fresh outside `Aion.slnx`). |
+| Ambiguous / unmapped repository files | Broadens safely to `configuration`, solution Release build, and all solution test suites (`broadened: true`), recording `unmappedFiles` explicitly. |
+| Empty diff (no changed files and no `--target`) or unverified merge base | Emits `[INCOMPLETE] selection` and exits `1` — never silently passes. |
+
+Scoped mutation checks (`mutation:mutato` and, for generic arithmetic/formula changes, `mutation:stryker`) are wired through `IMutationCheckProvider` and currently reported as `NOT RUN` (pending #176 and #177) in both `checks` and `unresolvedChecks` without failing an otherwise passing `standard` run.
+
+### Machine-readable JSON report (`--json` / `--format json`)
+
+Console and JSON reports are rendered from the exact same `VerificationReport` model so revision, merge base, working tree status, selected scope and reasons, commands, durations, aggregate test counts (including `knownFailures`), per-check outcomes, overall verdict, and `unresolvedChecks` always agree.
+
+Example JSON structure (`schemaVersion: 1`):
+
+```json
+{
+  "schemaVersion": 1,
+  "overallOutcome": "PASS",
+  "exitCode": 0,
+  "totalElapsedMs": 4120.5,
+  "environment": {
+    "revision": "<git-sha>",
+    "branch": "<branch>",
+    "workingChanges": { "isGitRepository": true, "isClean": false, "changedFiles": ["M src/Aion.Formulas/FormulaParser.cs"] },
+    "sdkVersion": "10.0.405",
+    "osDescription": "...",
+    "startedAtUtc": "2027-01-01T15:30:00Z"
+  },
+  "selection": {
+    "mode": "standard",
+    "projectPath": "Aion.slnx",
+    "filter": null,
+    "reason": "...",
+    "baseRef": "origin/main",
+    "mergeBase": "<merge-base-sha>",
+    "isMergeBaseVerified": true,
+    "changedFiles": ["src/Aion.Formulas/FormulaParser.cs"],
+    "explicitTargets": [],
+    "unmappedFiles": [],
+    "broadened": false,
+    "selectedChecks": [
+      { "checkName": "test:Aion.Formulas.Test", "reason": "Formulas evaluation and parser tests.", "triggeredBy": ["src/Aion.Formulas/FormulaParser.cs"] }
+    ]
+  },
+  "counts": { "discovered": 101, "passed": 101, "failed": 0, "skipped": 0, "knownFailures": 0, "suiteCount": 1 },
+  "outcomeCounts": { "PASS": 3, "FAIL": 0, "SKIPPED": 0, "BLOCKED": 0, "INCOMPLETE": 0, "NOT RUN": 1, "REVIEW": 0 },
+  "checks": [ ... ],
+  "unresolvedChecks": [
+    { "name": "mutation:mutato", "outcome": "NOT RUN", "summary": "Pending Mutato 0.9.15 integration (#176); mutation survivors were not evaluated." }
+  ]
+}
+```
+
+### Agent workflow (`verify-aion` skill)
+
+The repository-local skill in `.agents/skills/verify-aion/SKILL.md` guides coding agents through running `Aion.Verify standard` before completing implementation work, passing `--target <path>` for test-only edits, and disclosing every unresolved check (`FAIL`, `BLOCKED`, `INCOMPLETE`, `REVIEW`, `NOT RUN`).
 
 ## Full verification (`full` mode)
 
@@ -114,6 +233,8 @@ dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll full \
 | `--repo <path>` | No | Repository root (defaults to discovering `Aion.slnx` or `.git` upward). |
 | `--verify-doc-packages` | No | Pass `--verify-packages` to `python scripts/docs.py`. |
 | `--known-failure <name>` | No | Repeatable. Marks matching failing test names (exact or method prefix) as `Known fail:` in the report while still keeping the check and overall verdict as `FAIL` (exit `1`). |
+| `--json <path\|->` | No | Write a matching JSON report to `<path>` alongside console output, or `-` for stdout. |
+| `--format <console\|json>` | No | Select stdout report format (`console` default, or `json`). |
 | `-h`, `--help` | No | Print usage and available modes. |
 
 ### Checks executed in `full` mode
@@ -267,12 +388,12 @@ The verification pilot (#151) ships four self-contained capabilities:
 2. **Arithmetic behavior coverage audit** (#172) — documented coverage map for arithmetic edge cases and profiles.
 3. **Replayable FsCheck storage-history property tests** (#173) — independent-model verification across all nine regular storage profile pairs.
 4. **`full` mode** (#174) — complete local CI reproduction with explicit prerequisite blocking and baseline parity.
+5. **`standard` mode and agent workflow** (#175) — diff-aware scope selection from a verified merge base plus committed/staged/unstaged/untracked changes, automatic inclusion of dependent packages and ADR 0006 timestamp/assertion parity, explicit `--target` production paths for test-only edits, a repository-local `verify-aion` skill, and matching console/JSON reports.
 
-The following capabilities remain sequenced follow-ups outside the pilot boundary:
+The following capabilities remain sequenced follow-ups:
 
-1. **`standard` mode and agent workflow** — diff-aware scope selection from a verified merge base plus staged/unstaged/untracked changes, automatic inclusion of dependent packages and ADR 0006 timestamp/assertion parity, explicit production targets for test-only edits, a repository-local `verify-aion` skill, and matching console/JSON reports.
-2. **Scoped `mutation` integration** — repository-local Mutato 0.9.15 for changed Core behavior and Stryker.NET 5.2.0 for generic arithmetic in disposable builds (at most two workers, bounded runtime, `REVIEW` findings without mandatory mutation score thresholds).
-3. **Advisory CI automation and evidence-driven expansion** — a separate read-only PR job with downloadable reports and weekly expanded property samples, plus selective property/Lean expansion guided by observed defects.
+1. **Scoped `mutation` integration** (#176, #177) — repository-local Mutato 0.9.15 for changed Core behavior and Stryker.NET 5.2.0 for generic arithmetic in disposable builds (at most two workers, bounded runtime, `REVIEW` findings without mandatory mutation score thresholds), plugged into `IMutationCheckProvider`.
+2. **Advisory CI automation and evidence-driven expansion** — a separate read-only PR job with downloadable reports and weekly expanded property samples, plus selective property/Lean expansion guided by observed defects.
 
 **CI authority**: Existing GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/docs.yml`) remain **unconditional for every PR scenario** now and after follow-up modes ship. `Aion.Verify` never relaxes, replaces, or conditionally skips required CI merge checks.
 

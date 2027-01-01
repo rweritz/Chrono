@@ -67,7 +67,6 @@ public class CliOptionsTest
     }
 
     [Theory]
-    [InlineData("standard")]
     [InlineData("mutation")]
     [InlineData("unknown")]
     public void Parse_ShouldReportUnavailableOrUnknownMode(string mode)
@@ -76,7 +75,88 @@ public class CliOptionsTest
 
         result.Error.Should().NotBeNullOrWhiteSpace();
         result.Error.Should().Contain("focused");
+        result.Error.Should().Contain("standard");
         result.Error.Should().Contain("full");
+    }
+
+    [Fact]
+    public void Parse_ShouldAcceptStandardModeWithDefaults()
+    {
+        var result = CliOptions.Parse(["standard"]);
+
+        result.IsHelp.Should().BeFalse();
+        result.Error.Should().BeNull();
+        result.Focused.Should().BeNull();
+        result.Full.Should().BeNull();
+        result.Standard.Should().NotBeNull();
+        result.Standard!.BaseRef.Should().BeNull();
+        result.Standard.Targets.Should().BeEmpty();
+        result.Standard.RepositoryRoot.Should().BeNull();
+        result.Standard.Restore.Should().BeFalse();
+        result.Standard.VerifyDocPackages.Should().BeFalse();
+        result.Standard.KnownFailures.Should().BeEmpty();
+        result.Output.Format.Should().Be(ReportOutputFormat.Console);
+        result.Output.JsonPath.Should().BeNull();
+    }
+
+    [Fact]
+    public void Parse_ShouldAcceptStandardModeOptionsIncludingTargetsBaseAndJson()
+    {
+        var result = CliOptions.Parse([
+            "standard",
+            "--base", "origin/main",
+            "--target", "src/Aion/TimeSeries.cs",
+            "--target=src/Aion/Internal/Storage/SlotWindow.cs",
+            "--repo=C:\\repo",
+            "--restore",
+            "--verify-doc-packages",
+            "--known-failure", "CalendarTest.CaseA",
+            "--json", "artifacts/verify.json",
+            "--format", "json"
+        ]);
+
+        result.Error.Should().BeNull();
+        result.Standard.Should().NotBeNull();
+        result.Standard!.BaseRef.Should().Be("origin/main");
+        result.Standard.Targets.Should().Equal("src/Aion/TimeSeries.cs", "src/Aion/Internal/Storage/SlotWindow.cs");
+        result.Standard.RepositoryRoot.Should().Be("C:\\repo");
+        result.Standard.Restore.Should().BeTrue();
+        result.Standard.VerifyDocPackages.Should().BeTrue();
+        result.Standard.KnownFailures.Should().Equal("CalendarTest.CaseA");
+        result.Output.JsonPath.Should().Be("artifacts/verify.json");
+        result.Output.Format.Should().Be(ReportOutputFormat.Json);
+    }
+
+    [Fact]
+    public void Parse_ShouldSupportJsonAndFormatOptionsInFocusedAndFullModes()
+    {
+        var focused = CliOptions.Parse([
+            "focused",
+            "--project", "tests/Aion.Test/Aion.Test.csproj",
+            "--filter", "FullyQualifiedName~LeanReferenceTest",
+            "--json", "-"
+        ]);
+        focused.Error.Should().BeNull();
+        focused.Output.JsonPath.Should().Be("-");
+        focused.Output.Format.Should().Be(ReportOutputFormat.Json);
+
+        var full = CliOptions.Parse([
+            "full",
+            "--json=out/full-report.json"
+        ]);
+        full.Error.Should().BeNull();
+        full.Output.JsonPath.Should().Be("out/full-report.json");
+        full.Output.Format.Should().Be(ReportOutputFormat.Console);
+    }
+
+    [Fact]
+    public void Parse_ShouldRejectInvalidStandardOptionsAndUnknownFormat()
+    {
+        CliOptions.Parse(["standard", "--base", "  "]).Error.Should().Contain("--base");
+        CliOptions.Parse(["standard", "--target", "  "]).Error.Should().Contain("--target");
+        CliOptions.Parse(["standard", "--json", "  "]).Error.Should().Contain("--json");
+        CliOptions.Parse(["standard", "--format", "xml"]).Error.Should().Contain("--format");
+        CliOptions.Parse(["standard", "--bogus"]).Error.Should().Contain("--bogus");
     }
 
     [Fact]

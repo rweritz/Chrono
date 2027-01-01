@@ -37,14 +37,53 @@ public sealed class ConsoleReportFormatter : IVerificationReportFormatter
             sb.AppendLine($"  Project:       {report.Selection.ProjectPath}");
         if (!string.IsNullOrWhiteSpace(report.Selection.Filter))
             sb.AppendLine($"  Filter:        {report.Selection.Filter}");
+        if (!string.IsNullOrWhiteSpace(report.Selection.BaseRef) || !string.IsNullOrWhiteSpace(report.Selection.MergeBase) || report.Selection.IsMergeBaseVerified.HasValue)
+        {
+            var baseLabel = string.IsNullOrWhiteSpace(report.Selection.BaseRef) ? "auto" : report.Selection.BaseRef;
+            var mergeBaseText = report.Selection.IsMergeBaseVerified == false
+                ? $"{baseLabel} (unverified)"
+                : string.IsNullOrWhiteSpace(report.Selection.MergeBase)
+                    ? baseLabel
+                    : $"{baseLabel} -> {report.Selection.MergeBase}";
+            sb.AppendLine($"  Merge base:    {mergeBaseText}");
+        }
+        if (report.Selection.ChangedFiles is { Count: > 0 } changedFiles)
+        {
+            sb.AppendLine($"  Changed files: {changedFiles.Count}");
+            foreach (var file in changedFiles.Take(MaxDisplayedChanges))
+                sb.AppendLine($"                 {file}");
+            if (changedFiles.Count > MaxDisplayedChanges)
+                sb.AppendLine($"                 ... (+{changedFiles.Count - MaxDisplayedChanges} more)");
+        }
+        if (report.Selection.ExplicitTargets is { Count: > 0 } explicitTargets)
+        {
+            sb.AppendLine($"  Targets:       {string.Join(", ", explicitTargets)}");
+        }
+        if (report.Selection.UnmappedFiles is { Count: > 0 } unmappedFiles)
+        {
+            sb.AppendLine($"  Unmapped:      {string.Join(", ", unmappedFiles)}");
+        }
+        if (report.Selection.Broadened)
+            sb.AppendLine("  Broadened:     yes");
         if (!string.IsNullOrWhiteSpace(report.Selection.Reason))
             sb.AppendLine($"  Reason:        {report.Selection.Reason}");
+        if (report.Selection.SelectedChecks is { Count: > 0 } selectedChecks)
+        {
+            sb.AppendLine("  Selected checks:");
+            foreach (var selected in selectedChecks)
+            {
+                var triggers = selected.TriggeredBy.Count > 0 ? $" [triggered by: {string.Join(", ", selected.TriggeredBy)}]" : "";
+                sb.AppendLine($"    - {selected.CheckName}: {selected.Reason}{triggers}");
+            }
+        }
 
         sb.AppendLine();
         sb.AppendLine("Checks:");
         foreach (var check in report.Checks)
         {
             sb.AppendLine($"  [{check.Outcome.ToDisplayString()}] {check.Name} ({FormatDuration(check.Elapsed)}) - {check.Description}");
+            if (!string.IsNullOrWhiteSpace(check.SelectionReason))
+                sb.AppendLine($"    Selected:    {check.SelectionReason}");
             if (check.Command is not null)
                 sb.AppendLine($"    Command:     {check.Command.CommandLine} (exit {check.Command.ExitCode})");
             if (check.Counts is not null)
@@ -61,14 +100,21 @@ public sealed class ConsoleReportFormatter : IVerificationReportFormatter
         }
 
         sb.AppendLine();
-        var countedChecks = report.Checks.Where(c => c.Counts is not null).ToArray();
-        if (countedChecks.Length > 1)
+        var totals = report.ComputeTestTotals();
+        if (totals.SuiteCount > 1)
+            sb.AppendLine($"Test totals:     discovered={totals.Discovered}, passed={totals.Passed}, failed={totals.Failed}, skipped={totals.Skipped} ({totals.SuiteCount} suites)");
+        if (totals.KnownFailures > 0)
+            sb.AppendLine($"Known failures:  {totals.KnownFailures}");
+
+        var unresolved = report.GetUnresolvedChecks();
+        if (unresolved.Count > 0)
         {
-            var totalDiscovered = countedChecks.Sum(c => c.Counts!.Discovered);
-            var totalPassed = countedChecks.Sum(c => c.Counts!.Passed);
-            var totalFailed = countedChecks.Sum(c => c.Counts!.Failed);
-            var totalSkipped = countedChecks.Sum(c => c.Counts!.Skipped);
-            sb.AppendLine($"Test totals:     discovered={totalDiscovered}, passed={totalPassed}, failed={totalFailed}, skipped={totalSkipped} ({countedChecks.Length} suites)");
+            sb.AppendLine("Unresolved:");
+            foreach (var item in unresolved)
+            {
+                var summary = string.IsNullOrWhiteSpace(item.Summary) ? item.Description : item.Summary;
+                sb.AppendLine($"  [{item.Outcome.ToDisplayString()}] {item.Name}: {summary}");
+            }
         }
 
         var outcomeSummary = string.Join(", ",
