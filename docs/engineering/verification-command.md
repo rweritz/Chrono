@@ -7,11 +7,11 @@
 | Mode | Status | Purpose |
 | --- | --- | --- |
 | `focused` | **Available** | Fresh incremental Release build and explicitly filtered VSTest run for one test project. Works offline after restore without Python or PostgreSQL. |
-| `full` | Planned | Reproduce all CI merge checks (configuration, Lean, Release build, packaging, isolated consumers, all test suites, PostgreSQL example, docs). |
-| `standard` | Planned | Diff-aware verification for changed files, dependent packages, parity, and scoped review. |
-| `mutation` | Planned | Scoped mutation cross-checks (Mutato and Stryker.NET) in isolated builds. |
+| `full` | **Available** | Reproduce all CI merge checks (configuration, Lean, Release build, packaging, isolated consumers, all solution test suites, PostgreSQL example, docs) independently of the git diff. Reports missing prerequisites and pre-existing failures explicitly without treating partial evidence as a pass. |
+| `standard` | Planned (follow-up) | Diff-aware verification for changed files, dependent packages, parity, and scoped review. |
+| `mutation` | Planned (follow-up) | Scoped mutation cross-checks (Mutato and Stryker.NET) in isolated builds. |
 
-Existing CI checks (`.github/workflows/ci.yml`, `scripts/check_ci.py`, `scripts/docs.py`, and `scripts/verify-packages.sh`) remain authoritative and unchanged.
+Existing CI checks (`.github/workflows/ci.yml`, `.github/workflows/docs.yml`, `scripts/check_ci.py`, `scripts/docs.py`, and `scripts/verify-packages.sh`) remain **unconditional and authoritative** for every PR scenario. Local `Aion.Verify` runs complement CI and clarify what still depends on CI; they never replace or conditionally skip CI jobs.
 
 ## Setup
 
@@ -56,7 +56,7 @@ dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll focused \
 
 Passing `LeanReferenceTest` samples agreement between the compiled C# implementation and the checked-in Lean vectors (`verification/vectors/*.json`). It does not re-check Lean proofs or vector freshness (`lake build` and `lake exe vectors --check` require the Lean toolchain; see [Verification](index.md)).
 
-### CLI options
+### CLI options (`focused`)
 
 | Option | Required | Description |
 | --- | --- | --- |
@@ -66,6 +66,72 @@ Passing `LeanReferenceTest` samples agreement between the compiled C# implementa
 | `--restore` | No | Allow NuGet restore during the target build (default is `--no-restore`). |
 | `--no-restore` | No | Explicitly disable NuGet restore during build (default). |
 | `-h`, `--help` | No | Print usage and available modes. |
+
+## Full verification (`full` mode)
+
+`full` mode reproduces Aion's complete CI merge verification (`.github/workflows/ci.yml` and `.github/workflows/docs.yml`) independently of the current git diff. Every unavailable prerequisite is reported as `BLOCKED` so contributors can see exactly what ran locally and what still depends on CI.
+
+### Prerequisites for `full` mode
+
+| Check(s) | Required prerequisite | Outcome when missing |
+| --- | --- | --- |
+| `configuration`, `docs` | Python 3.12+ with `PyYAML` (`python3` or `python` on `PATH`) | `BLOCKED` |
+| `lean-build`, `lean-vectors` | Lean toolchain (`lake` on `PATH`, matching `verification/lean-toolchain`) | `BLOCKED` |
+| `restore`, `build`, `pack`, `test:*`, `docs-tool-restore` | .NET 10 SDK (matching `global.json`) | Fails if unavailable |
+| `package-consumers` | POSIX `bash` (Linux/macOS `bash` or Windows Git Bash on `PATH`) | `BLOCKED` (including unconfigured WSL `bash.exe` stub) |
+| `test:Aion.EntityFrameworkCore.PostgreSQL.Test` | PostgreSQL 14+ server with `CREATEDB` and `AION_TEST_POSTGRES` set | `BLOCKED` (other solution tests still run) |
+| `postgres-example` | PostgreSQL server and `AION_POSTGRES` set | `BLOCKED` |
+| `docs` | Local Git release tag matching `Aion-v*` (for example `git fetch --tags`) and `dotnet tool restore` (`docfx`) | `BLOCKED` |
+
+### Exact `full` mode invocations
+
+Using the prebuilt runner:
+
+```bash
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll full
+```
+
+Or via `dotnet run`:
+
+```bash
+dotnet run --project tools/Aion.Verify -c Release -- full
+```
+
+With optional documentation package verification (`python scripts/docs.py --verify-packages`) and explicit separation of known pre-existing failures:
+
+```bash
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll full \
+  --verify-doc-packages \
+  --known-failure Aion.NodaTime.Test.TimeSeriesInteropTest.NativeViewAndSnapshotKeepOffsetsAcrossSkippedDate \
+  --known-failure Aion.Contracts.CalendarContractTest.MidnightAndSkippedDates \
+  --known-failure Aion.Contracts.CalendarContractTest.SparseReadersKeepExactLocalClocks
+```
+
+### CLI options (`full`)
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--repo <path>` | No | Repository root (defaults to discovering `Aion.slnx` or `.git` upward). |
+| `--verify-doc-packages` | No | Pass `--verify-packages` to `python scripts/docs.py`. |
+| `--known-failure <name>` | No | Repeatable. Marks matching failing test names (exact or method prefix) as `Known fail:` in the report while still keeping the check and overall verdict as `FAIL` (exit `1`). |
+| `-h`, `--help` | No | Print usage and available modes. |
+
+### Checks executed in `full` mode
+
+1. **`configuration`**: `python scripts/check_ci.py` (CI test discovery, workflow permissions, and release metadata).
+2. **`lean-build` and `lean-vectors`**: `lake build` and `lake exe vectors --check` in `verification/`. If `lean-build` fails, `lean-vectors` is reported as `BLOCKED`.
+3. **`restore` and `build`**: `dotnet restore Aion.slnx`, then `dotnet build Aion.slnx --no-restore -c Release -p:TreatWarningsAsErrors=true -p:WarningsNotAsErrors=CS1591`.
+4. **`pack` and `package-consumers`**: `dotnet pack <src/*/*.csproj> --no-build -c Release --output artifacts/verify-packages/<run-id>` for all six library packages (temporary output removed after the run), followed by `bash scripts/verify-packages.sh` for isolated NuGet consumer contracts (`Native`, `Noda`, `Combined`, `Formulas`, `Assertions`, `PostgreSQL`). On Windows, `Aion.Verify` invokes the resolved `bash` from `PATH` and automatically retries with `-o igncr` when `scripts/verify-packages.sh` is checked out with CRLF line endings.
+5. **Serial solution tests (`test:<Project>`)**: Discovers every test project in `Aion.slnx` and executes each serially (`-m:1 --no-build -c Release --logger trx ... -- RunConfiguration.TreatNoTestsAsError=true`), covering Core, assertions, generators, FsCheck property tests, formulas, NodaTime, and timestamp public API parity (`PublicApiParityTest`). `Aion.EntityFrameworkCore.PostgreSQL.Test` checks `AION_TEST_POSTGRES` up front so missing PostgreSQL is reported as `BLOCKED` without skipping non-PostgreSQL suites.
+6. **`postgres-example`**: `dotnet run --project examples/PostgreSQL/PostgreSQL.csproj -c Release` when `AION_POSTGRES` is set (`BLOCKED` otherwise).
+7. **`docs-tool-restore` and `docs`**: `dotnet tool restore` and `python scripts/docs.py` (with `--verify-packages` if requested).
+
+### Guarantees in `full` mode
+
+1. **No stale build reuse**: `--no-build` is passed to `pack` and solution tests **only** after `restore` and `build` both succeed in the current `Aion.Verify` invocation. If `restore` fails, `build`, `pack`, all solution tests, and `postgres-example` are reported as `BLOCKED`. If `build` fails, `pack`, all solution tests, and `postgres-example` are reported as `BLOCKED`.
+2. **Partial evidence never yields `PASS`**: Any `FAIL`, `BLOCKED`, `INCOMPLETE`, `SKIPPED`, or `NOT RUN` check prevents an overall `PASS` and exits with code `1`. Missing prerequisites (`lake`, PostgreSQL, `PyYAML`, `bash`, release tags) always produce a non-zero exit code (`Overall: BLOCKED` when no checks failed, or `Overall: FAIL` when any check failed).
+3. **Pre-existing failures stay distinct and non-passing**: Tests matched by `--known-failure` are listed under `Known fail:` and counted separately from unexpected failures (`known/pre-existing` vs `unexpected`), so regressions remain immediately visible while known failures never turn into passes.
+4. **Serial solution execution and discovery safeguards**: Every solution test project runs serially (`-m:1`) with `RunConfiguration.TreatNoTestsAsError=true` and TRX verification, matching `.github/workflows/ci.yml`.
 
 ## Outcomes and exit codes
 
@@ -151,13 +217,77 @@ Source-edit warm runs updated the last-write timestamp of `src/Aion/TimeSeriesMa
 - **Caching policy**: Only the freshly built target assembly from step 1 (`build`) is passed to step 2 (`test --no-build`) within the same `Aion.Verify` invocation. Build artifacts are never assumed fresh across separate runs, and a failed build always blocks test execution.
 - **Parallelism policy**: Only the four read-only environment probes (`git rev-parse HEAD`, `git rev-parse --abbrev-ref HEAD`, `git status --porcelain=v1`, `dotnet --version`) execute concurrently in `EnvironmentProbe`. Target build and test stay strictly sequential to guarantee freshness and deterministic error reporting.
 
+## Full verification baseline vs CI
+
+The table below compares a local `Aion.Verify full` run at revision `8e83d0238e1b1355e78c2ed5a6982dd1f537f9e3` (branch `spec-151-ticket-174`, `Microsoft Windows 10.0.26300 (X64)`, `.NET SDK 10.0.405`, Python 3.12.10 + PyYAML 6.0.3, Git Bash, without Lean or PostgreSQL) against the authoritative Linux CI workflows (`.github/workflows/ci.yml` and `.github/workflows/docs.yml` on `ubuntu-latest`, anchored to the PR #170 baseline at `4b31af8` plus #173 FsCheck storage-history property tests):
+
+| Check | Local outcome | Local time | Local counts / detail | Authoritative CI (`ubuntu-latest`) |
+| --- | --- | --- | --- | --- |
+| `configuration` | `PASS` | 0.112 s | `scripts/check_ci.py` passed | `PASS` (`check-configuration`) |
+| `lean-build` | `BLOCKED` | 0.000 s | `lake` not installed on `PATH` | `PASS` (`lean-verification`) |
+| `lean-vectors` | `BLOCKED` | 0.000 s | `lake` not installed on `PATH` | `PASS` (`lean-verification`) |
+| `restore` | `PASS` | 1.134 s | `dotnet restore Aion.slnx` | `PASS` (`build-and-test`) |
+| `build` | `PASS` | 1.221 s | Release build with `TreatWarningsAsErrors=true` (excl. `CS1591`) | `PASS` (`build-and-test`) |
+| `pack` | `PASS` | 5.811 s | Packed all 6 `src/*/*.csproj` libraries (`--no-build`) | `PASS` (`build-and-test`) |
+| `package-consumers` | `FAIL` | 23.951 s | `Native`, `Noda`, `Combined`, `Formulas` passed; `Assertions` hit Windows 260-char `MAX_PATH` (`MSB3030`) under a 101-char worktree path | `PASS` (`build-and-test`, all 6 contracts) |
+| `test:Aion.Assertions.Test` | `PASS` | 1.452 s | `61` discovered, `61` passed | `PASS` (`61` tests) |
+| `test:Aion.EntityFrameworkCore.PostgreSQL.Test` | `BLOCKED` | 0.000 s | `AION_TEST_POSTGRES` unset | `PASS` (`23` tests with Postgres 17 service) |
+| `test:Aion.Formulas.Test` | `PASS` | 1.559 s | `101` discovered, `101` passed | `PASS` (`101` tests) |
+| `test:Aion.NodaTime.Assertions.Test` | `PASS` | 1.508 s | `55` discovered, `55` passed (incl. `PublicApiParityTest`) | `PASS` (`55` tests) |
+| `test:Aion.NodaTime.Test` | `FAIL` | 1.852 s | `1,152` discovered, `1,151` passed, `1` known pre-existing Windows TZ failure | `PASS` (`1,152` tests) |
+| `test:Aion.Test` | `FAIL` | 2.247 s | `1,105` discovered, `1,103` passed, `2` known pre-existing Windows TZ failures | `PASS` (`1,105` tests) |
+| `postgres-example` | `BLOCKED` | 0.000 s | `AION_POSTGRES` unset | `PASS` (`build-and-test` with Postgres 17 service) |
+| `docs-tool-restore` | `PASS` | 0.228 s | `dotnet tool restore` (`docfx`) | `PASS` (`docs.yml`) |
+| `docs` | `FAIL` | 51.598 s | API metadata, runnable examples, DocFX build (0 warnings), and link check across 285 pages ran; `TemporaryDirectory` cleanup raised `WinError 145` on Windows | `PASS` (`docs.yml`) |
+
+**Discovery parity and baseline delta**:
+
+- Local `Aion.Verify full` discovered all **6** solution test projects from `Aion.slnx` (matching `scripts/check_ci.py` and `ci.yml`).
+- Local execution covered **2,474** tests across the 5 non-PostgreSQL suites (`2,471` passed, `3` known pre-existing Windows TZ failures, `0` skipped) plus **23** blocked PostgreSQL tests = **2,497** total solution tests, up **+22** from the PR #170 baseline (`2,475` tests at `4b31af8`) due to the #173 FsCheck storage-history property tests (`2,475 + 22 = 2,497`).
+- Total local wall time was **93.036 s** with `Outcomes: PASS=8, FAIL=4, SKIPPED=0, BLOCKED=4, INCOMPLETE=0, NOT RUN=0, REVIEW=0` and **`Overall: FAIL (exit 1)`**.
+
+**Pre-existing Windows-only failures observed without being treated as passes**:
+
+1. `Aion.NodaTime.Test.TimeSeriesInteropTest.NativeViewAndSnapshotKeepOffsetsAcrossSkippedDate` (Windows `Pacific/Apia` 2011-12-30 offset difference vs Linux IANA TZ data).
+2. `Aion.Contracts.CalendarContractTest.SparseReadersKeepExactLocalClocks` (`Pacific/Apia`, 2011-12-30).
+3. `Aion.Contracts.CalendarContractTest.MidnightAndSkippedDates` (`America/Sao_Paulo`, 2018-11-04).
+
+Passing those three names via `--known-failure` separates them under `Known fail:` (showing `1 known/pre-existing, 0 unexpected` and `2 known/pre-existing, 0 unexpected`) so any new regression is immediately visible, while still exiting `1` (`Overall: FAIL`).
+
+**Missing-prerequisite and failed-check verification**:
+
+- **Missing prerequisites**: Observed live for `lean-build`, `lean-vectors` (`lake`), `test:Aion.EntityFrameworkCore.PostgreSQL.Test` (`AION_TEST_POSTGRES`), and `postgres-example` (`AION_POSTGRES`), and covered deterministically in `tools/Aion.Verify.Test/FullVerificationRunnerTest.cs` for missing `lake`, missing PostgreSQL env vars, missing `PyYAML`, missing `bash`/unconfigured WSL `bash.exe`, and missing release tags.
+- **Failed check propagation**: Verified both live (failed `package-consumers`, test suites, and `docs` keep overall verdict `FAIL` / exit `1`) and in `FullVerificationRunnerTest` (failed `restore` or `build` blocks `pack`, all solution tests, and `postgres-example` with zero `--no-build` reuse; failed `lean-build` blocks `lean-vectors`; skipped or zero-discovered test runs never exit `0`).
+
+## Pilot boundary and follow-up work
+
+The verification pilot (#151) ships four self-contained capabilities:
+
+1. **`focused` mode** (#171) — fast offline edit-loop verification with fresh Release build, TRX discovery verification, and structured reports.
+2. **Arithmetic behavior coverage audit** (#172) — documented coverage map for arithmetic edge cases and profiles.
+3. **Replayable FsCheck storage-history property tests** (#173) — independent-model verification across all nine regular storage profile pairs.
+4. **`full` mode** (#174) — complete local CI reproduction with explicit prerequisite blocking and baseline parity.
+
+The following capabilities remain sequenced follow-ups outside the pilot boundary:
+
+1. **`standard` mode and agent workflow** — diff-aware scope selection from a verified merge base plus staged/unstaged/untracked changes, automatic inclusion of dependent packages and ADR 0006 timestamp/assertion parity, explicit production targets for test-only edits, a repository-local `verify-aion` skill, and matching console/JSON reports.
+2. **Scoped `mutation` integration** — repository-local Mutato 0.9.15 for changed Core behavior and Stryker.NET 5.2.0 for generic arithmetic in disposable builds (at most two workers, bounded runtime, `REVIEW` findings without mandatory mutation score thresholds).
+3. **Advisory CI automation and evidence-driven expansion** — a separate read-only PR job with downloadable reports and weekly expanded property samples, plus selective property/Lean expansion guided by observed defects.
+
+**CI authority**: Existing GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/docs.yml`) remain **unconditional for every PR scenario** now and after follow-up modes ship. `Aion.Verify` never relaxes, replaces, or conditionally skips required CI merge checks.
+
 ## Troubleshooting
 
-- **`error NETSDK1004: Assets file '.../obj/project.assets.json' not found`**: Run `dotnet restore Aion.slnx` (or re-run `Aion.Verify` once with `--restore`) before running offline focused checks.
+- **`error NETSDK1004: Assets file '.../obj/project.assets.json' not found`**: Run `dotnet restore Aion.slnx` (or re-run `Aion.Verify focused` once with `--restore`) before running offline focused checks.
 - **`[FAIL] test` with `No tests matched the filter (0 discovered)`**: Verify the test method or class name and filter syntax (for example `FullyQualifiedName~LeanReferenceTest`). `Aion.Verify` intentionally fails empty selections via `RunConfiguration.TreatNoTestsAsError=true` and TRX verification.
 - **`[FAIL] test` with `Incorrect format for TestCaseFilter`**: Fix the VSTest filter expression (balanced parentheses, valid operator `=`, `!=`, `~`, `!~`).
 - **`[BLOCKED] test` after `[FAIL] build`**: Fix the compiler error or warning shown under `build` (`TreatWarningsAsErrors=true`, excluding `CS1591`). `Aion.Verify` never runs tests against previously compiled binaries.
 - **`[SKIPPED] test` and `Overall: INCOMPLETE (exit 1)`**: All tests matched by your filter have `Skip = "..."`. Broaden or change `--filter` so at least one test executes.
+- **`[BLOCKED] lean-build` / `lean-vectors` in `full` mode**: Install the Lean toolchain pinned in `verification/lean-toolchain` (`lake` on `PATH`), or verify Lean proofs on CI (`lean-verification`).
+- **`[BLOCKED] test:Aion.EntityFrameworkCore.PostgreSQL.Test` or `postgres-example` in `full` mode**: Start PostgreSQL 14+ (with `CREATEDB` for tests) and set `AION_TEST_POSTGRES` and `AION_POSTGRES` before re-running.
+- **`[BLOCKED] docs` because no `Aion-v*` tag exists**: Fetch release tags locally with `git fetch --tags`.
+- **`[FAIL] package-consumers` with `MSB3030` on Windows**: Windows `MAX_PATH` (260 chars) can be exceeded when running `scripts/verify-packages.sh` from a deeply nested directory or worktree. Run from a shorter repository path or enable Windows LongPaths.
+- **`[FAIL] docs` with `OSError: [WinError 145]` on Windows**: Transient file-handle cleanup contention in Python `TemporaryDirectory` after `scripts/docs.py` finishes building DocFX and checking links. Remove any leftover `.docfx/tmp*` directory and re-run, or rely on Linux CI (`docs.yml`).
 
 ## Testing `Aion.Verify` itself
 

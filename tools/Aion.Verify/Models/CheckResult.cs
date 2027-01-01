@@ -8,4 +8,5 @@ public sealed record CheckResult(
     CommandRecord? Command,
     TestCounts? Counts,
     string? Summary,
-    IReadOnlyList<string> Details);
+    IReadOnlyList<string> Details,
+    IReadOnlyList<string>? KnownFailures = null);

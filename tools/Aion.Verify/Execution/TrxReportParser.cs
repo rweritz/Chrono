@@ -3,10 +3,18 @@ using Aion.Verify.Models;
 
 namespace Aion.Verify.Execution;
 
+public sealed record TrxFailedTest(
+    string TestName,
+    string? Message)
+{
+    public string DisplayText => string.IsNullOrEmpty(Message) ? TestName : $"{TestName}: {Message}";
+}
+
 public sealed record TrxParseResult(
     TestCounts Counts,
     IReadOnlyList<string> FailedTests,
-    string? SummaryOutcome);
+    string? SummaryOutcome,
+    IReadOnlyList<TrxFailedTest>? FailedTestEntries = null);
 
 public static class TrxReportParser
 {
@@ -51,6 +59,7 @@ public static class TrxReportParser
         var notExecutedAttr = ReadInt(counters, "notExecuted");
 
         var failedTests = new List<string>();
+        var failedTestEntries = new List<TrxFailedTest>();
         var skippedUnitResults = 0;
         var resultsElement = root.Element(ns + "Results");
         if (resultsElement is not null)
@@ -74,18 +83,18 @@ public static class TrxReportParser
                     ?.Element(ns + "Message")
                     ?.Value;
 
+                string? firstLine = null;
                 if (!string.IsNullOrWhiteSpace(message))
                 {
-                    var firstLine = message
+                    firstLine = message
                         .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
                         .FirstOrDefault()
                         ?.Trim();
-                    failedTests.Add(string.IsNullOrEmpty(firstLine) ? testName : $"{testName}: {firstLine}");
                 }
-                else
-                {
-                    failedTests.Add(testName);
-                }
+
+                var entry = new TrxFailedTest(testName, string.IsNullOrEmpty(firstLine) ? null : firstLine);
+                failedTestEntries.Add(entry);
+                failedTests.Add(entry.DisplayText);
             }
         }
 
@@ -96,7 +105,8 @@ public static class TrxReportParser
         return new TrxParseResult(
             new TestCounts(Discovered: total, Passed: passed, Failed: failed, Skipped: skipped),
             failedTests,
-            summary?.Attribute("outcome")?.Value);
+            summary?.Attribute("outcome")?.Value,
+            failedTestEntries);
     }
 
     private static int ReadInt(XElement element, string attributeName)

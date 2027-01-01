@@ -100,4 +100,56 @@ public class ConsoleReportFormatterTest
         text.Should().Contain("dotnet build tests/Aion.Test/Aion.Test.csproj -c Release --no-restore");
         text.Should().Contain("Overall: PASS");
     }
+
+    [Fact]
+    public void Format_ShouldDistinguishKnownFailuresFromUnexpectedDetailsAndRenderMultiProjectTestTotals()
+    {
+        var report = new VerificationReport(
+            Environment: new EnvironmentMetadata(
+                Revision: "8e83d02",
+                Branch: "spec-151-ticket-174",
+                WorkingChanges: new WorkingTreeStatus(true, true, []),
+                SdkVersion: "10.0.405",
+                OsDescription: "Microsoft Windows 10.0.26300 (X64)",
+                StartedAtUtc: new DateTimeOffset(2027, 1, 1, 15, 0, 0, TimeSpan.Zero)),
+            Selection: new VerificationSelection(
+                Mode: "full",
+                ProjectPath: "Aion.slnx",
+                Filter: null,
+                Reason: "Complete CI verification independent of git diff"),
+            Checks:
+            [
+                new CheckResult(
+                    Name: "test:Aion.Test",
+                    Description: "Serial Release VSTest (tests/Aion.Test/Aion.Test.csproj)",
+                    Outcome: CheckOutcome.Fail,
+                    Elapsed: TimeSpan.FromSeconds(5),
+                    Command: null,
+                    Counts: new TestCounts(Discovered: 100, Passed: 97, Failed: 3, Skipped: 0),
+                    Summary: "100 discovered, 97 passed, 3 failed (2 known/pre-existing, 1 unexpected), 0 skipped.",
+                    Details: ["Suite.UnexpectedFail: expected 5"],
+                    KnownFailures: ["CalendarTest.WinDstA: Windows tz", "CalendarTest.WinDstB: Windows tz"]),
+                new CheckResult(
+                    Name: "test:Aion.Assertions.Test",
+                    Description: "Serial Release VSTest (tests/Aion.Assertions.Test/Aion.Assertions.Test.csproj)",
+                    Outcome: CheckOutcome.Pass,
+                    Elapsed: TimeSpan.FromSeconds(2),
+                    Command: null,
+                    Counts: new TestCounts(Discovered: 40, Passed: 40, Failed: 0, Skipped: 0),
+                    Summary: "40 discovered, 40 passed, 0 failed, 0 skipped.",
+                    Details: [])
+            ],
+            OverallOutcome: CheckOutcome.Fail,
+            TotalElapsed: TimeSpan.FromSeconds(7),
+            ExitCode: 1);
+
+        var formatter = new ConsoleReportFormatter();
+        var text = formatter.Format(report);
+
+        text.Should().Contain("Detail:      Suite.UnexpectedFail: expected 5");
+        text.Should().Contain("Known fail:  CalendarTest.WinDstA: Windows tz");
+        text.Should().Contain("Known fail:  CalendarTest.WinDstB: Windows tz");
+        text.Should().Contain("Test totals:     discovered=140, passed=137, failed=3, skipped=0 (2 suites)");
+        text.Should().Contain("Overall: FAIL (exit 1)");
+    }
 }

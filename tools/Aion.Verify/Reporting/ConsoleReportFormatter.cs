@@ -53,9 +53,24 @@ public sealed class ConsoleReportFormatter : IVerificationReportFormatter
                 sb.AppendLine($"    Summary:     {check.Summary}");
             foreach (var detail in check.Details)
                 sb.AppendLine($"    Detail:      {detail}");
+            if (check.KnownFailures is { Count: > 0 })
+            {
+                foreach (var known in check.KnownFailures)
+                    sb.AppendLine($"    Known fail:  {known}");
+            }
         }
 
         sb.AppendLine();
+        var countedChecks = report.Checks.Where(c => c.Counts is not null).ToArray();
+        if (countedChecks.Length > 1)
+        {
+            var totalDiscovered = countedChecks.Sum(c => c.Counts!.Discovered);
+            var totalPassed = countedChecks.Sum(c => c.Counts!.Passed);
+            var totalFailed = countedChecks.Sum(c => c.Counts!.Failed);
+            var totalSkipped = countedChecks.Sum(c => c.Counts!.Skipped);
+            sb.AppendLine($"Test totals:     discovered={totalDiscovered}, passed={totalPassed}, failed={totalFailed}, skipped={totalSkipped} ({countedChecks.Length} suites)");
+        }
+
         var outcomeSummary = string.Join(", ",
             Enum.GetValues<CheckOutcome>()
                 .Select(outcome => $"{outcome.ToDisplayString()}={report.Checks.Count(c => c.Outcome == outcome)}"));

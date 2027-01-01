@@ -6,17 +6,21 @@ namespace Aion.Verify;
 
 public sealed class VerifyApplication(
     FocusedVerificationRunner focusedRunner,
+    FullVerificationRunner fullRunner,
     IVerificationReportFormatter reportFormatter)
 {
     private readonly FocusedVerificationRunner _focusedRunner = focusedRunner ?? throw new ArgumentNullException(nameof(focusedRunner));
+    private readonly FullVerificationRunner _fullRunner = fullRunner ?? throw new ArgumentNullException(nameof(fullRunner));
     private readonly IVerificationReportFormatter _reportFormatter = reportFormatter ?? throw new ArgumentNullException(nameof(reportFormatter));
 
     public static VerifyApplication CreateDefault()
     {
         var processRunner = new ProcessRunner();
         var environmentProbe = new EnvironmentProbe(processRunner);
+        var hostEnvironment = new SystemHostEnvironment();
         var focusedRunner = new FocusedVerificationRunner(processRunner, environmentProbe);
-        return new VerifyApplication(focusedRunner, new ConsoleReportFormatter());
+        var fullRunner = new FullVerificationRunner(processRunner, environmentProbe, hostEnvironment);
+        return new VerifyApplication(focusedRunner, fullRunner, new ConsoleReportFormatter());
     }
 
     public async Task<int> RunAsync(
@@ -32,13 +36,40 @@ public sealed class VerifyApplication(
             return 0;
         }
 
-        if (parsed.Error is not null || parsed.Focused is null)
+        if (parsed.Error is not null || (parsed.Focused is null && parsed.Full is null))
         {
             await stderr.WriteLineAsync($"Error: {parsed.Error ?? "Invalid arguments."}");
             return 2;
         }
 
-        var options = parsed.Focused;
+        if (parsed.Full is not null)
+        {
+            var fullOptions = parsed.Full;
+            var fullRepoRoot = ResolveRepositoryRoot(fullOptions.RepositoryRoot);
+            if (!Directory.Exists(fullRepoRoot))
+            {
+                await stderr.WriteLineAsync($"Error: Repository root '{fullRepoRoot}' does not exist.");
+                return 2;
+            }
+
+            if (!File.Exists(Path.Combine(fullRepoRoot, "Aion.slnx")))
+            {
+                await stderr.WriteLineAsync($"Error: Repository root '{fullRepoRoot}' does not contain Aion.slnx.");
+                return 2;
+            }
+
+            var fullReport = await _fullRunner.RunAsync(
+                new FullVerificationRequest(
+                    RepositoryRoot: fullRepoRoot,
+                    VerifyDocPackages: fullOptions.VerifyDocPackages,
+                    KnownFailures: fullOptions.KnownFailures),
+                cancellationToken);
+
+            await stdout.WriteAsync(_reportFormatter.Format(fullReport));
+            return fullReport.ExitCode;
+        }
+
+        var options = parsed.Focused!;
         var repoRoot = ResolveRepositoryRoot(options.RepositoryRoot);
         if (!Directory.Exists(repoRoot))
         {
