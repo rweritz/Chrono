@@ -4,7 +4,7 @@ A high-performance time series library for .NET, built on .NET 10 and `System.Nu
 
 **A minimal, domain-agnostic Core API is a primary design goal.** Aion handles observations, time grids and numeric operations. Applications decide what a series represents. You can calculate with a series directly or use `WithMetadata` to attach your own identifiers, units and labels.
 
-[Run Aion Workbench locally](docs/users/workbench.md) to import CSV data, calculate formulas and compare versions on saved sheets. See the [release checks and scale measurements](docs/validation/README.md) for reproducible validation.
+[Run Aion Workbench locally](https://github.com/rweritz/aion-workbench-example) to import CSV data, calculate formulas and compare versions on saved sheets. See the [release checks and scale measurements](https://github.com/rweritz/aion-workbench-example/blob/main/docs/validation/README.md) for reproducible validation.
 
 ## Features
 
@@ -153,7 +153,7 @@ Generated IDs last for one registration. Supply persistent IDs when reusing plan
 
 [Generators (preview)](docs/users/generation.md) in `Aion` and `Aion.NodaTime` produce deterministic observations without test dependencies.
 
-Formulas depends on Core and Parlot. [Workbench](examples/Workbench) shows how to use both extensions with PostgreSQL, a background worker and an Angular client.
+Formulas depends on Core and Parlot. [Workbench](https://github.com/rweritz/aion-workbench-example) shows how to use both extensions with PostgreSQL, a background worker and an Angular client.
 
 ## Documentation
 

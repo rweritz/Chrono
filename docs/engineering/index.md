@@ -16,4 +16,4 @@ cd ..
 dotnet test tests/Aion.Test --filter FullyQualifiedName~LeanReferenceTest
 ```
 
-For separate measurements see [storage benchmarks](../users/benchmarks.md) and [Workbench release checks](../validation/README.md).
+For separate measurements see [storage benchmarks](../users/benchmarks.md).
