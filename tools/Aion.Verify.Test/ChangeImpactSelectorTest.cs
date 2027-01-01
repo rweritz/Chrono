@@ -249,6 +249,19 @@ public class ChangeImpactSelectorTest
     }
 
     [Fact]
+    public void Select_ForExplicitTargetWithLineRange_ShouldClassifyUnderlyingCoreFileWithoutBroadening()
+    {
+        var plan = ChangeImpactSelector.Select(
+            VerifiedChanges("tests/Aion.Test/TimeSeriesTest.cs"),
+            explicitTargets: ["src/Aion/Internal/Storage/SlotWindow.cs:115-129"]);
+
+        plan.Broadened.Should().BeFalse();
+        plan.UnmappedFiles.Should().BeEmpty();
+        plan.CoreChanged.Should().BeTrue();
+        plan.ExplicitTargets.Should().Equal("src/Aion/Internal/Storage/SlotWindow.cs:115-129");
+    }
+
+    [Fact]
     public void Select_ForAmbiguousOrUnmappedFile_ShouldBroadenSafelyAndRecordUnmappedFiles()
     {
         var plan = ChangeImpactSelector.Select(

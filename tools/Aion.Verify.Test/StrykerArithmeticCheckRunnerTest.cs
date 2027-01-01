@@ -120,18 +120,18 @@ public class StrykerArithmeticCheckRunnerTest
             SelectionReason: "Wrapper TimeSeriesMath.cs targeted."));
 
         result.Outcome.Should().Be(CheckOutcome.Pass);
-        result.Mutation.Should().NotBeNull();
-        result.Mutation!.Counts.Killed.Should().Be(8);
-        result.Mutation.Counts.Survived.Should().Be(0);
-        result.Mutation.Counts.CompileErrorInScope.Should().Be(0);
-        result.Mutation.Counts.CompileErrorProjectWideJson.Should().Be(2);
-        result.Mutation.Counts.CompileErrorProjectWideConsole.Should().Be(89);
-        result.Mutation.Counts.ConsoleVsJsonCompileErrorDiscrepancy.Should().Be(87);
-        result.Mutation.MissedOperators.Should().BeEmpty();
-        result.Mutation.ResolvedWrappers.Should().Contain(w => w.Contains("src/Aion/TimeSeriesMath.cs"));
-        result.Mutation.Discovery.Should().NotBeNull();
-        result.Mutation.Discovery!.IsMatch.Should().BeTrue();
-        result.Mutation.Discovery.TheoryMethodsReconciled.Should().Be(1);
+        result.StrykerMutation.Should().NotBeNull();
+        result.StrykerMutation!.Counts.Killed.Should().Be(8);
+        result.StrykerMutation.Counts.Survived.Should().Be(0);
+        result.StrykerMutation.Counts.CompileErrorInScope.Should().Be(0);
+        result.StrykerMutation.Counts.CompileErrorProjectWideJson.Should().Be(2);
+        result.StrykerMutation.Counts.CompileErrorProjectWideConsole.Should().Be(89);
+        result.StrykerMutation.Counts.ConsoleVsJsonCompileErrorDiscrepancy.Should().Be(87);
+        result.StrykerMutation.MissedOperators.Should().BeEmpty();
+        result.StrykerMutation.ResolvedWrappers.Should().Contain(w => w.Contains("src/Aion/TimeSeriesMath.cs"));
+        result.StrykerMutation.Discovery.Should().NotBeNull();
+        result.StrykerMutation.Discovery!.IsMatch.Should().BeTrue();
+        result.StrykerMutation.Discovery.TheoryMethodsReconciled.Should().Be(1);
 
         // Verify isolated test context & explicit required Stryker arguments
         observedStrykerWorkDir.Should().NotBeNull();
@@ -146,10 +146,10 @@ public class StrykerArithmeticCheckRunnerTest
 
         // Disposable workspace must be deleted after the run, while report/log artifacts are retained.
         Directory.Exists(observedStrykerWorkDir).Should().BeFalse();
-        File.Exists(result.Mutation.Artifacts.JsonReportPath).Should().BeTrue();
-        File.Exists(result.Mutation.Artifacts.HtmlReportPath).Should().BeTrue();
-        File.Exists(result.Mutation.Artifacts.ConsoleLogPath).Should().BeTrue();
-        File.Exists(result.Mutation.Artifacts.BaselineTrxPath).Should().BeTrue();
+        File.Exists(result.StrykerMutation.Artifacts.JsonReportPath).Should().BeTrue();
+        File.Exists(result.StrykerMutation.Artifacts.HtmlReportPath).Should().BeTrue();
+        File.Exists(result.StrykerMutation.Artifacts.ConsoleLogPath).Should().BeTrue();
+        File.Exists(result.StrykerMutation.Artifacts.BaselineTrxPath).Should().BeTrue();
 
         // Ordinary repo outputs must stay clean.
         Directory.Exists(Path.Combine(repo.Root, "src", "Aion", "bin")).Should().BeFalse();
@@ -170,10 +170,10 @@ public class StrykerArithmeticCheckRunnerTest
             SelectionReason: "NumericSpanOperations.cs changed."));
 
         result.Outcome.Should().Be(CheckOutcome.Review);
-        result.Mutation.Should().NotBeNull();
-        result.Mutation!.Advisory.Should().BeTrue();
-        result.Mutation.Counts.Survived.Should().Be(1);
-        result.Mutation.Survivors.Should().ContainSingle(s => s.OperatorName == "AddOperator<T>" && s.Kind == "vector");
+        result.StrykerMutation.Should().NotBeNull();
+        result.StrykerMutation!.Advisory.Should().BeTrue();
+        result.StrykerMutation.Counts.Survived.Should().Be(1);
+        result.StrykerMutation.Survivors.Should().ContainSingle(s => s.OperatorName == "AddOperator<T>" && s.Kind == "vector");
     }
 
     [Fact]
@@ -192,8 +192,8 @@ public class StrykerArithmeticCheckRunnerTest
             SelectionReason: "TimeSeriesMath.cs changed."));
 
         result.Outcome.Should().Be(CheckOutcome.Incomplete);
-        result.Mutation!.Discovery!.IsMatch.Should().BeFalse();
-        result.Mutation.Discovery.Mismatches.Should().NotBeEmpty();
+        result.StrykerMutation!.Discovery!.IsMatch.Should().BeFalse();
+        result.StrykerMutation.Discovery.Mismatches.Should().NotBeEmpty();
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public class StrykerArithmeticCheckRunnerTest
             SelectionReason: "TimeSeriesMath.cs changed."));
 
         result.Outcome.Should().Be(CheckOutcome.Incomplete);
-        result.Mutation!.Counts.CompileErrorInScope.Should().Be(1);
+        result.StrykerMutation!.Counts.CompileErrorInScope.Should().Be(1);
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public class StrykerArithmeticCheckRunnerTest
             SelectionReason: "AddOperator targeted."));
 
         result.Outcome.Should().Be(CheckOutcome.Incomplete);
-        result.Mutation!.MissedOperators.Should().Contain(m => m.Contains("AddOperator<T>") && m.Contains("vector"));
+        result.StrykerMutation!.MissedOperators.Should().Contain(m => m.Contains("AddOperator<T>") && m.Contains("vector"));
     }
 
     [Fact]
@@ -345,7 +345,33 @@ public class StrykerArithmeticCheckRunnerTest
         fullChecks.Should().ContainSingle();
         fullChecks[0].Name.Should().Be("mutation:stryker");
         fullChecks[0].Outcome.Should().Be(CheckOutcome.Pass);
-        fullChecks[0].Mutation!.SelectedSites.Should().HaveCount(4);
+        fullChecks[0].StrykerMutation!.SelectedSites.Should().HaveCount(4);
+    }
+
+    [Fact]
+    public async Task CompositeMutationCheckProvider_WithBothRunners_ShouldExecuteMutatoAndStrykerTogether()
+    {
+        using var repo = FakeStrykerRepo.Create(SampleOps);
+        var runner = CreateStandardFakeRunner(BuildAllOperatorsJson(allKilled: true));
+        var provider = new CompositeMutationCheckProvider(
+            new MutatoCheckRunner(runner),
+            new StrykerArithmeticCheckRunner(runner));
+
+        var fullChecks = await provider.RunAsync(new MutationCheckRequest(
+            RepositoryRoot: repo.Root,
+            ChangedProductionFiles: [],
+            ExplicitTargets: [],
+            CoreChanged: false,
+            GenericArithmeticChanged: true,
+            TestOnlyChanges: false,
+            IsAdvisoryFullMode: true,
+            IsFullMode: true,
+            BuildPassed: true));
+
+        fullChecks.Select(c => c.Name).Should().Equal("mutation:mutato", "mutation:stryker");
+        fullChecks[0].Outcome.Should().Be(CheckOutcome.NotRun);
+        fullChecks[1].Outcome.Should().Be(CheckOutcome.Pass);
+        fullChecks[1].StrykerMutation!.SelectedSites.Should().HaveCount(4);
     }
 
     private static FakeStrykerProcessRunner CreateStandardFakeRunner(

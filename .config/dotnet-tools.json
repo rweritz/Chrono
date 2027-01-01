@@ -15,6 +15,13 @@
         "dotnet-stryker"
       ],
       "rollForward": false
+    },
+    "mutato": {
+      "version": "0.9.15",
+      "commands": [
+        "mutato"
+      ],
+      "rollForward": false
     }
   }
 }

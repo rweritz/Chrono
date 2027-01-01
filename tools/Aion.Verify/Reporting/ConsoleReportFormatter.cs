@@ -89,7 +89,35 @@ public sealed class ConsoleReportFormatter : IVerificationReportFormatter
             if (check.Counts is not null)
                 sb.AppendLine($"    Counts:      discovered={check.Counts.Discovered}, passed={check.Counts.Passed}, failed={check.Counts.Failed}, skipped={check.Counts.Skipped}");
             if (check.Mutation is { } mutation)
-                AppendMutationDetails(sb, mutation);
+            {
+                var unverifiedSuffix = mutation.Unverified > 0 ? $", unverified={mutation.Unverified}" : "";
+                sb.AppendLine($"    Mutation:    killed={mutation.Killed}, survived={mutation.Survived}, uncovered={mutation.Uncovered}, ignored={mutation.Ignored}, invalid={mutation.Invalid}, crashOnly={mutation.CrashOnly}, timeout={mutation.Timeout}{unverifiedSuffix}");
+                if (mutation.Discovery is { } discovery)
+                {
+                    var status = discovery.Matched ? "matched" : "MISMATCH";
+                    var excludedNote = discovery.ExcludedKnownFailureMethods.Count > 0
+                        ? $"; clean TRX={discovery.CleanDiscovered}, excluded known-failure methods={discovery.ExcludedKnownFailureMethods.Count}"
+                        : "";
+                    sb.AppendLine($"    Discovery:   {status} ({discovery.MutatoDiscovered}/{discovery.ExpectedMutatoDiscovered} cases{excludedNote})");
+                }
+                if (mutation.SelectedSites.Count > 0)
+                {
+                    foreach (var site in mutation.SelectedSites)
+                        sb.AppendLine($"    Site:        {site}");
+                }
+                if (mutation.MissingOperators.Count > 0)
+                {
+                    foreach (var missingOp in mutation.MissingOperators)
+                        sb.AppendLine($"    Missing op:  {missingOp}");
+                }
+                if (mutation.ArtifactPaths.Count > 0)
+                {
+                    foreach (var artifact in mutation.ArtifactPaths)
+                        sb.AppendLine($"    Artifact:    {artifact}");
+                }
+            }
+            if (check.StrykerMutation is { } strykerMutation)
+                AppendMutationDetails(sb, strykerMutation);
             if (!string.IsNullOrWhiteSpace(check.Summary))
                 sb.AppendLine($"    Summary:     {check.Summary}");
             foreach (var detail in check.Details)

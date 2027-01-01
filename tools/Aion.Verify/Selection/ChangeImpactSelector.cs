@@ -1,4 +1,5 @@
 using Aion.Verify.Models;
+using Aion.Verify.Mutation;
 
 namespace Aion.Verify.Selection;
 
@@ -150,11 +151,16 @@ public static class ChangeImpactSelector
     }
 
     private static void ClassifyPath(
-        string path,
+        string rawPath,
         string triggerLabel,
         bool isExplicitTarget,
         PlanBuilder builder)
     {
+        var (path, _) = isExplicitTarget
+            ? MutatoTargetResolver.SplitLineRange(rawPath)
+            : (rawPath, null);
+        var recordedTarget = isExplicitTarget ? rawPath : path;
+
         // Package READMEs are executed as tutorials by scripts/docs.py.
         if (path.StartsWith("src/", StringComparison.OrdinalIgnoreCase) &&
             path.EndsWith("/README.md", StringComparison.OrdinalIgnoreCase))
@@ -170,16 +176,16 @@ public static class ChangeImpactSelector
             builder.SelectConfiguration("Library project version and metadata are validated by scripts/check_ci.py.", triggerLabel);
             builder.SelectPackagingAndBroadenTests("Library project file change affects packaging, NuGet consumers, and solution suites.", triggerLabel);
             if (path.StartsWith("src/Aion/", StringComparison.OrdinalIgnoreCase))
-                builder.MarkCoreProduction(path);
+                builder.MarkCoreProduction(recordedTarget);
             return;
         }
 
         // Core library (src/Aion/)
         if (path.StartsWith("src/Aion/", StringComparison.OrdinalIgnoreCase))
         {
-            builder.MarkCoreProduction(path);
+            builder.MarkCoreProduction(recordedTarget);
             if (IsArithmeticPath(path))
-                builder.MarkArithmeticProduction(path);
+                builder.MarkArithmeticProduction(recordedTarget);
 
             builder.SelectSolutionBuild("Core library change requires fresh Release solution build.", triggerLabel);
             builder.SelectTest(CoreTestProject, null, "Core behavior, FsCheck storage properties, and Lean reference comparisons.", triggerLabel);

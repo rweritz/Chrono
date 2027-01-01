@@ -269,7 +269,7 @@ public class ReportParityTest
                     Summary: "Advisory review: 1 survivor, 1 uncovered site.",
                     Details: [],
                     SelectionReason: "Generic arithmetic operator or wrapper changed.",
-                    Mutation: mutationData)
+                    StrykerMutation: mutationData)
             ],
             OverallOutcome: CheckOutcome.Review,
             TotalElapsed: TimeSpan.FromSeconds(27.5),
@@ -318,5 +318,106 @@ public class ReportParityTest
         consoleText.Should().Contain("mutation-report.json");
         consoleText.Should().Contain("mutation-report.html");
         consoleText.Should().Contain("stryker-console.log");
+    }
+
+    [Fact]
+    public void ConsoleAndJsonFormatters_ShouldAgreeOnStructuredMutationMetrics()
+    {
+        var mutation = new MutationMetrics(
+            Killed: 10,
+            Survived: 1,
+            Uncovered: 2,
+            Ignored: 3,
+            Invalid: 4,
+            CrashOnly: 5,
+            Timeout: 6,
+            Unverified: 0,
+            SelectedSites:
+            [
+                "src/Aion/Internal/Storage/SlotWindow.cs:115-129 (11 mutants)",
+                "src/Aion/Internal/Operations/NumericSpanOperations.cs (0 mutants)"
+            ],
+            MissingOperators:
+            [
+                "src/Aion/Internal/Operations/NumericSpanOperations.cs:16-17 (AddOperator<T> scalar/vector '+' not mutated by Mutato 0.9.15)"
+            ],
+            ArtifactPaths:
+            [
+                "artifacts/verify-mutation/run-1/mutato-stdout.log",
+                "artifacts/verify-mutation/run-1/mutato-report.json",
+                "artifacts/verify-mutation/run-1/mutato-report.html"
+            ],
+            Discovery: new MutationDiscoveryComparison(
+                CleanDiscovered: 1105,
+                ExpectedMutatoDiscovered: 1095,
+                MutatoDiscovered: 1095,
+                ExcludedKnownFailureMethods: ["Aion.Contracts.CalendarContractTest.MidnightAndSkippedDates"],
+                MissingIdentities: [],
+                ExtraIdentities: [],
+                Matched: true));
+
+        var report = new VerificationReport(
+            Environment: new EnvironmentMetadata(
+                Revision: "9fc56e6a1234567890abcdef1234567890abcdef",
+                Branch: "spec-151-ticket-176",
+                WorkingChanges: new WorkingTreeStatus(true, true, []),
+                SdkVersion: "10.0.405",
+                OsDescription: "Microsoft Windows 10.0.26300 (X64)",
+                StartedAtUtc: new DateTimeOffset(2027, 1, 1, 16, 0, 0, TimeSpan.Zero)),
+            Selection: new VerificationSelection(
+                Mode: "standard",
+                ProjectPath: "Aion.slnx",
+                Filter: null,
+                Reason: "Scoped Core mutation verification"),
+            Checks:
+            [
+                new CheckResult(
+                    Name: "mutation:mutato",
+                    Description: "Scoped Mutato 0.9.15 mutation check (src/Aion)",
+                    Outcome: CheckOutcome.Review,
+                    Elapsed: TimeSpan.FromMilliseconds(10300),
+                    Command: null,
+                    Counts: null,
+                    Summary: "1 survivor(s) and 2 uncovered site(s) require review (no score threshold).",
+                    Details: ["Survivor: SlotWindow.cs:118 Comparison (>= -> >)"],
+                    SelectionReason: "Core file targeted.",
+                    Mutation: mutation)
+            ],
+            OverallOutcome: CheckOutcome.Review,
+            TotalElapsed: TimeSpan.FromMilliseconds(10300),
+            ExitCode: 0);
+
+        var consoleText = new ConsoleReportFormatter().Format(report);
+        var jsonText = new JsonReportFormatter().Format(report);
+
+        using var doc = JsonDocument.Parse(jsonText);
+        var jsonMutation = doc.RootElement
+            .GetProperty("checks")[0]
+            .GetProperty("mutation");
+
+        jsonMutation.GetProperty("killed").GetInt32().Should().Be(10);
+        jsonMutation.GetProperty("survived").GetInt32().Should().Be(1);
+        jsonMutation.GetProperty("uncovered").GetInt32().Should().Be(2);
+        jsonMutation.GetProperty("ignored").GetInt32().Should().Be(3);
+        jsonMutation.GetProperty("invalid").GetInt32().Should().Be(4);
+        jsonMutation.GetProperty("crashOnly").GetInt32().Should().Be(5);
+        jsonMutation.GetProperty("timeout").GetInt32().Should().Be(6);
+        jsonMutation.GetProperty("unverified").GetInt32().Should().Be(0);
+        jsonMutation.GetProperty("selectedSites").EnumerateArray().Select(e => e.GetString())
+            .Should().Equal(mutation.SelectedSites);
+        jsonMutation.GetProperty("missingOperators").EnumerateArray().Select(e => e.GetString())
+            .Should().Equal(mutation.MissingOperators);
+        jsonMutation.GetProperty("artifactPaths").EnumerateArray().Select(e => e.GetString())
+            .Should().Equal(mutation.ArtifactPaths);
+        jsonMutation.GetProperty("discovery").GetProperty("matched").GetBoolean().Should().BeTrue();
+        jsonMutation.GetProperty("discovery").GetProperty("cleanDiscovered").GetInt32().Should().Be(1105);
+        jsonMutation.GetProperty("discovery").GetProperty("mutatoDiscovered").GetInt32().Should().Be(1095);
+
+        consoleText.Should().Contain("killed=10, survived=1, uncovered=2, ignored=3, invalid=4, crashOnly=5, timeout=6");
+        consoleText.Should().Contain("src/Aion/Internal/Storage/SlotWindow.cs:115-129 (11 mutants)");
+        consoleText.Should().Contain("AddOperator<T> scalar/vector '+' not mutated by Mutato 0.9.15");
+        consoleText.Should().Contain("artifacts/verify-mutation/run-1/mutato-report.json");
+        consoleText.Should().Contain("artifacts/verify-mutation/run-1/mutato-report.html");
+        consoleText.Should().Contain("1095/1095");
     }
 }

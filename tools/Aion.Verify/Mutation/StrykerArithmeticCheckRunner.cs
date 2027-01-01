@@ -198,7 +198,7 @@ public sealed class StrykerArithmeticCheckRunner(
                         $"Artifacts retained under {artifactRoot}."
                     ],
                     SelectionReason: request.SelectionReason,
-                    Mutation: new MutationCheckData(
+                    StrykerMutation: new MutationCheckData(
                         Tool: ToolName,
                         ToolVersion: ToolVersion,
                         Advisory: true,
@@ -246,7 +246,7 @@ public sealed class StrykerArithmeticCheckRunner(
                         $"Expected report: {jsonReportPath}"
                     ],
                     SelectionReason: request.SelectionReason,
-                    Mutation: new MutationCheckData(
+                    StrykerMutation: new MutationCheckData(
                         Tool: ToolName,
                         ToolVersion: ToolVersion,
                         Advisory: true,
@@ -345,7 +345,7 @@ public sealed class StrykerArithmeticCheckRunner(
                 Summary: summary,
                 Details: details,
                 SelectionReason: request.SelectionReason,
-                Mutation: mutationData);
+                StrykerMutation: mutationData);
         }
         finally
         {
@@ -576,7 +576,7 @@ public sealed class AionMutationCheckProvider(StrykerArithmeticCheckRunner stryk
 
         var checks = new List<CheckResult>();
 
-        if (request.IsFullMode)
+        if (request.IsFullMode || request.IsAdvisoryFullMode)
         {
             if (!request.BuildPassed)
             {

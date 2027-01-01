@@ -120,6 +120,21 @@ public class TimeSeriesTest
         read.Should().Throw<InvalidOperationException>();
     }
 
+    [Fact]
+    public void Remove_AtSlot64ShouldPreserveObservationsInSlots0Through63()
+    {
+        var start = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var series = TimeSeries<decimal>.Create(Granularity.Hour, capacity: 64, profile: TimeSeriesProfile.Performance);
+
+        series[start] = 10m;
+        series[start.AddHours(63)] = 63m;
+
+        series.Remove(start.AddHours(64)).Should().BeFalse();
+        series.Count.Should().Be(2);
+        series[start].Should().Be(10m);
+        series[start.AddHours(63)].Should().Be(63m);
+    }
+
     private static DateTimeOffset Aligned(Granularity granularity) =>
         granularity switch
         {

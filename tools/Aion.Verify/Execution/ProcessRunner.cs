@@ -47,7 +47,7 @@ public sealed class ProcessRunner : IProcessRunner
             }
             catch
             {
-                // Best-effort cleanup of timed-out process tree.
+                // Best-effort process tree termination on cancellation/timeout.
             }
 
             throw;

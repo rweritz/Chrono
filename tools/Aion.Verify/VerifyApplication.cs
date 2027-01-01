@@ -25,19 +25,23 @@ public sealed class VerifyApplication(
         var processRunner = new ProcessRunner();
         var environmentProbe = new EnvironmentProbe(processRunner);
         var hostEnvironment = new SystemHostEnvironment();
+        var gitChangeCollector = new GitChangeCollector(processRunner);
+        var mutationProvider = new CompositeMutationCheckProvider(
+            new MutatoCheckRunner(processRunner),
+            new StrykerArithmeticCheckRunner(processRunner));
         var focusedRunner = new FocusedVerificationRunner(processRunner, environmentProbe);
-        var mutationProvider = new AionMutationCheckProvider(new StrykerArithmeticCheckRunner(processRunner));
         var standardRunner = new StandardVerificationRunner(
             processRunner,
             environmentProbe,
             hostEnvironment,
-            new GitChangeCollector(processRunner),
+            gitChangeCollector,
             mutationProvider);
         var fullRunner = new FullVerificationRunner(
             processRunner,
             environmentProbe,
             hostEnvironment,
-            mutationProvider);
+            mutationProvider,
+            gitChangeCollector);
         return new VerifyApplication(
             focusedRunner,
             standardRunner,
@@ -86,7 +90,12 @@ public sealed class VerifyApplication(
                 new FullVerificationRequest(
                     RepositoryRoot: fullRepoRoot,
                     VerifyDocPackages: fullOptions.VerifyDocPackages,
-                    KnownFailures: fullOptions.KnownFailures),
+                    KnownFailures: fullOptions.KnownFailures,
+                    ExplicitTargets: fullOptions.Targets,
+                    MutationOutputDirectory: fullOptions.MutationOutputDirectory,
+                    MutationTimeout: fullOptions.MutationTimeoutSeconds is int fullSec
+                        ? TimeSpan.FromSeconds(fullSec)
+                        : null),
                 cancellationToken);
         }
         else if (parsed.Standard is not null)
@@ -112,7 +121,11 @@ public sealed class VerifyApplication(
                     ExplicitTargets: stdOptions.Targets,
                     Restore: stdOptions.Restore,
                     VerifyDocPackages: stdOptions.VerifyDocPackages,
-                    KnownFailures: stdOptions.KnownFailures),
+                    KnownFailures: stdOptions.KnownFailures,
+                    MutationOutputDirectory: stdOptions.MutationOutputDirectory,
+                    MutationTimeout: stdOptions.MutationTimeoutSeconds is int stdSec
+                        ? TimeSpan.FromSeconds(stdSec)
+                        : null),
                 cancellationToken);
         }
         else

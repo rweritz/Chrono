@@ -11,4 +11,5 @@ public sealed record CheckResult(
     IReadOnlyList<string> Details,
     IReadOnlyList<string>? KnownFailures = null,
     string? SelectionReason = null,
-    MutationCheckData? Mutation = null);
+    MutationMetrics? Mutation = null,
+    MutationCheckData? StrykerMutation = null);

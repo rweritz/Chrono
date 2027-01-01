@@ -90,7 +90,30 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
                 Summary: c.Summary,
                 Details: c.Details,
                 KnownFailures: c.KnownFailures ?? [],
-                Mutation: c.Mutation)).ToArray(),
+                Mutation: c.Mutation is not null
+                    ? new JsonMutationMetrics(
+                        Killed: c.Mutation.Killed,
+                        Survived: c.Mutation.Survived,
+                        Uncovered: c.Mutation.Uncovered,
+                        Ignored: c.Mutation.Ignored,
+                        Invalid: c.Mutation.Invalid,
+                        CrashOnly: c.Mutation.CrashOnly,
+                        Timeout: c.Mutation.Timeout,
+                        Unverified: c.Mutation.Unverified,
+                        SelectedSites: c.Mutation.SelectedSites,
+                        MissingOperators: c.Mutation.MissingOperators,
+                        ArtifactPaths: c.Mutation.ArtifactPaths,
+                        Discovery: c.Mutation.Discovery is null
+                            ? null
+                            : new JsonMutationDiscovery(
+                                CleanDiscovered: c.Mutation.Discovery.CleanDiscovered,
+                                ExpectedMutatoDiscovered: c.Mutation.Discovery.ExpectedMutatoDiscovered,
+                                MutatoDiscovered: c.Mutation.Discovery.MutatoDiscovered,
+                                ExcludedKnownFailureMethods: c.Mutation.Discovery.ExcludedKnownFailureMethods,
+                                MissingIdentities: c.Mutation.Discovery.MissingIdentities,
+                                ExtraIdentities: c.Mutation.Discovery.ExtraIdentities,
+                                Matched: c.Mutation.Discovery.Matched))
+                    : c.StrykerMutation)).ToArray(),
             UnresolvedChecks: unresolved.Select(u => new JsonUnresolvedCheck(
                 Name: u.Name,
                 Outcome: u.Outcome.ToDisplayString(),
@@ -164,7 +187,30 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
         string? Summary,
         IReadOnlyList<string> Details,
         IReadOnlyList<string> KnownFailures,
-        MutationCheckData? Mutation);
+        object? Mutation);
+
+    private sealed record JsonMutationMetrics(
+        int Killed,
+        int Survived,
+        int Uncovered,
+        int Ignored,
+        int Invalid,
+        int CrashOnly,
+        int Timeout,
+        int Unverified,
+        IReadOnlyList<string> SelectedSites,
+        IReadOnlyList<string> MissingOperators,
+        IReadOnlyList<string> ArtifactPaths,
+        JsonMutationDiscovery? Discovery);
+
+    private sealed record JsonMutationDiscovery(
+        int CleanDiscovered,
+        int ExpectedMutatoDiscovered,
+        int MutatoDiscovered,
+        IReadOnlyList<string> ExcludedKnownFailureMethods,
+        IReadOnlyList<string> MissingIdentities,
+        IReadOnlyList<string> ExtraIdentities,
+        bool Matched);
 
     private sealed record JsonCommand(
         string FileName,

@@ -1,4 +1,5 @@
 using Aion.Verify.Models;
+using Aion.Verify.Mutation;
 
 namespace Aion.Verify.Execution;
 
@@ -9,6 +10,12 @@ public sealed record MutationCheckRequest(
     bool CoreChanged,
     bool GenericArithmeticChanged,
     bool TestOnlyChanges,
+    TrxParseResult? CleanCoreTestBaseline = null,
+    IReadOnlyList<string>? KnownFailures = null,
+    string? OutputDirectory = null,
+    TimeSpan? Timeout = null,
+    bool IsAdvisoryFullMode = false,
+    IReadOnlyDictionary<string, IReadOnlyList<LineRange>>? ChangedLinesByFile = null,
     bool IsFullMode = false,
     bool BuildPassed = true);
 
