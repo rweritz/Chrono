@@ -6,21 +6,27 @@ public sealed record FocusedCommandOptions(
     string? RepositoryRoot,
     bool Restore);
 
+public sealed record FullCommandOptions(
+    string? RepositoryRoot,
+    bool VerifyDocPackages,
+    IReadOnlyList<string> KnownFailures);
+
 public sealed record CliParseResult(
     bool IsHelp,
     FocusedCommandOptions? Focused,
+    FullCommandOptions? Full,
     string? Error)
 {
-    public static CliParseResult Help() => new(true, null, null);
-    public static CliParseResult Fail(string error) => new(false, null, error);
-    public static CliParseResult ForFocused(FocusedCommandOptions options) => new(false, options, null);
+    public static CliParseResult Help() => new(true, null, null, null);
+    public static CliParseResult Fail(string error) => new(false, null, null, error);
+    public static CliParseResult ForFocused(FocusedCommandOptions options) => new(false, options, null, null);
+    public static CliParseResult ForFull(FullCommandOptions options) => new(false, null, options, null);
 }
 
 public static class CliOptions
 {
     private static readonly HashSet<string> PlannedModes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "full",
         "standard",
         "mutation"
     };
@@ -28,7 +34,7 @@ public static class CliOptions
     public static CliParseResult Parse(string[] args)
     {
         if (args.Length == 0)
-            return CliParseResult.Fail("Missing mode. Available modes: focused. Run with --help for usage.");
+            return CliParseResult.Fail("Missing mode. Available modes: focused, full. Run with --help for usage.");
 
         if (args.Any(IsHelpFlag))
             return CliParseResult.Help();
@@ -37,10 +43,13 @@ public static class CliOptions
         if (mode.Equals("focused", StringComparison.OrdinalIgnoreCase))
             return ParseFocused(args.AsSpan(1));
 
-        if (PlannedModes.Contains(mode))
-            return CliParseResult.Fail($"Mode '{mode}' is not implemented yet. Available modes: focused.");
+        if (mode.Equals("full", StringComparison.OrdinalIgnoreCase))
+            return ParseFull(args.AsSpan(1));
 
-        return CliParseResult.Fail($"Unknown mode '{mode}'. Available modes: focused.");
+        if (PlannedModes.Contains(mode))
+            return CliParseResult.Fail($"Mode '{mode}' is not implemented yet. Available modes: focused, full.");
+
+        return CliParseResult.Fail($"Unknown mode '{mode}'. Available modes: focused, full.");
     }
 
     public static string UsageText => """
@@ -48,12 +57,13 @@ public static class CliOptions
 
         Usage:
           dotnet run --project tools/Aion.Verify -- focused --project <path> --filter <expr> [options]
+          dotnet run --project tools/Aion.Verify -- full [options]
 
         Available modes:
           focused    Run a fresh incremental Release build and filtered VSTest run for one test project.
+          full       Reproduce the complete CI verification locally, independent of the git diff.
 
         Planned modes (not yet implemented):
-          full       Reproduce all CI verification checks.
           standard   Diff-aware verification for changed files and dependent packages.
           mutation   Scoped mutation testing cross-checks.
 
@@ -64,7 +74,55 @@ public static class CliOptions
           --restore          Optional. Allow NuGet restore during build (default uses --no-restore for offline runs).
           --no-restore       Optional. Explicitly pass --no-restore during build (default).
           -h, --help         Show this help text.
+
+        Full options:
+          --repo <path>             Optional. Repository root path (defaults to discovering Aion.slnx or .git upward).
+          --verify-doc-packages     Optional. Pass --verify-packages to scripts/docs.py (queries NuGet for tagged versions).
+          --known-failure <name>    Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
+          -h, --help                Show this help text.
         """;
+
+    private static CliParseResult ParseFull(ReadOnlySpan<string> args)
+    {
+        string? repoRoot = null;
+        var verifyDocPackages = false;
+        var knownFailures = new List<string>();
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            var token = args[i];
+            if (TryReadOptionValue(token, args, ref i, "--repo", out var repoValue, out var repoError))
+            {
+                if (repoError is not null)
+                    return CliParseResult.Fail(repoError);
+                repoRoot = repoValue;
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--known-failure", out var knownValue, out var knownError))
+            {
+                if (knownError is not null)
+                    return CliParseResult.Fail(knownError);
+                if (string.IsNullOrWhiteSpace(knownValue))
+                    return CliParseResult.Fail("Option '--known-failure' requires a non-empty test name or pattern.");
+                knownFailures.Add(knownValue.Trim());
+                continue;
+            }
+
+            if (token.Equals("--verify-doc-packages", StringComparison.OrdinalIgnoreCase))
+            {
+                verifyDocPackages = true;
+                continue;
+            }
+
+            return CliParseResult.Fail($"Unknown option '{token}' for mode 'full'. Run with --help for usage.");
+        }
+
+        return CliParseResult.ForFull(new FullCommandOptions(
+            RepositoryRoot: string.IsNullOrWhiteSpace(repoRoot) ? null : repoRoot.Trim(),
+            VerifyDocPackages: verifyDocPackages,
+            KnownFailures: knownFailures));
+    }
 
     private static CliParseResult ParseFocused(ReadOnlySpan<string> args)
     {

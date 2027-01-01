@@ -21,6 +21,9 @@ dotnet test tests/Aion.Test/Aion.Test.csproj --filter "FullyQualifiedName~<TestM
 dotnet build tools/Aion.Verify/Aion.Verify.csproj -c Release
 dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll focused --project tests/Aion.Test/Aion.Test.csproj --filter "FullyQualifiedName~<TestMethodName>"
 
+# Full verification (reproduce complete CI checks locally; reports blocked prerequisites explicitly)
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll full
+
 # Benchmarks (must run Release)
 dotnet run --project benchmarks/Aion.Benchmark/Aion.Benchmark.csproj -c Release
 ```

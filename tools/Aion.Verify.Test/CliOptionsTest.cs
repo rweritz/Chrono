@@ -67,8 +67,8 @@ public class CliOptionsTest
     }
 
     [Theory]
-    [InlineData("full")]
     [InlineData("standard")]
+    [InlineData("mutation")]
     [InlineData("unknown")]
     public void Parse_ShouldReportUnavailableOrUnknownMode(string mode)
     {
@@ -76,5 +76,48 @@ public class CliOptionsTest
 
         result.Error.Should().NotBeNullOrWhiteSpace();
         result.Error.Should().Contain("focused");
+        result.Error.Should().Contain("full");
+    }
+
+    [Fact]
+    public void Parse_ShouldAcceptFullModeWithDefaults()
+    {
+        var result = CliOptions.Parse(["full"]);
+
+        result.IsHelp.Should().BeFalse();
+        result.Error.Should().BeNull();
+        result.Focused.Should().BeNull();
+        result.Full.Should().NotBeNull();
+        result.Full!.RepositoryRoot.Should().BeNull();
+        result.Full.VerifyDocPackages.Should().BeFalse();
+        result.Full.KnownFailures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Parse_ShouldAcceptFullModeOptions()
+    {
+        var result = CliOptions.Parse([
+            "full",
+            "--repo=C:\\repo",
+            "--verify-doc-packages",
+            "--known-failure", "CalendarTest.CaseA",
+            "--known-failure=CalendarTest.CaseB"
+        ]);
+
+        result.Error.Should().BeNull();
+        result.Full.Should().NotBeNull();
+        result.Full!.RepositoryRoot.Should().Be("C:\\repo");
+        result.Full.VerifyDocPackages.Should().BeTrue();
+        result.Full.KnownFailures.Should().Equal("CalendarTest.CaseA", "CalendarTest.CaseB");
+    }
+
+    [Fact]
+    public void Parse_ShouldRejectUnknownOptionOrBlankKnownFailureInFullMode()
+    {
+        var unknown = CliOptions.Parse(["full", "--bogus"]);
+        unknown.Error.Should().Contain("--bogus");
+
+        var blankKnown = CliOptions.Parse(["full", "--known-failure", "   "]);
+        blankKnown.Error.Should().Contain("--known-failure");
     }
 }
