@@ -1,5 +1,7 @@
 - name: Verification
   href: index.md
+- name: Arithmetic coverage audit
+  href: arithmetic-coverage-audit.md
 - name: Benchmarks
   href: ../users/benchmarks.md
 - name: Timestamp benchmarks
