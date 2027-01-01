@@ -1,5 +1,7 @@
 - name: Verification
   href: index.md
+- name: Verification command
+  href: verification-command.md
 - name: Benchmarks
   href: ../users/benchmarks.md
 - name: Timestamp benchmarks
