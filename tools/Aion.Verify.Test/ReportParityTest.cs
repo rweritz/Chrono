@@ -183,6 +183,144 @@ public class ReportParityTest
     }
 
     [Fact]
+    public void ConsoleAndJsonFormatters_ShouldReportMutationCountsSurvivorsMissedOperatorsAndArtifactsSeparately()
+    {
+        var mutationData = new MutationCheckData(
+            Tool: "Stryker.NET",
+            ToolVersion: "5.2.0",
+            Advisory: true,
+            Counts: new MutationCounts(
+                Killed: 6,
+                Survived: 1,
+                NoCoverage: 1,
+                Ignored: 0,
+                Timeout: 0,
+                CompileErrorInScope: 0,
+                CompileErrorProjectWideJson: 30,
+                CompileErrorProjectWideConsole: 89,
+                ConsoleVsJsonCompileErrorDiscrepancy: 59),
+            SelectedSites:
+            [
+                new MutationSiteRecord(
+                    FilePath: "Internal/Operations/NumericSpanOperations.cs",
+                    Symbol: "AddOperator<T>",
+                    StartOffset: 449,
+                    EndOffset: 579,
+                    StartLine: 16,
+                    EndLine: 17,
+                    MutateArgument: "Internal/Operations/NumericSpanOperations.cs{449..579}")
+            ],
+            ResolvedWrappers: ["src/Aion/TimeSeriesMath.cs -> Internal/Operations/NumericSpanOperations.cs"],
+            Survivors:
+            [
+                new MutationFindingRecord(
+                    FilePath: "Internal/Operations/NumericSpanOperations.cs",
+                    Line: 17,
+                    OperatorName: "AddOperator<T>",
+                    Kind: "vector",
+                    MutatorName: "Arithmetic mutation",
+                    Replacement: "left - right",
+                    Status: "Survived")
+            ],
+            Uncovered:
+            [
+                new MutationFindingRecord(
+                    FilePath: "Internal/Operations/NumericSpanOperations.cs",
+                    Line: 38,
+                    OperatorName: "DivideOperator<T>",
+                    Kind: "vector",
+                    MutatorName: "Arithmetic mutation",
+                    Replacement: "left * right",
+                    Status: "NoCoverage")
+            ],
+            MissedOperators: ["MultiplyOperator<T> vector (line 31)"],
+            Discovery: new MutationDiscoveryRecord(
+                IsMatch: true,
+                BaselineDiscovered: 1105,
+                ToolConsoleDiscovered: 1105,
+                ToolJsonDiscovered: 1105,
+                TheoryMethodsReconciled: 42,
+                Mismatches: []),
+            Artifacts: new MutationArtifactPaths(
+                OutputDirectory: "artifacts/stryker/run-1/output",
+                ConsoleLogPath: "artifacts/stryker/run-1/logs/stryker-console.log",
+                JsonReportPath: "artifacts/stryker/run-1/output/reports/mutation-report.json",
+                HtmlReportPath: "artifacts/stryker/run-1/output/reports/mutation-report.html",
+                BaselineTrxPath: "artifacts/stryker/run-1/logs/baseline.trx"));
+
+        var report = new VerificationReport(
+            Environment: new EnvironmentMetadata(
+                Revision: "9fc56e6",
+                Branch: "spec-151-ticket-177",
+                WorkingChanges: new WorkingTreeStatus(true, true, []),
+                SdkVersion: "10.0.405",
+                OsDescription: "Windows",
+                StartedAtUtc: new DateTimeOffset(2027, 1, 1, 16, 0, 0, TimeSpan.Zero)),
+            Selection: new VerificationSelection("standard", "Aion.slnx", null, "Arithmetic cross-check"),
+            Checks:
+            [
+                new CheckResult(
+                    Name: "mutation:stryker",
+                    Description: "Advisory Stryker.NET 5.2.0 generic arithmetic cross-check",
+                    Outcome: CheckOutcome.Review,
+                    Elapsed: TimeSpan.FromSeconds(27.5),
+                    Command: null,
+                    Counts: null,
+                    Summary: "Advisory review: 1 survivor, 1 uncovered site.",
+                    Details: [],
+                    SelectionReason: "Generic arithmetic operator or wrapper changed.",
+                    StrykerMutation: mutationData)
+            ],
+            OverallOutcome: CheckOutcome.Review,
+            TotalElapsed: TimeSpan.FromSeconds(27.5),
+            ExitCode: 0);
+
+        var consoleText = new ConsoleReportFormatter().Format(report);
+        var jsonText = new JsonReportFormatter().Format(report);
+
+        using var doc = JsonDocument.Parse(jsonText);
+        var checkEl = doc.RootElement.GetProperty("checks").EnumerateArray().Single();
+        var mutEl = checkEl.GetProperty("mutation");
+
+        mutEl.GetProperty("tool").GetString().Should().Be("Stryker.NET");
+        mutEl.GetProperty("toolVersion").GetString().Should().Be("5.2.0");
+        mutEl.GetProperty("advisory").GetBoolean().Should().BeTrue();
+
+        var countsEl = mutEl.GetProperty("counts");
+        countsEl.GetProperty("killed").GetInt32().Should().Be(6);
+        countsEl.GetProperty("survived").GetInt32().Should().Be(1);
+        countsEl.GetProperty("noCoverage").GetInt32().Should().Be(1);
+        countsEl.GetProperty("compileErrorInScope").GetInt32().Should().Be(0);
+        countsEl.GetProperty("compileErrorProjectWideJson").GetInt32().Should().Be(30);
+        countsEl.GetProperty("compileErrorProjectWideConsole").GetInt32().Should().Be(89);
+        countsEl.GetProperty("consoleVsJsonCompileErrorDiscrepancy").GetInt32().Should().Be(59);
+
+        mutEl.GetProperty("survivors").EnumerateArray().Should().HaveCount(1);
+        mutEl.GetProperty("uncovered").EnumerateArray().Should().HaveCount(1);
+        mutEl.GetProperty("missedOperators").EnumerateArray().Select(e => e.GetString())
+            .Should().Equal("MultiplyOperator<T> vector (line 31)");
+        mutEl.GetProperty("artifacts").GetProperty("jsonReportPath").GetString()
+            .Should().Be("artifacts/stryker/run-1/output/reports/mutation-report.json");
+        mutEl.GetProperty("artifacts").GetProperty("htmlReportPath").GetString()
+            .Should().Be("artifacts/stryker/run-1/output/reports/mutation-report.html");
+        mutEl.GetProperty("artifacts").GetProperty("consoleLogPath").GetString()
+            .Should().Be("artifacts/stryker/run-1/logs/stryker-console.log");
+
+        consoleText.Should().Contain("killed=6, survived=1, noCoverage=1");
+        consoleText.Should().Contain("compileErrorInScope=0");
+        consoleText.Should().Contain("discrepancy=59");
+        consoleText.Should().Contain("Survivors:");
+        consoleText.Should().Contain("AddOperator<T>");
+        consoleText.Should().Contain("Uncovered:");
+        consoleText.Should().Contain("DivideOperator<T>");
+        consoleText.Should().Contain("Missed ops:");
+        consoleText.Should().Contain("MultiplyOperator<T> vector (line 31)");
+        consoleText.Should().Contain("mutation-report.json");
+        consoleText.Should().Contain("mutation-report.html");
+        consoleText.Should().Contain("stryker-console.log");
+    }
+
+    [Fact]
     public void ConsoleAndJsonFormatters_ShouldAgreeOnStructuredMutationMetrics()
     {
         var mutation = new MutationMetrics(

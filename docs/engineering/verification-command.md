@@ -10,7 +10,7 @@
 | `standard` | **Available** | Diff-aware verification from a verified Git merge base plus committed, staged, unstaged, and untracked changes. Selects affected suites, dependent packages, ADR 0006 timestamp/assertion parity, docs, Lean, CI, or packaging checks with explicit reasons, and emits matching console and JSON reports. |
 | `full` | **Available** | Reproduce all CI merge checks (configuration, Lean, Release build, packaging, isolated consumers, all solution test suites, PostgreSQL example, docs) independently of the git diff. Reports missing prerequisites and pre-existing failures explicitly without treating partial evidence as a pass. |
 | `mutation:mutato` | **Available** | Isolated repository-local Mutato `0.9.15` cross-check on changed or `--target` Core behavior (`src/Aion/`), integrated into `standard` and advisory `full` modes. See [Mutato verification](mutato-verification.md). |
-| `mutation:stryker` | Planned (follow-up) | Scoped Stryker.NET `5.2.0` fallback for generic arithmetic/formula code (`#177`). |
+| `mutation:stryker` | **Available** | Isolated advisory Stryker.NET `5.2.0` generic arithmetic cross-check (`src/Aion/Internal/Operations/NumericSpanOperations.cs` and delegating wrappers), integrated into `standard` and advisory `full` modes. See [Stryker.NET arithmetic cross-check](stryker-arithmetic-verification.md). |
 
 Existing CI checks (`.github/workflows/ci.yml`, `.github/workflows/docs.yml`, `scripts/check_ci.py`, `scripts/docs.py`, and `scripts/verify-packages.sh`) remain **unconditional and authoritative** for every PR scenario. Local `Aion.Verify` runs complement CI and clarify what still depends on CI; they never replace or conditionally skip CI jobs.
 
@@ -138,7 +138,7 @@ dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard --format j
 | Ambiguous / unmapped repository files | Broadens safely to `configuration`, solution Release build, and all solution test suites (`broadened: true`), recording `unmappedFiles` explicitly. |
 | Empty diff (no changed files and no `--target`) or unverified merge base | Emits `[INCOMPLETE] selection` and exits `1` — never silently passes. |
 
-Scoped mutation checks are wired through `IMutationCheckProvider`: `mutation:mutato` runs isolated Mutato `0.9.15` checks on changed or `--target` Core behavior (`src/Aion/`, following delegating wrappers and verifying discovery against clean Release VSTest TRX; see [Mutato verification](mutato-verification.md)), while `mutation:stryker` remains reported as `NOT RUN` (pending `#177`) in both `checks` and `unresolvedChecks` without failing an otherwise passing `standard` run.
+Scoped mutation checks are wired through `IMutationCheckProvider`: `mutation:mutato` runs isolated Mutato `0.9.15` checks on changed or `--target` Core behavior (`src/Aion/`, following delegating wrappers and verifying discovery against clean Release VSTest TRX; see [Mutato verification](mutato-verification.md)), and `mutation:stryker` runs an isolated advisory Stryker.NET `5.2.0` generic arithmetic cross-check with dynamic span resolution, theory-row discovery reconciliation, and compile-error reporting when generic arithmetic operators or their delegating wrappers change or in `full` mode (see [Stryker.NET arithmetic cross-check](stryker-arithmetic-verification.md)).
 
 ### Machine-readable JSON report (`--json` / `--format json`)
 

@@ -26,7 +26,9 @@ public sealed class VerifyApplication(
         var environmentProbe = new EnvironmentProbe(processRunner);
         var hostEnvironment = new SystemHostEnvironment();
         var gitChangeCollector = new GitChangeCollector(processRunner);
-        var mutationProvider = new CompositeMutationCheckProvider(new MutatoCheckRunner(processRunner));
+        var mutationProvider = new CompositeMutationCheckProvider(
+            new MutatoCheckRunner(processRunner),
+            new StrykerArithmeticCheckRunner(processRunner));
         var focusedRunner = new FocusedVerificationRunner(processRunner, environmentProbe);
         var standardRunner = new StandardVerificationRunner(
             processRunner,

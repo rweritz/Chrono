@@ -789,9 +789,12 @@ public sealed class MutatoCheckRunner(IProcessRunner processRunner, int maxWorke
     }
 }
 
-public sealed class CompositeMutationCheckProvider(MutatoCheckRunner mutatoRunner) : IMutationCheckProvider
+public sealed class CompositeMutationCheckProvider(
+    MutatoCheckRunner mutatoRunner,
+    StrykerArithmeticCheckRunner? strykerRunner = null) : IMutationCheckProvider
 {
     private readonly MutatoCheckRunner _mutatoRunner = mutatoRunner ?? throw new ArgumentNullException(nameof(mutatoRunner));
+    private readonly StrykerArithmeticCheckRunner? _strykerRunner = strykerRunner;
 
     public async Task<IReadOnlyList<CheckResult>> RunAsync(
         MutationCheckRequest request,
@@ -799,12 +802,13 @@ public sealed class CompositeMutationCheckProvider(MutatoCheckRunner mutatoRunne
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var isFullMode = request.IsAdvisoryFullMode || request.IsFullMode;
         var hasAnyScope = request.CoreChanged ||
             request.ChangedProductionFiles.Count > 0 ||
             request.ExplicitTargets.Count > 0 ||
             request.TestOnlyChanges;
 
-        if (!hasAnyScope && !request.IsAdvisoryFullMode)
+        if (!hasAnyScope && !isFullMode)
             return [];
 
         var checks = new List<CheckResult>
@@ -812,7 +816,69 @@ public sealed class CompositeMutationCheckProvider(MutatoCheckRunner mutatoRunne
             await _mutatoRunner.RunMutatoAsync(request, cancellationToken)
         };
 
-        if (request.GenericArithmeticChanged)
+        if (_strykerRunner is not null)
+        {
+            if (isFullMode)
+            {
+                if (!request.BuildPassed)
+                {
+                    checks.Add(new CheckResult(
+                        Name: "mutation:stryker",
+                        Description: "Advisory Stryker.NET 5.2.0 generic arithmetic cross-check",
+                        Outcome: CheckOutcome.Skipped,
+                        Elapsed: TimeSpan.Zero,
+                        Command: null,
+                        Counts: null,
+                        Summary: "Skipped advisory Stryker.NET cross-check because solution build failed.",
+                        Details: [],
+                        SelectionReason: "Full mode advisory generic arithmetic cross-check."));
+                }
+                else
+                {
+                    checks.Add(await _strykerRunner.RunAsync(
+                        new StrykerArithmeticRequest(
+                            RepositoryRoot: request.RepositoryRoot,
+                            CandidatePaths: [],
+                            IncludeAllOperators: true,
+                            SelectionReason: "Full mode advisory generic arithmetic cross-check across all NumericSpanOperations operators."),
+                        cancellationToken));
+                }
+            }
+            else if (request.GenericArithmeticChanged)
+            {
+                if (!request.BuildPassed)
+                {
+                    checks.Add(new CheckResult(
+                        Name: "mutation:stryker",
+                        Description: "Advisory Stryker.NET 5.2.0 generic arithmetic cross-check",
+                        Outcome: CheckOutcome.Skipped,
+                        Elapsed: TimeSpan.Zero,
+                        Command: null,
+                        Counts: null,
+                        Summary: "Skipped advisory Stryker.NET cross-check because solution build failed.",
+                        Details: [],
+                        SelectionReason: "Generic arithmetic operator or delegating wrapper changed."));
+                }
+                else
+                {
+                    var candidatePaths = request.ExplicitTargets.Count > 0
+                        ? request.ExplicitTargets
+                        : request.ChangedProductionFiles;
+                    var reason = request.ExplicitTargets.Count > 0
+                        ? $"Explicit target(s) matched generic arithmetic scope: {string.Join(", ", request.ExplicitTargets)}."
+                        : "Generic arithmetic operator or delegating wrapper changed; running isolated Stryker.NET 5.2.0 cross-check.";
+
+                    checks.Add(await _strykerRunner.RunAsync(
+                        new StrykerArithmeticRequest(
+                            RepositoryRoot: request.RepositoryRoot,
+                            CandidatePaths: candidatePaths,
+                            IncludeAllOperators: false,
+                            SelectionReason: reason),
+                        cancellationToken));
+                }
+            }
+        }
+        else if (request.GenericArithmeticChanged)
         {
             checks.Add(new CheckResult(
                 Name: "mutation:stryker",

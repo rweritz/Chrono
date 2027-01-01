@@ -17,6 +17,10 @@ public sealed record TrxParseResult(
     IReadOnlyList<TrxFailedTest>? FailedTestEntries = null,
     IReadOnlyList<string>? TestNames = null);
 
+public sealed record TrxDiscoverySummary(
+    int TotalDiscovered,
+    IReadOnlyDictionary<string, int> MethodMultiplicities);
+
 public static class TrxReportParser
 {
     private static readonly XNamespace TrxNamespace = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
@@ -25,6 +29,61 @@ public static class TrxReportParser
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         return ParseXml(File.ReadAllText(path));
+    }
+
+    public static TrxDiscoverySummary ParseDiscoveryFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return ParseDiscoveryXml(File.ReadAllText(path));
+    }
+
+    public static TrxDiscoverySummary ParseDiscoveryXml(string xml)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(xml);
+
+        XDocument document;
+        try
+        {
+            document = XDocument.Parse(xml);
+        }
+        catch (Exception ex)
+        {
+            throw new FormatException($"Unable to parse TRX XML: {ex.Message}", ex);
+        }
+
+        var root = document.Root ?? throw new FormatException("TRX document has no root element.");
+        var ns = root.Name.Namespace == XNamespace.None ? XNamespace.None : root.Name.Namespace;
+        if (ns == XNamespace.None && root.Descendants(TrxNamespace + "Counters").Any())
+            ns = TrxNamespace;
+
+        var counters = root.Element(ns + "ResultSummary")?.Element(ns + "Counters")
+            ?? throw new FormatException("TRX document is missing ResultSummary/Counters.");
+        var total = ReadInt(counters, "total");
+
+        var multiplicities = new Dictionary<string, int>(StringComparer.Ordinal);
+        var resultsElement = root.Element(ns + "Results");
+        if (resultsElement is not null)
+        {
+            foreach (var result in resultsElement.Elements(ns + "UnitTestResult"))
+            {
+                var rawName = result.Attribute("testName")?.Value;
+                if (string.IsNullOrWhiteSpace(rawName))
+                    continue;
+
+                var methodName = NormalizeMethodName(rawName);
+                multiplicities[methodName] = multiplicities.GetValueOrDefault(methodName) + 1;
+            }
+        }
+
+        return new TrxDiscoverySummary(total, multiplicities);
+    }
+
+    public static string NormalizeMethodName(string rawTestName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rawTestName);
+        var trimmed = rawTestName.Trim();
+        var parenIndex = trimmed.IndexOf('(');
+        return parenIndex >= 0 ? trimmed[..parenIndex].TrimEnd() : trimmed;
     }
 
     public static TrxParseResult ParseXml(string xml)

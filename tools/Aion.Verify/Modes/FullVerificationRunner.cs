@@ -104,7 +104,7 @@ public sealed class FullVerificationRunner(
             verifyDocPackages: request.VerifyDocPackages,
             cancellationToken));
 
-        // 8. Advisory isolated Core mutation check (runs only after ordinary build/pack/test evidence is complete)
+        // 8. Advisory isolated Core mutation checks (#176 Mutato / #177 Stryker.NET)
         if (_mutationCheckProvider is not null)
         {
             var explicitTargets = request.ExplicitTargets ?? [];
@@ -128,13 +128,15 @@ public sealed class FullVerificationRunner(
                     ChangedProductionFiles: changedCoreFiles,
                     ExplicitTargets: explicitTargets,
                     CoreChanged: hasCoreScope,
-                    GenericArithmeticChanged: false,
+                    GenericArithmeticChanged: true,
                     TestOnlyChanges: false,
                     CleanCoreTestBaseline: _executor.LastUnfilteredCoreTrx,
                     KnownFailures: request.KnownFailures,
                     OutputDirectory: request.MutationOutputDirectory,
                     Timeout: request.MutationTimeout,
-                    IsAdvisoryFullMode: true),
+                    IsAdvisoryFullMode: true,
+                    IsFullMode: true,
+                    BuildPassed: buildPassed),
                 cancellationToken);
             checks.AddRange(mutationChecks);
         }

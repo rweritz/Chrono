@@ -4,6 +4,8 @@
   href: verification-command.md
 - name: Mutato verification
   href: mutato-verification.md
+- name: Stryker.NET arithmetic cross-check
+  href: stryker-arithmetic-verification.md
 - name: Arithmetic coverage audit
   href: arithmetic-coverage-audit.md
 - name: Property testing

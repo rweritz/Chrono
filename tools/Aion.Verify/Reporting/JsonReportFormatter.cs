@@ -90,9 +90,8 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
                 Summary: c.Summary,
                 Details: c.Details,
                 KnownFailures: c.KnownFailures ?? [],
-                Mutation: c.Mutation is null
-                    ? null
-                    : new JsonMutationMetrics(
+                Mutation: c.Mutation is not null
+                    ? new JsonMutationMetrics(
                         Killed: c.Mutation.Killed,
                         Survived: c.Mutation.Survived,
                         Uncovered: c.Mutation.Uncovered,
@@ -113,7 +112,8 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
                                 ExcludedKnownFailureMethods: c.Mutation.Discovery.ExcludedKnownFailureMethods,
                                 MissingIdentities: c.Mutation.Discovery.MissingIdentities,
                                 ExtraIdentities: c.Mutation.Discovery.ExtraIdentities,
-                                Matched: c.Mutation.Discovery.Matched)))).ToArray(),
+                                Matched: c.Mutation.Discovery.Matched))
+                    : c.StrykerMutation)).ToArray(),
             UnresolvedChecks: unresolved.Select(u => new JsonUnresolvedCheck(
                 Name: u.Name,
                 Outcome: u.Outcome.ToDisplayString(),
@@ -187,7 +187,7 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
         string? Summary,
         IReadOnlyList<string> Details,
         IReadOnlyList<string> KnownFailures,
-        JsonMutationMetrics? Mutation);
+        object? Mutation);
 
     private sealed record JsonMutationMetrics(
         int Killed,

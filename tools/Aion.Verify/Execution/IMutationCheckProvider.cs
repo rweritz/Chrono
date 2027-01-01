@@ -15,7 +15,9 @@ public sealed record MutationCheckRequest(
     string? OutputDirectory = null,
     TimeSpan? Timeout = null,
     bool IsAdvisoryFullMode = false,
-    IReadOnlyDictionary<string, IReadOnlyList<LineRange>>? ChangedLinesByFile = null);
+    IReadOnlyDictionary<string, IReadOnlyList<LineRange>>? ChangedLinesByFile = null,
+    bool IsFullMode = false,
+    bool BuildPassed = true);
 
 /// <summary>
 /// Extension seam for scoped mutation testing checks executed during <c>standard</c> verification.

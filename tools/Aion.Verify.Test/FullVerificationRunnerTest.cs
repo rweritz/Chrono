@@ -424,6 +424,50 @@ public class FullVerificationRunnerTest
     }
 
     [Fact]
+    public async Task RunAsync_WhenMutationProviderConfigured_ShouldRunAdvisoryFullModeCrossCheckSeparately()
+    {
+        using var repo = FakeFullRepoLayout.Create();
+        var host = CreateFullHost();
+        var runner = CreatePassingRunner();
+        MutationCheckRequest? observedRequest = null;
+
+        var provider = new StubMutationCheckProvider(req =>
+        {
+            observedRequest = req;
+            return
+            [
+                new CheckResult(
+                    Name: "mutation:stryker",
+                    Description: "Advisory Stryker.NET 5.2.0 generic arithmetic cross-check",
+                    Outcome: CheckOutcome.Review,
+                    Elapsed: TimeSpan.FromSeconds(1),
+                    Command: null,
+                    Counts: null,
+                    Summary: "Advisory review: 1 survivor",
+                    Details: [])
+            ];
+        });
+
+        var sut = new FullVerificationRunner(runner, new FakeEnvironmentProbe(), host, provider);
+        var report = await sut.RunAsync(new FullVerificationRequest(repo.RootPath, VerifyDocPackages: false, KnownFailures: []));
+
+        observedRequest.Should().NotBeNull();
+        observedRequest!.IsFullMode.Should().BeTrue();
+        observedRequest.BuildPassed.Should().BeTrue();
+        report.Checks.Should().ContainSingle(c => c.Name == "mutation:stryker" && c.Outcome == CheckOutcome.Review);
+        report.OverallOutcome.Should().Be(CheckOutcome.Review);
+        report.ExitCode.Should().Be(0);
+    }
+
+    private sealed class StubMutationCheckProvider(Func<MutationCheckRequest, IReadOnlyList<CheckResult>> handler) : IMutationCheckProvider
+    {
+        public Task<IReadOnlyList<CheckResult>> RunAsync(
+            MutationCheckRequest request,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(handler(request));
+    }
+
+    [Fact]
     public async Task VerifyApplication_ShouldReturnExitCode2WhenFullModeRepoHasNoSolution()
     {
         using var repo = FakeFullRepoLayout.Create();

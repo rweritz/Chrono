@@ -229,7 +229,9 @@ public sealed partial class StandardVerificationRunner(
                 OutputDirectory: request.MutationOutputDirectory,
                 Timeout: request.MutationTimeout,
                 IsAdvisoryFullMode: false,
-                ChangedLinesByFile: changedLinesByFile),
+                ChangedLinesByFile: changedLinesByFile,
+                IsFullMode: false,
+                BuildPassed: !plan.RunSolutionBuild || buildPassed),
             cancellationToken);
         checks.AddRange(mutationChecks);
 

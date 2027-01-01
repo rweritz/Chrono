@@ -116,6 +116,8 @@ public sealed class ConsoleReportFormatter : IVerificationReportFormatter
                         sb.AppendLine($"    Artifact:    {artifact}");
                 }
             }
+            if (check.StrykerMutation is { } strykerMutation)
+                AppendMutationDetails(sb, strykerMutation);
             if (!string.IsNullOrWhiteSpace(check.Summary))
                 sb.AppendLine($"    Summary:     {check.Summary}");
             foreach (var detail in check.Details)
@@ -174,4 +176,73 @@ public sealed class ConsoleReportFormatter : IVerificationReportFormatter
 
     private static string FormatDuration(TimeSpan duration) =>
         $"{duration.TotalSeconds.ToString("F3", CultureInfo.InvariantCulture)}s";
+
+    private static void AppendMutationDetails(StringBuilder sb, MutationCheckData mutation)
+    {
+        var counts = mutation.Counts;
+        var consoleCompileText = counts.CompileErrorProjectWideConsole.HasValue
+            ? counts.CompileErrorProjectWideConsole.Value.ToString(CultureInfo.InvariantCulture)
+            : "n/a";
+        sb.AppendLine(
+            $"    Mutation:    tool={mutation.Tool} {mutation.ToolVersion}, advisory={(mutation.Advisory ? "yes" : "no")}, " +
+            $"killed={counts.Killed}, survived={counts.Survived}, noCoverage={counts.NoCoverage}, ignored={counts.Ignored}, timeout={counts.Timeout}, " +
+            $"compileErrorInScope={counts.CompileErrorInScope}, compileErrorProjectWide={counts.CompileErrorProjectWideJson} " +
+            $"(console={consoleCompileText}, discrepancy={counts.ConsoleVsJsonCompileErrorDiscrepancy})");
+
+        if (mutation.Discovery is { } discovery)
+        {
+            var consoleDiscovered = discovery.ToolConsoleDiscovered.HasValue
+                ? discovery.ToolConsoleDiscovered.Value.ToString(CultureInfo.InvariantCulture)
+                : "n/a";
+            sb.AppendLine(
+                $"    Discovery:   match={(discovery.IsMatch ? "yes" : "no")}, baseline={discovery.BaselineDiscovered}, " +
+                $"console={consoleDiscovered}, json={discovery.ToolJsonDiscovered}, theoryMethods={discovery.TheoryMethodsReconciled}");
+            foreach (var mismatch in discovery.Mismatches)
+                sb.AppendLine($"    Mismatch:    {mismatch}");
+        }
+
+        if (mutation.SelectedSites.Count > 0)
+        {
+            var siteText = string.Join(", ",
+                mutation.SelectedSites.Select(s => $"{s.Symbol} ({s.MutateArgument}, lines {s.StartLine}-{s.EndLine})"));
+            sb.AppendLine($"    Sites:       {siteText}");
+        }
+
+        if (mutation.ResolvedWrappers.Count > 0)
+        {
+            foreach (var wrapper in mutation.ResolvedWrappers)
+                sb.AppendLine($"    Wrapper:     {wrapper}");
+        }
+
+        if (mutation.Survivors.Count > 0)
+        {
+            sb.AppendLine($"    Survivors:   {mutation.Survivors.Count}");
+            foreach (var survivor in mutation.Survivors)
+                sb.AppendLine($"                 {survivor.OperatorName} ({survivor.Kind}) {survivor.FilePath}:{survivor.Line} [{survivor.MutatorName}] -> {survivor.Replacement}");
+        }
+
+        if (mutation.Uncovered.Count > 0)
+        {
+            sb.AppendLine($"    Uncovered:   {mutation.Uncovered.Count}");
+            foreach (var item in mutation.Uncovered)
+                sb.AppendLine($"                 {item.OperatorName} ({item.Kind}) {item.FilePath}:{item.Line} [{item.MutatorName}] -> {item.Replacement}");
+        }
+
+        if (mutation.MissedOperators.Count > 0)
+        {
+            sb.AppendLine($"    Missed ops:  {string.Join(", ", mutation.MissedOperators)}");
+        }
+
+        var artifactParts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(mutation.Artifacts.JsonReportPath))
+            artifactParts.Add($"json={mutation.Artifacts.JsonReportPath}");
+        if (!string.IsNullOrWhiteSpace(mutation.Artifacts.HtmlReportPath))
+            artifactParts.Add($"html={mutation.Artifacts.HtmlReportPath}");
+        if (!string.IsNullOrWhiteSpace(mutation.Artifacts.ConsoleLogPath))
+            artifactParts.Add($"log={mutation.Artifacts.ConsoleLogPath}");
+        if (!string.IsNullOrWhiteSpace(mutation.Artifacts.BaselineTrxPath))
+            artifactParts.Add($"trx={mutation.Artifacts.BaselineTrxPath}");
+        if (artifactParts.Count > 0)
+            sb.AppendLine($"    Artifacts:   {string.Join("; ", artifactParts)}");
+    }
 }
