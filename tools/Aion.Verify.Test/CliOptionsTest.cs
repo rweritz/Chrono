@@ -307,4 +307,69 @@ public class CliOptionsTest
         CliOptions.Parse(["standard", "--mutation-timeout", "0"]).Error.Should().Contain("--mutation-timeout");
         CliOptions.Parse(["full", "--mutation-timeout", "abc"]).Error.Should().Contain("--mutation-timeout");
     }
+
+    [Fact]
+    public void Parse_ShouldAcceptWeeklyModeWithDefaults()
+    {
+        var result = CliOptions.Parse(["weekly"]);
+
+        result.IsHelp.Should().BeFalse();
+        result.Error.Should().BeNull();
+        result.Focused.Should().BeNull();
+        result.Standard.Should().BeNull();
+        result.Full.Should().BeNull();
+        result.Mutation.Should().BeNull();
+        result.Weekly.Should().NotBeNull();
+        result.Weekly!.RotationSlot.Should().BeNull();
+        result.Weekly.FsCheckSamples.Should().Be(500);
+        result.Weekly.FsCheckSeed.Should().BeNull();
+        result.Weekly.RepositoryRoot.Should().BeNull();
+        result.Weekly.KnownFailures.Should().BeEmpty();
+        result.Weekly.MutationOutputDirectory.Should().BeNull();
+        result.Weekly.MutationTimeoutSeconds.Should().BeNull();
+        result.Output.Format.Should().Be(ReportOutputFormat.Console);
+        result.Output.JsonPath.Should().BeNull();
+        result.Output.SummaryPath.Should().BeNull();
+    }
+
+    [Fact]
+    public void Parse_ShouldAcceptWeeklyModeOptions()
+    {
+        var result = CliOptions.Parse([
+            "weekly",
+            "--rotation-slot", "storage-arithmetic",
+            "--fscheck-samples", "750",
+            "--fscheck-seed", "(1900857333478832510, 12232759081967445215)",
+            "--repo=C:\\repo",
+            "--known-failure", "CalendarContractTest",
+            "--mutation-output", "artifacts/weekly-verification",
+            "--mutation-timeout", "180",
+            "--json", "artifacts/weekly-verification/verify-report.json",
+            "--summary", "artifacts/weekly-verification/summary.md"
+        ]);
+
+        result.Error.Should().BeNull();
+        result.Weekly.Should().NotBeNull();
+        result.Weekly!.RotationSlot.Should().Be("storage-arithmetic");
+        result.Weekly.FsCheckSamples.Should().Be(750);
+        result.Weekly.FsCheckSeed.Should().Be("1900857333478832510,12232759081967445215");
+        result.Weekly.RepositoryRoot.Should().Be("C:\\repo");
+        result.Weekly.KnownFailures.Should().Equal("CalendarContractTest");
+        result.Weekly.MutationOutputDirectory.Should().Be("artifacts/weekly-verification");
+        result.Weekly.MutationTimeoutSeconds.Should().Be(180);
+        result.Output.JsonPath.Should().Be("artifacts/weekly-verification/verify-report.json");
+        result.Output.SummaryPath.Should().Be("artifacts/weekly-verification/summary.md");
+    }
+
+    [Fact]
+    public void Parse_ShouldRejectInvalidWeeklyOptions()
+    {
+        CliOptions.Parse(["weekly", "--rotation-slot", "  "]).Error.Should().Contain("--rotation-slot");
+        CliOptions.Parse(["weekly", "--fscheck-samples", "0"]).Error.Should().Contain("--fscheck-samples");
+        CliOptions.Parse(["weekly", "--fscheck-samples", "10001"]).Error.Should().Contain("--fscheck-samples");
+        CliOptions.Parse(["weekly", "--fscheck-samples", "abc"]).Error.Should().Contain("--fscheck-samples");
+        CliOptions.Parse(["weekly", "--fscheck-seed", "not-a-seed"]).Error.Should().Contain("--fscheck-seed");
+        CliOptions.Parse(["weekly", "--mutation-timeout", "0"]).Error.Should().Contain("--mutation-timeout");
+        CliOptions.Parse(["weekly", "--bogus"]).Error.Should().Contain("--bogus");
+    }
 }

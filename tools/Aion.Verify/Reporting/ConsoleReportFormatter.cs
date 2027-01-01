@@ -33,6 +33,10 @@ public sealed class ConsoleReportFormatter : IVerificationReportFormatter
 
         sb.AppendLine();
         sb.AppendLine("Selection:");
+        if (!string.IsNullOrWhiteSpace(report.Selection.RotationSlot))
+            sb.AppendLine($"  Rotation slot:   {report.Selection.RotationSlot}");
+        if (!string.IsNullOrWhiteSpace(report.Selection.RotationWeek))
+            sb.AppendLine($"  Rotation week:   {report.Selection.RotationWeek}");
         if (!string.IsNullOrWhiteSpace(report.Selection.ProjectPath))
             sb.AppendLine($"  Project:       {report.Selection.ProjectPath}");
         if (!string.IsNullOrWhiteSpace(report.Selection.Filter))
@@ -118,6 +122,8 @@ public sealed class ConsoleReportFormatter : IVerificationReportFormatter
             }
             if (check.StrykerMutation is { } strykerMutation)
                 AppendMutationDetails(sb, strykerMutation);
+            if (check.PropertyCheck is { } propertyCheck)
+                AppendPropertyDetails(sb, propertyCheck);
             if (!string.IsNullOrWhiteSpace(check.Summary))
                 sb.AppendLine($"    Summary:     {check.Summary}");
             foreach (var detail in check.Details)
@@ -242,6 +248,30 @@ public sealed class ConsoleReportFormatter : IVerificationReportFormatter
             artifactParts.Add($"log={mutation.Artifacts.ConsoleLogPath}");
         if (!string.IsNullOrWhiteSpace(mutation.Artifacts.BaselineTrxPath))
             artifactParts.Add($"trx={mutation.Artifacts.BaselineTrxPath}");
+        if (artifactParts.Count > 0)
+            sb.AppendLine($"    Artifacts:   {string.Join("; ", artifactParts)}");
+    }
+
+    private static void AppendPropertyDetails(StringBuilder sb, PropertyCheckData property)
+    {
+        sb.AppendLine(
+            $"    Property:    {property.Framework} (samples={property.SampleCount}, seed={property.RunSeed})");
+        if (!string.IsNullOrWhiteSpace(property.FailingStepSeed))
+            sb.AppendLine($"    Step seed:   {property.FailingStepSeed}");
+        if (property.TestsBeforeFailure is int testsBefore)
+        {
+            var shrinkText = property.Shrinks is int shrinks ? $", shrinks={shrinks}" : "";
+            sb.AppendLine($"    Falsified:   after {testsBefore} test(s){shrinkText}");
+        }
+        if (!string.IsNullOrWhiteSpace(property.MinimizedCounterexample))
+            sb.AppendLine($"    Counterex.:  {property.MinimizedCounterexample}");
+        foreach (var replay in property.ReplayCommands)
+            sb.AppendLine($"    Replay:      {replay}");
+        var artifactParts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(property.TrxPath))
+            artifactParts.Add($"trx={property.TrxPath}");
+        if (!string.IsNullOrWhiteSpace(property.LogPath))
+            artifactParts.Add($"log={property.LogPath}");
         if (artifactParts.Count > 0)
             sb.AppendLine($"    Artifacts:   {string.Join("; ", artifactParts)}");
     }

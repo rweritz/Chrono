@@ -17,4 +17,6 @@ public sealed record VerificationSelection(
     IReadOnlyList<string>? ExplicitTargets = null,
     IReadOnlyList<string>? UnmappedFiles = null,
     IReadOnlyList<SelectedCheckReason>? SelectedChecks = null,
-    bool Broadened = false);
+    bool Broadened = false,
+    string? RotationSlot = null,
+    string? RotationWeek = null);

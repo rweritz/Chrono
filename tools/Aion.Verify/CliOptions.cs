@@ -1,3 +1,6 @@
+using System.Globalization;
+using Aion.Verify.Execution;
+
 namespace Aion.Verify;
 
 public enum ReportOutputFormat
@@ -43,6 +46,15 @@ public sealed record MutationCommandOptions(
     string? MutationOutputDirectory = null,
     int? MutationTimeoutSeconds = null);
 
+public sealed record WeeklyCommandOptions(
+    string? RotationSlot,
+    int FsCheckSamples,
+    string? FsCheckSeed,
+    string? RepositoryRoot,
+    IReadOnlyList<string> KnownFailures,
+    string? MutationOutputDirectory = null,
+    int? MutationTimeoutSeconds = null);
+
 public sealed record CliParseResult(
     bool IsHelp,
     FocusedCommandOptions? Focused,
@@ -50,18 +62,21 @@ public sealed record CliParseResult(
     FullCommandOptions? Full,
     ReportOutputOptions Output,
     string? Error,
-    MutationCommandOptions? Mutation = null)
+    MutationCommandOptions? Mutation = null,
+    WeeklyCommandOptions? Weekly = null)
 {
-    public static CliParseResult Help() => new(true, null, null, null, new ReportOutputOptions(), null, null);
-    public static CliParseResult Fail(string error) => new(false, null, null, null, new ReportOutputOptions(), error, null);
+    public static CliParseResult Help() => new(true, null, null, null, new ReportOutputOptions(), null, null, null);
+    public static CliParseResult Fail(string error) => new(false, null, null, null, new ReportOutputOptions(), error, null, null);
     public static CliParseResult ForFocused(FocusedCommandOptions options, ReportOutputOptions output) =>
-        new(false, options, null, null, output, null, null);
+        new(false, options, null, null, output, null, null, null);
     public static CliParseResult ForStandard(StandardCommandOptions options, ReportOutputOptions output) =>
-        new(false, null, options, null, output, null, null);
+        new(false, null, options, null, output, null, null, null);
     public static CliParseResult ForFull(FullCommandOptions options, ReportOutputOptions output) =>
-        new(false, null, null, options, output, null, null);
+        new(false, null, null, options, output, null, null, null);
     public static CliParseResult ForMutation(MutationCommandOptions options, ReportOutputOptions output) =>
-        new(false, null, null, null, output, null, options);
+        new(false, null, null, null, output, null, options, null);
+    public static CliParseResult ForWeekly(WeeklyCommandOptions options, ReportOutputOptions output) =>
+        new(false, null, null, null, output, null, null, options);
 }
 
 public static class CliOptions
@@ -69,7 +84,7 @@ public static class CliOptions
     public static CliParseResult Parse(string[] args)
     {
         if (args.Length == 0)
-            return CliParseResult.Fail("Missing mode. Available modes: focused, standard, full, mutation. Run with --help for usage.");
+            return CliParseResult.Fail("Missing mode. Available modes: focused, standard, full, mutation, weekly. Run with --help for usage.");
 
         if (args.Any(IsHelpFlag))
             return CliParseResult.Help();
@@ -87,7 +102,10 @@ public static class CliOptions
         if (mode.Equals("mutation", StringComparison.OrdinalIgnoreCase))
             return ParseMutation(args.AsSpan(1));
 
-        return CliParseResult.Fail($"Unknown mode '{mode}'. Available modes: focused, standard, full, mutation.");
+        if (mode.Equals("weekly", StringComparison.OrdinalIgnoreCase))
+            return ParseWeekly(args.AsSpan(1));
+
+        return CliParseResult.Fail($"Unknown mode '{mode}'. Available modes: focused, standard, full, mutation, weekly.");
     }
 
     public static string UsageText => """
@@ -98,12 +116,14 @@ public static class CliOptions
           dotnet run --project tools/Aion.Verify -- standard [options]
           dotnet run --project tools/Aion.Verify -- full [options]
           dotnet run --project tools/Aion.Verify -- mutation [options]
+          dotnet run --project tools/Aion.Verify -- weekly [options]
 
         Available modes:
           focused    Run a fresh incremental Release build and filtered VSTest run for one test project.
           standard   Diff-aware verification for changed files, dependent packages, parity, and scoped checks.
           full       Reproduce the complete CI verification locally, independent of the git diff.
           mutation   Advisory scoped mutation testing (Mutato 0.9.15 + Stryker.NET 5.2.0) against an isolated clean Release baseline.
+          weekly     Advisory rotated weekly Core verification with expanded bounded FsCheck samples and isolated mutation cross-checks.
 
         Common output options (all modes):
           --format <console|json>   Optional. Primary stdout report format (default: console).
@@ -141,6 +161,14 @@ public static class CliOptions
           --known-failure <name>        Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
           --mutation-output <dir>       Optional. Unified artifact directory for baseline TRX/logs and Mutato/Stryker logs, JSON, and HTML reports.
           --mutation-timeout <seconds>  Optional. Per-invocation mutation tool timeout in seconds (default: 180).
+
+        Weekly options:
+          --rotation-slot <name|index>  Optional. Override ISO-week rotation slot (0=storage-window, 1=storage-arithmetic, 2=aggregation-geometry, 3=series-generation).
+          --fscheck-samples <count>     Optional. Expanded bounded FsCheck history-pair sample count (default: 500, range: 1..10000).
+          --fscheck-seed <seed,gamma>   Optional. Replay seed '<seed>,<gamma>' or '<seed>,<gamma>,<size>' for deterministic FsCheck runs.
+          --known-failure <name>        Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
+          --mutation-output <dir>       Optional. Unified artifact directory for baseline TRX/logs, FsCheck TRX/logs, and Mutato/Stryker reports.
+          --mutation-timeout <seconds>  Optional. Per-invocation tool timeout in seconds (default: 180).
         """;
 
     private static CliParseResult ParseStandard(ReadOnlySpan<string> args)
@@ -409,6 +437,109 @@ public static class CliOptions
             new MutationCommandOptions(
                 BaseRef: baseRef,
                 Targets: targets,
+                RepositoryRoot: string.IsNullOrWhiteSpace(repoRoot) ? null : repoRoot.Trim(),
+                KnownFailures: knownFailures,
+                MutationOutputDirectory: mutationOutputDir,
+                MutationTimeoutSeconds: mutationTimeoutSeconds),
+            new ReportOutputOptions(outputFormat, jsonPath, summaryPath));
+    }
+
+    private static CliParseResult ParseWeekly(ReadOnlySpan<string> args)
+    {
+        string? rotationSlot = null;
+        var fsCheckSamples = FsCheckHelper.DefaultWeeklySampleCount;
+        string? fsCheckSeed = null;
+        string? repoRoot = null;
+        var knownFailures = new List<string>();
+        string? mutationOutputDir = null;
+        int? mutationTimeoutSeconds = null;
+        var outputFormat = ReportOutputFormat.Console;
+        var explicitFormat = false;
+        string? jsonPath = null;
+        string? summaryPath = null;
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            var token = args[i];
+            if (TryReadOutputOption(token, args, ref i, ref outputFormat, ref explicitFormat, ref jsonPath, ref summaryPath, out var outputError))
+            {
+                if (outputError is not null)
+                    return CliParseResult.Fail(outputError);
+                continue;
+            }
+
+            if (TryReadMutationOption(token, args, ref i, ref mutationOutputDir, ref mutationTimeoutSeconds, out var mutationError))
+            {
+                if (mutationError is not null)
+                    return CliParseResult.Fail(mutationError);
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--rotation-slot", out var slotValue, out var slotError))
+            {
+                if (slotError is not null)
+                    return CliParseResult.Fail(slotError);
+                if (string.IsNullOrWhiteSpace(slotValue))
+                    return CliParseResult.Fail("Option '--rotation-slot' requires a non-empty slot name or index.");
+                rotationSlot = slotValue.Trim();
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--fscheck-samples", out var samplesValue, out var samplesError))
+            {
+                if (samplesError is not null)
+                    return CliParseResult.Fail(samplesError);
+                if (!int.TryParse(samplesValue?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedSamples) ||
+                    parsedSamples < FsCheckHelper.MinSampleCount ||
+                    parsedSamples > FsCheckHelper.MaxSampleCount)
+                {
+                    return CliParseResult.Fail(
+                        $"Option '--fscheck-samples' requires an integer between {FsCheckHelper.MinSampleCount} and {FsCheckHelper.MaxSampleCount}.");
+                }
+
+                fsCheckSamples = parsedSamples;
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--fscheck-seed", out var seedValue, out var seedError))
+            {
+                if (seedError is not null)
+                    return CliParseResult.Fail(seedError);
+                if (!FsCheckHelper.TryNormalizeSeed(seedValue, out var normalizedSeed, out var normalizeError))
+                    return CliParseResult.Fail($"Option '--fscheck-seed': {normalizeError}");
+                fsCheckSeed = normalizedSeed;
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--repo", out var repoValue, out var repoError))
+            {
+                if (repoError is not null)
+                    return CliParseResult.Fail(repoError);
+                repoRoot = repoValue;
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--known-failure", out var knownValue, out var knownError))
+            {
+                if (knownError is not null)
+                    return CliParseResult.Fail(knownError);
+                if (string.IsNullOrWhiteSpace(knownValue))
+                    return CliParseResult.Fail("Option '--known-failure' requires a non-empty test name or pattern.");
+                knownFailures.Add(knownValue.Trim());
+                continue;
+            }
+
+            return CliParseResult.Fail($"Unknown option '{token}' for mode 'weekly'. Run with --help for usage.");
+        }
+
+        if (!explicitFormat && string.Equals(jsonPath, "-", StringComparison.Ordinal))
+            outputFormat = ReportOutputFormat.Json;
+
+        return CliParseResult.ForWeekly(
+            new WeeklyCommandOptions(
+                RotationSlot: rotationSlot,
+                FsCheckSamples: fsCheckSamples,
+                FsCheckSeed: fsCheckSeed,
                 RepositoryRoot: string.IsNullOrWhiteSpace(repoRoot) ? null : repoRoot.Trim(),
                 KnownFailures: knownFailures,
                 MutationOutputDirectory: mutationOutputDir,

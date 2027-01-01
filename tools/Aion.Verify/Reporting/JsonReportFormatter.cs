@@ -56,7 +56,9 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
                 Broadened: report.Selection.Broadened,
                 SelectedChecks: (report.Selection.SelectedChecks ?? [])
                     .Select(s => new JsonSelectedCheck(s.CheckName, s.Reason, s.TriggeredBy))
-                    .ToArray()),
+                    .ToArray(),
+                RotationSlot: report.Selection.RotationSlot,
+                RotationWeek: report.Selection.RotationWeek),
             Counts: new JsonAggregateCounts(
                 Discovered: totals.Discovered,
                 Passed: totals.Passed,
@@ -113,7 +115,8 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
                                 MissingIdentities: c.Mutation.Discovery.MissingIdentities,
                                 ExtraIdentities: c.Mutation.Discovery.ExtraIdentities,
                                 Matched: c.Mutation.Discovery.Matched))
-                    : c.StrykerMutation)).ToArray(),
+                    : c.StrykerMutation,
+                PropertyCheck: c.PropertyCheck)).ToArray(),
             UnresolvedChecks: unresolved.Select(u => new JsonUnresolvedCheck(
                 Name: u.Name,
                 Outcome: u.Outcome.ToDisplayString(),
@@ -161,7 +164,9 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
         IReadOnlyList<string> ExplicitTargets,
         IReadOnlyList<string> UnmappedFiles,
         bool Broadened,
-        IReadOnlyList<JsonSelectedCheck> SelectedChecks);
+        IReadOnlyList<JsonSelectedCheck> SelectedChecks,
+        string? RotationSlot,
+        string? RotationWeek);
 
     private sealed record JsonSelectedCheck(
         string CheckName,
@@ -187,7 +192,8 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
         string? Summary,
         IReadOnlyList<string> Details,
         IReadOnlyList<string> KnownFailures,
-        object? Mutation);
+        object? Mutation,
+        PropertyCheckData? PropertyCheck);
 
     private sealed record JsonMutationMetrics(
         int Killed,
