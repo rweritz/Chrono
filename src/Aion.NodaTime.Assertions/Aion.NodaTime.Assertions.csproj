@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <PackageId>Aion.NodaTime.Assertions</PackageId>
-        <Version>0.1.0</Version>
+        <Version>0.2.0</Version>
         <Authors>rweritz</Authors>
         <Description>Static and FluentAssertions-style Aion time-series assertions using NodaTime instants.</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -15,9 +15,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Aion.Assertions\Aion.Assertions.csproj" />
-        <ProjectReference Include="..\Aion.NodaTime\Aion.NodaTime.csproj" />
-        <None Update="README.md" Pack="true" PackagePath="\" />
+        <ProjectReference Include="..\Aion.Assertions\Aion.Assertions.csproj"/>
+        <ProjectReference Include="..\Aion.NodaTime\Aion.NodaTime.csproj"/>
+        <None Update="README.md" Pack="true" PackagePath="\"/>
     </ItemGroup>
 
 </Project>

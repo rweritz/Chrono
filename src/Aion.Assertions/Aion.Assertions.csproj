@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <PackageId>Aion.Assertions</PackageId>
-        <Version>0.1.0</Version>
+        <Version>0.2.0</Version>
         <Authors>rweritz</Authors>
         <Description>Aion time-series assertions for static and FluentAssertions-based tests.</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -15,15 +15,15 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="FluentAssertions" />
+        <PackageReference Include="FluentAssertions"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Aion\Aion.csproj" />
+        <ProjectReference Include="..\Aion\Aion.csproj"/>
     </ItemGroup>
 
     <ItemGroup>
-        <None Include="README.md" Pack="true" PackagePath="\" />
+        <None Include="README.md" Pack="true" PackagePath="\"/>
     </ItemGroup>
 
 </Project>

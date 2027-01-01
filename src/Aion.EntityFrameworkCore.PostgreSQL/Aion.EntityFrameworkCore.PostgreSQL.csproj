@@ -2,7 +2,7 @@
     <PropertyGroup>
         <RootNamespace>Aion.EntityFrameworkCore.PostgreSQL</RootNamespace>
         <PackageId>Aion.EntityFrameworkCore.PostgreSQL</PackageId>
-        <Version>0.1.0</Version>
+        <Version>0.2.0</Version>
         <Authors>rweritz</Authors>
         <Description>Store Aion time series in PostgreSQL through a consumer's EF Core context.</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -14,10 +14,10 @@
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="..\Aion\Aion.csproj" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
-        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
-        <None Update="README.md" Pack="true" PackagePath="\" />
+        <ProjectReference Include="..\Aion\Aion.csproj"/>
+        <PackageReference Include="Microsoft.EntityFrameworkCore"/>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational"/>
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL"/>
+        <None Update="README.md" Pack="true" PackagePath="\"/>
     </ItemGroup>
 </Project>
