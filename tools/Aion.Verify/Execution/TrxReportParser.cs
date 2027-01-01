@@ -23,7 +23,7 @@ public sealed record TrxDiscoverySummary(
 
 public static class TrxReportParser
 {
-    private static readonly XNamespace TrxNamespace = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
+    private static readonly XNamespace _trxNamespace = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
 
     public static TrxParseResult ParseFile(string path)
     {
@@ -53,8 +53,8 @@ public static class TrxReportParser
 
         var root = document.Root ?? throw new FormatException("TRX document has no root element.");
         var ns = root.Name.Namespace == XNamespace.None ? XNamespace.None : root.Name.Namespace;
-        if (ns == XNamespace.None && root.Descendants(TrxNamespace + "Counters").Any())
-            ns = TrxNamespace;
+        if (ns == XNamespace.None && root.Descendants(_trxNamespace + "Counters").Any())
+            ns = _trxNamespace;
 
         var counters = root.Element(ns + "ResultSummary")?.Element(ns + "Counters")
             ?? throw new FormatException("TRX document is missing ResultSummary/Counters.");
@@ -102,8 +102,8 @@ public static class TrxReportParser
 
         var root = document.Root ?? throw new FormatException("TRX document has no root element.");
         var ns = root.Name.Namespace == XNamespace.None ? XNamespace.None : root.Name.Namespace;
-        if (ns == XNamespace.None && root.Descendants(TrxNamespace + "Counters").Any())
-            ns = TrxNamespace;
+        if (ns == XNamespace.None && root.Descendants(_trxNamespace + "Counters").Any())
+            ns = _trxNamespace;
 
         var summary = root.Element(ns + "ResultSummary");
         var counters = summary?.Element(ns + "Counters")

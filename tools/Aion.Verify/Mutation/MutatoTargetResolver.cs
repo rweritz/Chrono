@@ -24,25 +24,42 @@ public static partial class MutatoTargetResolver
     private const string NumericSpanAddMissingOperator =
         "src/Aion/Internal/Operations/NumericSpanOperations.cs:16-17 AddOperator<T> generic scalar/vector '+' operators are not mutated by Mutato 0.9.15.";
 
-    [GeneratedRegex(@"^(?<path>.+?):(?<start>\d+)(?:-(?<end>\d+))?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<start>\d+)(?:-(?<end>\d+))?$", RegexOptions.CultureInvariant)]
     private static partial Regex LineRangeSuffixRegex();
 
     public static (string Path, LineRange? Range) SplitLineRange(string rawTarget)
     {
-        var normalized = GitChangeCollector.NormalizeRepoPath(rawTarget);
-        var match = LineRangeSuffixRegex().Match(normalized);
-        if (!match.Success)
-            return (normalized, null);
+        var (path, range, _) = SplitTarget(rawTarget);
+        return (path, range);
+    }
 
-        var path = match.Groups["path"].Value;
-        var start = int.Parse(match.Groups["start"].Value, System.Globalization.CultureInfo.InvariantCulture);
-        var end = match.Groups["end"].Success
-            ? int.Parse(match.Groups["end"].Value, System.Globalization.CultureInfo.InvariantCulture)
-            : start;
-        if (end < start)
-            (start, end) = (end, start);
+    public static (string Path, LineRange? Range, string? SymbolFilter) SplitTarget(string rawTarget)
+    {
+        var trimmed = rawTarget.Trim();
+        var searchStart = trimmed.Length >= 2 && trimmed[1] == ':' ? 2 : 0;
+        var colonIndex = trimmed.IndexOf(':', searchStart);
+        if (colonIndex <= searchStart)
+            return (GitChangeCollector.NormalizeRepoPath(trimmed), null, null);
 
-        return (path, new LineRange(start, end));
+        var path = GitChangeCollector.NormalizeRepoPath(trimmed[..colonIndex]);
+        var suffix = trimmed[(colonIndex + 1)..].Trim();
+        if (suffix.Length == 0)
+            return (path, null, null);
+
+        var match = LineRangeSuffixRegex().Match(suffix);
+        if (match.Success)
+        {
+            var start = int.Parse(match.Groups["start"].Value, System.Globalization.CultureInfo.InvariantCulture);
+            var end = match.Groups["end"].Success
+                ? int.Parse(match.Groups["end"].Value, System.Globalization.CultureInfo.InvariantCulture)
+                : start;
+            if (end < start)
+                (start, end) = (end, start);
+
+            return (path, new LineRange(start, end), null);
+        }
+
+        return (path, null, suffix);
     }
 
     public static MutatoTargetSelection Resolve(
@@ -81,13 +98,20 @@ public static partial class MutatoTargetResolver
             if (string.IsNullOrWhiteSpace(rawCandidate))
                 continue;
 
-            var (basePath, explicitRange) = SplitLineRange(rawCandidate);
+            var (basePath, explicitRange, symbolFilter) = SplitTarget(rawCandidate);
             if (!IsEligibleCoreSourceFile(basePath))
                 continue;
 
             if (explicitRange is LineRange range)
             {
                 AddFilter(basePath, range);
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(symbolFilter))
+            {
+                var symbolRange = TryFindTypeDeclarationLineRange(repoRoot, basePath, symbolFilter);
+                AddFilter(basePath, symbolRange);
                 continue;
             }
 
@@ -233,6 +257,69 @@ public static partial class MutatoTargetResolver
         }
 
         return merged;
+    }
+
+    private static LineRange? TryFindTypeDeclarationLineRange(string repoRoot, string repoRelativePath, string symbolFilter)
+    {
+        var fullPath = Path.Combine(repoRoot, repoRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        if (!File.Exists(fullPath))
+            return null;
+
+        string[] lines;
+        try
+        {
+            lines = File.ReadAllLines(fullPath);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        var bareSymbol = symbolFilter.Trim();
+        var genericIndex = bareSymbol.IndexOf('<');
+        if (genericIndex > 0)
+            bareSymbol = bareSymbol[..genericIndex].Trim();
+
+        if (bareSymbol.Length == 0)
+            return null;
+
+        var pattern = $@"\b(?:struct|class|record|interface)\s+{Regex.Escape(bareSymbol)}(?:\s*<[^>]+>)?\b";
+        var regex = new Regex(pattern, RegexOptions.CultureInvariant);
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (!regex.IsMatch(lines[i]))
+                continue;
+
+            var startLine = i + 1;
+            var depth = 0;
+            var opened = false;
+            for (var j = i; j < lines.Length; j++)
+            {
+                foreach (var ch in lines[j])
+                {
+                    if (ch == '{')
+                    {
+                        depth++;
+                        opened = true;
+                    }
+                    else if (ch == '}' && opened)
+                    {
+                        depth--;
+                        if (depth == 0)
+                            return new LineRange(startLine, j + 1);
+                    }
+                }
+            }
+
+            return new LineRange(startLine, startLine);
+        }
+
+        return null;
     }
 
     private static bool IsEligibleCoreSourceFile(string path) =>

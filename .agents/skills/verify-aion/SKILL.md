@@ -14,7 +14,7 @@ Verify changes in `Aion` using `tools/Aion.Verify` and report exact evidence wit
     --project tests/Aion.Test/Aion.Test.csproj \
     --filter "FullyQualifiedName~<TestMethodName>"
   ```
-- **Before completing implementation (`standard`)**: Required before wrapping up implementation work. Computes impact from a verified Git merge base (`origin/main` / `main`, or explicit `--base <ref>`) plus committed, staged, unstaged, and untracked files.
+- **Before completing implementation (`standard`)**: Required before wrapping up implementation work. Computes impact from a verified Git merge base (`origin/main` / `main`, or explicit `--base <ref>`) plus committed, staged, unstaged, and untracked files, runs impacted solution checks and ADR 0006 parity, and runs scoped isolated `mutation:mutato` and `mutation:stryker` cross-checks for changed or targeted Core code.
   ```bash
   dotnet build tools/Aion.Verify/Aion.Verify.csproj -c Release
   dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard
@@ -22,6 +22,14 @@ Verify changes in `Aion` using `tools/Aion.Verify` and report exact evidence wit
 - **Full local CI reproduction (`full`)**: Use when you need complete CI verification independent of the Git diff (for example release prep or cross-cutting refactors).
   ```bash
   dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll full
+  ```
+- **Advisory mutation (`mutation`)**: Standalone diff-scoped or `--target`-scoped isolated Mutato `0.9.15` + Stryker.NET `5.2.0` pipeline with Markdown summary output (matches `.github/workflows/mutation-advisory.yml`).
+  ```bash
+  dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll mutation --base origin/main
+  ```
+- **Weekly rotation (`weekly`)**: Deterministic 4-slice advisory rotation running expanded bounded FsCheck property samples and isolated mutation checks (matches `.github/workflows/weekly-verification.yml`).
+  ```bash
+  dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll weekly
   ```
 
 ## 2. Handle special cases explicitly
@@ -43,8 +51,8 @@ Always report the exact command run, revision and merge base, selected scope, ag
 - **`FAIL`**: Fix before completing work, or report the exact failing test/build error if pre-existing and out of scope (never re-label as pass).
 - **`BLOCKED`**: Name the missing local prerequisite (for example `lake` for Lean, `AION_TEST_POSTGRES` / `AION_POSTGRES` for PostgreSQL, `bash`, or release tags) and note that CI remains authoritative for that check.
 - **`INCOMPLETE`**: Never treat as passing. Resolve unverified merge base (`--base <ref>`), empty diff (`--target <path>` or `full`), or skipped/unparsed test evidence.
-- **`REVIEW`**: Report advisory findings (such as mutation survivors once integrated) for human judgment.
-- **`NOT RUN`**: Disclose checks that were not executed (for example `mutation:mutato` / `mutation:stryker` while pending integration).
+- **`REVIEW`**: Report advisory findings (such as surviving or uncovered mutations from `mutation:mutato` or `mutation:stryker`) for human judgment.
+- **`NOT RUN`**: Disclose checks that were not executed because their scope was empty (for example `mutation:mutato` or `mutation:stryker` when no Core or generic arithmetic files were in scope).
 
 ## 4. Guardrails
 

@@ -376,7 +376,7 @@ public class MutatoCheckRunnerTest
         checks[0].Outcome.Should().Be(CheckOutcome.Pass);
         checks[0].Mutation!.MissingOperators.Should().Contain(m => m.Contains("AddOperator"));
         checks[1].Outcome.Should().Be(CheckOutcome.NotRun);
-        checks[1].Summary.Should().Contain("#177");
+        checks[1].Summary.Should().Contain("Stryker.NET");
     }
 
     [Fact]

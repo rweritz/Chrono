@@ -46,8 +46,7 @@ public sealed class VerifyApplication(
             processRunner,
             environmentProbe,
             hostEnvironment,
-            mutationProvider,
-            gitChangeCollector);
+            mutationProvider);
         var advisoryMutationRunner = new AdvisoryMutationRunner(
             processRunner,
             environmentProbe,
@@ -99,18 +98,9 @@ public sealed class VerifyApplication(
             }
 
             var weeklyOptions = parsed.Weekly;
-            var weeklyRepoRoot = ResolveRepositoryRoot(weeklyOptions.RepositoryRoot);
-            if (!Directory.Exists(weeklyRepoRoot))
-            {
-                await stderr.WriteLineAsync($"Error: Repository root '{weeklyRepoRoot}' does not exist.");
+            var weeklyRepoRoot = await TryResolveRepositoryRootAsync(weeklyOptions.RepositoryRoot, requireSolutionFile: true, stderr);
+            if (weeklyRepoRoot is null)
                 return 2;
-            }
-
-            if (!File.Exists(Path.Combine(weeklyRepoRoot, "Aion.slnx")))
-            {
-                await stderr.WriteLineAsync($"Error: Repository root '{weeklyRepoRoot}' does not contain Aion.slnx.");
-                return 2;
-            }
 
             report = await _weeklyVerificationRunner.RunAsync(
                 new WeeklyVerificationRequest(
@@ -134,18 +124,9 @@ public sealed class VerifyApplication(
             }
 
             var mutOptions = parsed.Mutation;
-            var mutRepoRoot = ResolveRepositoryRoot(mutOptions.RepositoryRoot);
-            if (!Directory.Exists(mutRepoRoot))
-            {
-                await stderr.WriteLineAsync($"Error: Repository root '{mutRepoRoot}' does not exist.");
+            var mutRepoRoot = await TryResolveRepositoryRootAsync(mutOptions.RepositoryRoot, requireSolutionFile: true, stderr);
+            if (mutRepoRoot is null)
                 return 2;
-            }
-
-            if (!File.Exists(Path.Combine(mutRepoRoot, "Aion.slnx")))
-            {
-                await stderr.WriteLineAsync($"Error: Repository root '{mutRepoRoot}' does not contain Aion.slnx.");
-                return 2;
-            }
 
             report = await _advisoryMutationRunner.RunAsync(
                 new AdvisoryMutationRequest(
@@ -162,18 +143,9 @@ public sealed class VerifyApplication(
         else if (parsed.Full is not null)
         {
             var fullOptions = parsed.Full;
-            var fullRepoRoot = ResolveRepositoryRoot(fullOptions.RepositoryRoot);
-            if (!Directory.Exists(fullRepoRoot))
-            {
-                await stderr.WriteLineAsync($"Error: Repository root '{fullRepoRoot}' does not exist.");
+            var fullRepoRoot = await TryResolveRepositoryRootAsync(fullOptions.RepositoryRoot, requireSolutionFile: true, stderr);
+            if (fullRepoRoot is null)
                 return 2;
-            }
-
-            if (!File.Exists(Path.Combine(fullRepoRoot, "Aion.slnx")))
-            {
-                await stderr.WriteLineAsync($"Error: Repository root '{fullRepoRoot}' does not contain Aion.slnx.");
-                return 2;
-            }
 
             report = await _fullRunner.RunAsync(
                 new FullVerificationRequest(
@@ -190,18 +162,9 @@ public sealed class VerifyApplication(
         else if (parsed.Standard is not null)
         {
             var stdOptions = parsed.Standard;
-            var stdRepoRoot = ResolveRepositoryRoot(stdOptions.RepositoryRoot);
-            if (!Directory.Exists(stdRepoRoot))
-            {
-                await stderr.WriteLineAsync($"Error: Repository root '{stdRepoRoot}' does not exist.");
+            var stdRepoRoot = await TryResolveRepositoryRootAsync(stdOptions.RepositoryRoot, requireSolutionFile: true, stderr);
+            if (stdRepoRoot is null)
                 return 2;
-            }
-
-            if (!File.Exists(Path.Combine(stdRepoRoot, "Aion.slnx")))
-            {
-                await stderr.WriteLineAsync($"Error: Repository root '{stdRepoRoot}' does not contain Aion.slnx.");
-                return 2;
-            }
 
             report = await _standardRunner.RunAsync(
                 new StandardVerificationRequest(
@@ -220,12 +183,9 @@ public sealed class VerifyApplication(
         else
         {
             var options = parsed.Focused!;
-            var repoRoot = ResolveRepositoryRoot(options.RepositoryRoot);
-            if (!Directory.Exists(repoRoot))
-            {
-                await stderr.WriteLineAsync($"Error: Repository root '{repoRoot}' does not exist.");
+            var repoRoot = await TryResolveRepositoryRootAsync(options.RepositoryRoot, requireSolutionFile: false, stderr);
+            if (repoRoot is null)
                 return 2;
-            }
 
             var projectFullPath = Path.IsPathRooted(options.ProjectPath)
                 ? Path.GetFullPath(options.ProjectPath)
@@ -300,6 +260,27 @@ public sealed class VerifyApplication(
         {
             await stdout.WriteAsync(_consoleFormatter.Format(report));
         }
+    }
+
+    private static async Task<string?> TryResolveRepositoryRootAsync(
+        string? explicitRoot,
+        bool requireSolutionFile,
+        TextWriter stderr)
+    {
+        var repoRoot = ResolveRepositoryRoot(explicitRoot);
+        if (!Directory.Exists(repoRoot))
+        {
+            await stderr.WriteLineAsync($"Error: Repository root '{repoRoot}' does not exist.");
+            return null;
+        }
+
+        if (requireSolutionFile && !File.Exists(Path.Combine(repoRoot, "Aion.slnx")))
+        {
+            await stderr.WriteLineAsync($"Error: Repository root '{repoRoot}' does not contain Aion.slnx.");
+            return null;
+        }
+
+        return repoRoot;
     }
 
     private static string ResolveRepositoryRoot(string? explicitRoot)

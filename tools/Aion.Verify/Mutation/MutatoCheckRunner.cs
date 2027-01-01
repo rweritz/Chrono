@@ -12,34 +12,6 @@ public sealed class MutatoCheckRunner(IProcessRunner processRunner, int maxWorke
     public const int DefaultMaxWorkers = 2;
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(3);
 
-    private static readonly string[] StagedRootFiles =
-    [
-        "Directory.Build.props",
-        "Directory.Packages.props",
-        "global.json",
-        ".editorconfig"
-    ];
-
-    private static readonly string[] StagedDirectories =
-    [
-        ".config",
-        "src/Aion",
-        "src/Aion.Assertions",
-        "tests/Aion.Test",
-        "tests/Shared",
-        "verification/vectors"
-    ];
-
-    private static readonly HashSet<string> ExcludedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "bin",
-        "obj",
-        ".mutato",
-        "TestResults",
-        "artifacts",
-        ".git"
-    };
-
     private readonly IProcessRunner _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
     private readonly int _workers = Math.Clamp(maxWorkers, 1, DefaultMaxWorkers);
 
@@ -58,9 +30,25 @@ public sealed class MutatoCheckRunner(IProcessRunner processRunner, int maxWorke
         ArgumentNullException.ThrowIfNull(request);
 
         const string checkName = "mutation:mutato";
-        var description = request.IsAdvisoryFullMode
+        var description = request.IsFullMode
             ? "Advisory isolated Mutato 0.9.15 Core mutation check (full mode)"
             : "Isolated Mutato 0.9.15 Core mutation check";
+
+        if (!request.BuildPassed)
+        {
+            return new CheckResult(
+                Name: checkName,
+                Description: description,
+                Outcome: CheckOutcome.Blocked,
+                Elapsed: TimeSpan.Zero,
+                Command: null,
+                Counts: null,
+                Summary: "Blocked: mutation checks do not run against a failed or stale build.",
+                Details: ["Fix the clean Release build failure before running Mutato mutation checks."],
+                SelectionReason: request.IsFullMode
+                    ? "Full mode Core mutation check."
+                    : "Core production code or explicit target in scope.");
+        }
 
         var repoRoot = Path.GetFullPath(request.RepositoryRoot);
         var candidatePaths = BuildCandidatePaths(request);
@@ -183,7 +171,7 @@ public sealed class MutatoCheckRunner(IProcessRunner processRunner, int maxWorke
 
         try
         {
-            StageIsolatedWorkspace(repoRoot, stageDir);
+            IsolatedWorkspaceStager.StageCoreWorkspace(repoRoot, stageDir);
 
             var mutatoArgs = new List<string>
             {
@@ -379,7 +367,7 @@ public sealed class MutatoCheckRunner(IProcessRunner processRunner, int maxWorke
         }
         finally
         {
-            TryDeleteDirectory(stageDir);
+            IsolatedWorkspaceStager.TryDeleteDirectory(stageDir);
         }
     }
 
@@ -575,7 +563,7 @@ public sealed class MutatoCheckRunner(IProcessRunner processRunner, int maxWorke
         }
         finally
         {
-            TryDeleteDirectory(trxFullDir);
+            IsolatedWorkspaceStager.TryDeleteDirectory(trxFullDir);
         }
     }
 
@@ -679,11 +667,11 @@ public sealed class MutatoCheckRunner(IProcessRunner processRunner, int maxWorke
 
     private static string BuildSelectionReason(MutationCheckRequest request, MutatoTargetSelection selection)
     {
-        if (request.IsAdvisoryFullMode)
+        if (request.IsFullMode)
         {
             return selection.MutatoFileFilters.Count == 0
-                ? "Advisory full-mode Mutato check: no Core diff or --target specified."
-                : $"Advisory full-mode Mutato check on Core targets: {string.Join(", ", selection.MutatoFileFilters)}.";
+                ? "Advisory full-mode Mutato check: no --target specified (full mode is diff-independent)."
+                : $"Advisory full-mode Mutato check on explicit Core target(s): {string.Join(", ", selection.MutatoFileFilters)}.";
         }
 
         if (request.ExplicitTargets.Count > 0)
@@ -693,48 +681,6 @@ public sealed class MutatoCheckRunner(IProcessRunner processRunner, int maxWorke
             return $"Core production code changed; isolated Mutato verification selected: {string.Join(", ", selection.MutatoFileFilters)}.";
 
         return "No Core C# targets in scope for Mutato.";
-    }
-
-    private static void StageIsolatedWorkspace(string repoRoot, string stageDir)
-    {
-        Directory.CreateDirectory(stageDir);
-
-        foreach (var file in StagedRootFiles)
-        {
-            var source = Path.Combine(repoRoot, file);
-            if (File.Exists(source))
-                File.Copy(source, Path.Combine(stageDir, file), overwrite: true);
-        }
-
-        foreach (var relDir in StagedDirectories)
-        {
-            var sourceDir = Path.Combine(repoRoot, relDir.Replace('/', Path.DirectorySeparatorChar));
-            if (!Directory.Exists(sourceDir))
-                continue;
-
-            var destDir = Path.Combine(stageDir, relDir.Replace('/', Path.DirectorySeparatorChar));
-            CopyDirectoryFiltered(sourceDir, destDir);
-        }
-    }
-
-    private static void CopyDirectoryFiltered(string sourceDir, string destDir)
-    {
-        Directory.CreateDirectory(destDir);
-
-        foreach (var filePath in Directory.EnumerateFiles(sourceDir))
-        {
-            var fileName = Path.GetFileName(filePath);
-            File.Copy(filePath, Path.Combine(destDir, fileName), overwrite: true);
-        }
-
-        foreach (var subDir in Directory.EnumerateDirectories(sourceDir))
-        {
-            var dirName = Path.GetFileName(subDir);
-            if (ExcludedDirectoryNames.Contains(dirName))
-                continue;
-
-            CopyDirectoryFiltered(subDir, Path.Combine(destDir, dirName));
-        }
     }
 
     private static IReadOnlyList<string> CollectExistingArtifacts(string repoRoot, params string[] candidatePaths)
@@ -774,19 +720,6 @@ public sealed class MutatoCheckRunner(IProcessRunner processRunner, int maxWorke
             .Where(line => line.Length > 0)
             .TakeLast(15)
             .ToArray();
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch
-        {
-            // Best-effort cleanup of disposable staging directory.
-        }
-    }
 }
 
 public sealed class CompositeMutationCheckProvider(
@@ -802,7 +735,7 @@ public sealed class CompositeMutationCheckProvider(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var isFullMode = request.IsAdvisoryFullMode || request.IsFullMode;
+        var isFullMode = request.IsFullMode;
         var hasAnyScope = request.CoreChanged ||
             request.ChangedProductionFiles.Count > 0 ||
             request.ExplicitTargets.Count > 0 ||
@@ -810,6 +743,45 @@ public sealed class CompositeMutationCheckProvider(
 
         if (!hasAnyScope && !isFullMode)
             return [];
+
+        if (!request.BuildPassed)
+        {
+            var blockedChecks = new List<CheckResult>
+            {
+                new(
+                    Name: "mutation:mutato",
+                    Description: isFullMode
+                        ? "Advisory isolated Mutato 0.9.15 Core mutation check (full mode)"
+                        : "Isolated Mutato 0.9.15 Core mutation check",
+                    Outcome: CheckOutcome.Blocked,
+                    Elapsed: TimeSpan.Zero,
+                    Command: null,
+                    Counts: null,
+                    Summary: "Blocked: mutation checks do not run against a failed or stale build.",
+                    Details: ["Clean Release build failed; Mutato was not invoked to avoid evaluating a failed or stale build."],
+                    SelectionReason: isFullMode
+                        ? "Full mode Core mutation check."
+                        : "Core production code or explicit target in scope.")
+            };
+
+            if (isFullMode || request.GenericArithmeticChanged)
+            {
+                blockedChecks.Add(new CheckResult(
+                    Name: "mutation:stryker",
+                    Description: "Advisory Stryker.NET 5.2.0 generic arithmetic cross-check",
+                    Outcome: CheckOutcome.Blocked,
+                    Elapsed: TimeSpan.Zero,
+                    Command: null,
+                    Counts: null,
+                    Summary: "Blocked: mutation checks do not run against a failed or stale build.",
+                    Details: ["Clean Release build failed; Stryker.NET was not invoked to avoid evaluating a failed or stale build."],
+                    SelectionReason: isFullMode
+                        ? "Full mode advisory generic arithmetic cross-check."
+                        : "Generic arithmetic operator or delegating wrapper changed."));
+            }
+
+            return blockedChecks;
+        }
 
         var checks = new List<CheckResult>
         {
@@ -820,80 +792,48 @@ public sealed class CompositeMutationCheckProvider(
         {
             if (isFullMode)
             {
-                if (!request.BuildPassed)
-                {
-                    checks.Add(new CheckResult(
-                        Name: "mutation:stryker",
-                        Description: "Advisory Stryker.NET 5.2.0 generic arithmetic cross-check",
-                        Outcome: CheckOutcome.Skipped,
-                        Elapsed: TimeSpan.Zero,
-                        Command: null,
-                        Counts: null,
-                        Summary: "Skipped advisory Stryker.NET cross-check because solution build failed.",
-                        Details: [],
-                        SelectionReason: "Full mode advisory generic arithmetic cross-check."));
-                }
-                else
-                {
-                    checks.Add(await _strykerRunner.RunAsync(
-                        new StrykerArithmeticRequest(
-                            RepositoryRoot: request.RepositoryRoot,
-                            CandidatePaths: [],
-                            IncludeAllOperators: true,
-                            SelectionReason: "Full mode advisory generic arithmetic cross-check across all NumericSpanOperations operators.",
-                            OutputDirectory: string.IsNullOrWhiteSpace(request.OutputDirectory) ? null : Path.Combine(request.OutputDirectory, "stryker"),
-                            Timeout: request.Timeout),
-                        cancellationToken));
-                }
+                checks.Add(await _strykerRunner.RunAsync(
+                    new StrykerArithmeticRequest(
+                        RepositoryRoot: request.RepositoryRoot,
+                        CandidatePaths: [],
+                        IncludeAllOperators: true,
+                        SelectionReason: "Full mode advisory generic arithmetic cross-check across all NumericSpanOperations operators.",
+                        OutputDirectory: string.IsNullOrWhiteSpace(request.OutputDirectory) ? null : Path.Combine(request.OutputDirectory, "stryker"),
+                        Timeout: request.Timeout),
+                    cancellationToken));
             }
             else if (request.GenericArithmeticChanged)
             {
-                if (!request.BuildPassed)
-                {
-                    checks.Add(new CheckResult(
-                        Name: "mutation:stryker",
-                        Description: "Advisory Stryker.NET 5.2.0 generic arithmetic cross-check",
-                        Outcome: CheckOutcome.Skipped,
-                        Elapsed: TimeSpan.Zero,
-                        Command: null,
-                        Counts: null,
-                        Summary: "Skipped advisory Stryker.NET cross-check because solution build failed.",
-                        Details: [],
-                        SelectionReason: "Generic arithmetic operator or delegating wrapper changed."));
-                }
-                else
-                {
-                    var candidatePaths = request.ExplicitTargets.Count > 0
-                        ? request.ExplicitTargets
-                        : request.ChangedProductionFiles;
-                    var reason = request.ExplicitTargets.Count > 0
-                        ? $"Explicit target(s) matched generic arithmetic scope: {string.Join(", ", request.ExplicitTargets)}."
-                        : "Generic arithmetic operator or delegating wrapper changed; running isolated Stryker.NET 5.2.0 cross-check.";
+                var candidatePaths = request.ExplicitTargets.Count > 0
+                    ? request.ExplicitTargets
+                    : StrykerSpanResolver.ExpandCandidatesWithChangedLines(request.ChangedProductionFiles, request.ChangedLinesByFile);
+                var reason = request.ExplicitTargets.Count > 0
+                    ? $"Explicit target(s) matched generic arithmetic scope: {string.Join(", ", request.ExplicitTargets)}."
+                    : "Generic arithmetic operator or delegating wrapper changed; running isolated Stryker.NET 5.2.0 cross-check.";
 
-                    checks.Add(await _strykerRunner.RunAsync(
-                        new StrykerArithmeticRequest(
-                            RepositoryRoot: request.RepositoryRoot,
-                            CandidatePaths: candidatePaths,
-                            IncludeAllOperators: false,
-                            SelectionReason: reason,
-                            OutputDirectory: string.IsNullOrWhiteSpace(request.OutputDirectory) ? null : Path.Combine(request.OutputDirectory, "stryker"),
-                            Timeout: request.Timeout),
-                        cancellationToken));
-                }
+                checks.Add(await _strykerRunner.RunAsync(
+                    new StrykerArithmeticRequest(
+                        RepositoryRoot: request.RepositoryRoot,
+                        CandidatePaths: candidatePaths,
+                        IncludeAllOperators: false,
+                        SelectionReason: reason,
+                        OutputDirectory: string.IsNullOrWhiteSpace(request.OutputDirectory) ? null : Path.Combine(request.OutputDirectory, "stryker"),
+                        Timeout: request.Timeout),
+                    cancellationToken));
             }
         }
         else if (request.GenericArithmeticChanged)
         {
             checks.Add(new CheckResult(
                 Name: "mutation:stryker",
-                Description: "Scoped Stryker.NET 5.2.0 fallback mutation check (pending #177)",
+                Description: "Scoped Stryker.NET 5.2.0 generic arithmetic cross-check",
                 Outcome: CheckOutcome.NotRun,
                 Elapsed: TimeSpan.Zero,
                 Command: null,
                 Counts: null,
-                Summary: "Pending Stryker.NET 5.2.0 fallback integration (#177); generic-arithmetic/formula mutation survivors were not evaluated.",
-                Details: ["Tracked in #177; plug in via IMutationCheckProvider."],
-                SelectionReason: "Generic arithmetic, aggregation, or formula code changed where Stryker.NET fallback applies."));
+                Summary: "Not run: Stryker.NET 5.2.0 cross-check runner was not configured for this provider instance.",
+                Details: [],
+                SelectionReason: "Generic arithmetic, aggregation, or formula code changed where Stryker.NET cross-check applies."));
         }
 
         return checks;

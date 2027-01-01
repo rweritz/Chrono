@@ -20,7 +20,7 @@ public static partial class FsCheckHelper
     public const int MaxSampleCount = 10_000;
     public const string StorageHistoryPropertyFilter = "FullyQualifiedName~StorageHistoryPropertyTest";
 
-    private static readonly XNamespace TrxNamespace = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
+    private static readonly XNamespace _trxNamespace = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
 
     [GeneratedRegex(@"Falsifiable,\s+after\s+(?<tests>\d+)\s+tests?(?:\s+\((?<shrinks>\d+)\s+shrinks?\))?\s+\((?<seed>\d+)\s*,\s*(?<gamma>\d+)\)", RegexOptions.CultureInvariant)]
     private static partial Regex FalsifiableHeaderRegex();
@@ -158,8 +158,8 @@ public static partial class FsCheckHelper
                 return null;
 
             var ns = root.Name.Namespace == XNamespace.None ? XNamespace.None : root.Name.Namespace;
-            if (ns == XNamespace.None && root.Descendants(TrxNamespace + "UnitTestResult").Any())
-                ns = TrxNamespace;
+            if (ns == XNamespace.None && root.Descendants(_trxNamespace + "UnitTestResult").Any())
+                ns = _trxNamespace;
 
             var messages = root
                 .Descendants(ns + "UnitTestResult")

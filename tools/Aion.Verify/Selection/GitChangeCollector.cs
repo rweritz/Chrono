@@ -13,7 +13,7 @@ public interface IGitChangeCollector
 
 public sealed class GitChangeCollector(IProcessRunner processRunner) : IGitChangeCollector
 {
-    private static readonly string[] DefaultBaseCandidates = ["origin/main", "main"];
+    private static readonly string[] _defaultBaseCandidates = ["origin/main", "main"];
     private readonly IProcessRunner _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
 
     public async Task<GitChangeSet> CollectAsync(
@@ -88,7 +88,7 @@ public sealed class GitChangeCollector(IProcessRunner processRunner) : IGitChang
             return (requested, mergeBaseResult.StdOut.Trim(), true, null);
         }
 
-        foreach (var candidate in DefaultBaseCandidates)
+        foreach (var candidate in _defaultBaseCandidates)
         {
             var verifiedCommit = await TryRunGitAsync(repositoryRoot, ["rev-parse", "--verify", "--quiet", $"{candidate}^{{commit}}"], cancellationToken);
             if (verifiedCommit is not { Command.ExitCode: 0 } || string.IsNullOrWhiteSpace(verifiedCommit.StdOut))
@@ -100,7 +100,7 @@ public sealed class GitChangeCollector(IProcessRunner processRunner) : IGitChang
         }
 
         return (null, null, false,
-            $"Could not verify a merge base automatically (tried {string.Join(", ", DefaultBaseCandidates.Select(c => $"'{c}'"))}). Pass --base <ref> or fetch origin/main.");
+            $"Could not verify a merge base automatically (tried {string.Join(", ", _defaultBaseCandidates.Select(c => $"'{c}'"))}). Pass --base <ref> or fetch origin/main.");
     }
 
     private async Task<IReadOnlyList<string>> RunFileListCommandAsync(

@@ -22,8 +22,8 @@ If Mutato is not restored, `Aion.Verify` reports `[BLOCKED] mutation:mutato` wit
 
 ## Scope selection and delegating wrappers
 
-- **`standard` mode**: Automatically selects changed `src/Aion/**/*.cs` files from the verified git diff (narrowed to changed line spans when diff hunks are available) plus any explicit `--target <path[:start[-end]]>` production targets (recommended for test-only edits).
-- **`full` mode**: Runs `mutation:mutato` only after all ordinary CI checks finish, as an optional advisory cross-check when `--target` specifies Core paths. With no `--target`, `mutation:mutato` reports `NOT RUN` without failing an otherwise passing `full` run and never contaminates ordinary build, pack, or test evidence.
+- **`standard` mode**: Automatically selects changed `src/Aion/**/*.cs` files from the verified git diff (narrowed to changed line spans when diff hunks are available) plus any explicit `--target <path[:start[-end]|:Symbol]>` production targets (recommended for test-only edits). Symbolic targets such as `src/Aion/Internal/Operations/NumericSpanOperations.cs:AddOperator` resolve to the matching type declaration line range.
+- **`full` mode**: Completely diff-independent. Runs `mutation:mutato` only after all ordinary CI checks finish, using explicit `--target` Core paths when supplied; with no `--target`, `mutation:mutato` reports `NOT RUN` (while `mutation:stryker` evaluates the fixed diff-independent generic arithmetic operators) without consulting `git diff` or contaminating ordinary build, pack, or test evidence.
 
 ### Delegating-wrapper expansion
 
@@ -32,12 +32,12 @@ Public Core facade files frequently delegate arithmetic, storage, aggregation, o
 | Wrapper file | Expanded implementation targets |
 | --- | --- |
 | `src/Aion/TimeSeriesMath.cs` | `src/Aion/Internal/Operations/NumericSpanOperations.cs`, `src/Aion/Internal/Storage/AdaptiveWindow.Operations.cs`, `src/Aion/Internal/Operations/SortedArrayMath.cs`, `src/Aion/Internal/Storage/SlotWindow.cs` (`Combine`/`Transform` region) |
-| `src/Aion/TimeSeries.cs` | `src/Aion/Internal/Storage/SlotWindow.cs`, `src/Aion/Internal/Storage/AdaptiveWindow.cs`, `src/Aion/Internal/Storage/SortedArrayStorage.cs` |
-| `src/Aion/TimeSeries.Metadata.cs` | `src/Aion/Internal/Storage/SlotWindow.cs`, `src/Aion/Internal/Storage/AdaptiveWindow.cs`, `src/Aion/Internal/Storage/SortedArrayStorage.cs` |
-| `src/Aion/TimeSeriesAggregation.cs` | `src/Aion/Internal/Aggregation/AggregationPlan.cs` |
-| `src/Aion/TimeSeriesGenerator.cs` | `src/Aion/Internal/Generation/TimeSeriesGenerationEngine.cs` |
+| `src/Aion/TimeSeries.cs` | `src/Aion/TimeSeries.cs`, `src/Aion/Internal/Operations/NumericSpanOperations.cs`, `src/Aion/Internal/Storage/AdaptiveWindow.Operations.cs`, `src/Aion/Internal/Operations/SortedArrayMath.cs`, `src/Aion/Internal/Storage/SlotWindow.cs` (`Combine`/`Transform` region) |
+| `src/Aion/TimeSeries.Metadata.cs` | `src/Aion/Internal/MetadataViews.cs`, `src/Aion/Internal/Operations/NumericSpanOperations.cs` |
+| `src/Aion/TimeSeriesAggregation.cs` | `src/Aion/TimeSeriesAggregation.cs`, `src/Aion/Aggregators.cs`, `src/Aion/AggregationPlan.cs` |
+| `src/Aion/TimeSeriesGenerator.cs` | `src/Aion/TimeSeriesGeneratorBuilder.cs`, `src/Aion/BoundedStepwiseTimeSeriesGeneratorBuilder.cs`, `src/Aion/Internal/Generation/GeneratorStrategies.cs` |
 
-Every run reports both **actual selected sites** (normalized repo paths, line ranges, and mutant counts from Mutato's JSON report) and **known missing operators**. In particular, Mutato `0.9.15` does not mutate the generic scalar/vector `+` operators in `src/Aion/Internal/Operations/NumericSpanOperations.cs:16-17` (`AddOperator<T>`); whenever that file is in scope, `Aion.Verify` discloses the gap explicitly under `Missing op:` / `mutation.missingOperators` (Stryker.NET fallback coverage is tracked in `#177`).
+Every run reports both **actual selected sites** (normalized repo paths, line ranges, and mutant counts from Mutato's JSON report) and **known missing operators**. In particular, Mutato `0.9.15` does not mutate the generic scalar/vector `+` operators in `src/Aion/Internal/Operations/NumericSpanOperations.cs:16-17` (`AddOperator<T>`); whenever that file is in scope, `Aion.Verify` discloses the gap explicitly under `Missing op:` / `mutation.missingOperators` and complements it with the isolated Stryker.NET `5.2.0` generic arithmetic cross-check (see [Stryker.NET arithmetic cross-check](stryker-arithmetic-verification.md)).
 
 ## Clean baseline discovery comparison and outcomes
 
@@ -124,7 +124,7 @@ Observed `mutation:mutato` check:
 
 1. **Real behavioral gap (`survived` or `uncovered`)**: Inspect the surviving mutant in `mutato-report.html` or the `Survivor:` / `Uncovered:` details in the report. Write a focused behavior test through the public `TimeSeries<T>` API (like the slot-64 removal test) that fails if that invariant breaks, and re-run `Aion.Verify standard --target <file:start-end>`.
 2. **Equivalent mutant**: Some optimizations (for example a SIMD fast-path guard whose scalar fallback produces bit-identical results, or a redundant bounds check) cannot be distinguished through observable behavior. Confirm equivalence by reading both branches, note why the survivor is equivalent in your PR summary, and leave production code and tests clean—do not add artificial tests against internal helpers or suppress the mutant.
-3. **Known missing Mutato operator**: When `missingOperators` reports an unmutated generic arithmetic operator (such as `AddOperator<T>` `+`), verify direct behavioral coverage in `tests/Aion.Test` or run the Stryker.NET fallback once `#177` lands.
+3. **Known missing Mutato operator**: When `missingOperators` reports an unmutated generic arithmetic operator (such as `AddOperator<T>` `+`), inspect the companion `mutation:stryker` check (see [Stryker.NET arithmetic cross-check](stryker-arithmetic-verification.md)) and verify direct behavioral coverage in `tests/Aion.Test`.
 4. **Inconclusive (`INCOMPLETE`) run**:
    - **Timeout**: Narrow `--target` with explicit line ranges (`src/Aion/.../File.cs:115-129`) or split large edits into focused checks rather than raising the timeout indefinitely.
    - **Discovery mismatch**: Inspect `missingIdentities` and `extraIdentities` in the JSON report and check `mutato-stdout.log` / `mutato-stderr.log` to resolve baseline test filtering or environment differences before treating the mutation result as valid evidence.

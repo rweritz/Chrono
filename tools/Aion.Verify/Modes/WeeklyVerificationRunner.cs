@@ -33,7 +33,7 @@ public sealed class WeeklyVerificationRunner(
     private const string CoreTestProjectRelativePath = "tests/Aion.Test/Aion.Test.csproj";
     private const string BaselineTrxFileName = "aion-test-baseline.trx";
     private const string FsCheckTrxFileName = "fscheck-property.trx";
-    private static readonly TimeSpan DefaultInvocationTimeout = TimeSpan.FromSeconds(180);
+    private static readonly TimeSpan _defaultInvocationTimeout = TimeSpan.FromSeconds(180);
 
     private readonly IProcessRunner _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
     private readonly IEnvironmentProbe _environmentProbe = environmentProbe ?? throw new ArgumentNullException(nameof(environmentProbe));
@@ -196,7 +196,7 @@ public sealed class WeeklyVerificationRunner(
 
         var effectiveTimeout = request.Timeout is { TotalMilliseconds: > 0 } customTimeout
             ? customTimeout
-            : DefaultInvocationTimeout;
+            : _defaultInvocationTimeout;
 
         var (buildCheck, baselineTestCheck, fscheckCheck, baselineTrx, canRunMutation) = await RunIsolatedBaselineAndPropertiesAsync(
             repoRoot,
@@ -259,7 +259,6 @@ public sealed class WeeklyVerificationRunner(
                 KnownFailures: request.KnownFailures,
                 OutputDirectory: mutatoDir,
                 Timeout: effectiveTimeout,
-                IsAdvisoryFullMode: false,
                 ChangedLinesByFile: null,
                 IsFullMode: false,
                 BuildPassed: true),
@@ -323,7 +322,7 @@ public sealed class WeeklyVerificationRunner(
         Directory.CreateDirectory(stageDir);
         try
         {
-            PrepareIsolatedCoreWorkspace(repoRoot, stageDir);
+            IsolatedWorkspaceStager.StageCoreWorkspace(repoRoot, stageDir);
 
             // Step A: Fresh isolated Release build.
             var buildArgs = new[]
@@ -434,7 +433,7 @@ public sealed class WeeklyVerificationRunner(
         }
         finally
         {
-            TryDeleteDirectory(stageDir);
+            IsolatedWorkspaceStager.TryDeleteDirectory(stageDir);
         }
     }
 
@@ -867,64 +866,6 @@ public sealed class WeeklyVerificationRunner(
             Details: [],
             SelectionReason: selectionReason);
 
-    private static void PrepareIsolatedCoreWorkspace(string repoRoot, string workspaceDir)
-    {
-        string[] rootFiles =
-        [
-            "Directory.Build.props",
-            "Directory.Packages.props",
-            "global.json",
-            "README.md"
-        ];
-
-        foreach (var file in rootFiles)
-        {
-            var src = Path.Combine(repoRoot, file);
-            if (File.Exists(src))
-                File.Copy(src, Path.Combine(workspaceDir, file), overwrite: true);
-        }
-
-        string[] directories =
-        [
-            ".config",
-            Path.Combine("src", "Aion"),
-            Path.Combine("src", "Aion.Assertions"),
-            Path.Combine("tests", "Aion.Test"),
-            Path.Combine("tests", "Shared"),
-            Path.Combine("verification", "vectors")
-        ];
-
-        foreach (var relativeDir in directories)
-        {
-            var srcDir = Path.Combine(repoRoot, relativeDir);
-            if (Directory.Exists(srcDir))
-                CopyDirectorySkippingBuildOutputs(srcDir, Path.Combine(workspaceDir, relativeDir));
-        }
-    }
-
-    private static void CopyDirectorySkippingBuildOutputs(string sourceDir, string destinationDir)
-    {
-        Directory.CreateDirectory(destinationDir);
-
-        foreach (var file in Directory.EnumerateFiles(sourceDir))
-        {
-            var destFile = Path.Combine(destinationDir, Path.GetFileName(file));
-            File.Copy(file, destFile, overwrite: true);
-        }
-
-        foreach (var dir in Directory.EnumerateDirectories(sourceDir))
-        {
-            var name = Path.GetFileName(dir);
-            if (name.Equals("bin", StringComparison.OrdinalIgnoreCase) ||
-                name.Equals("obj", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            CopyDirectorySkippingBuildOutputs(dir, Path.Combine(destinationDir, name));
-        }
-    }
-
     private static string FormatProcessLog(ProcessExecutionResult result) =>
         $"Command: {result.Command.CommandLine}\nExitCode: {result.Command.ExitCode}\nElapsed: {result.Command.Elapsed.TotalSeconds.ToString("F3", CultureInfo.InvariantCulture)}s\n\n--- STDOUT ---\n{result.StdOut}\n\n--- STDERR ---\n{result.StdErr}\n";
 
@@ -937,18 +878,5 @@ public sealed class WeeklyVerificationRunner(
             .Where(l => l.Length > 0)
             .TakeLast(maxLines)
             .ToArray();
-    }
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch
-        {
-            // Best-effort cleanup of disposable staging directory.
-        }
     }
 }

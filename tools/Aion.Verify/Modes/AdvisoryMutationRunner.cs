@@ -29,7 +29,7 @@ public sealed class AdvisoryMutationRunner(
 {
     private const string CoreTestProjectRelativePath = "tests/Aion.Test/Aion.Test.csproj";
     private const string BaselineTrxFileName = "aion-test-baseline.trx";
-    private static readonly TimeSpan DefaultInvocationTimeout = TimeSpan.FromSeconds(180);
+    private static readonly TimeSpan _defaultInvocationTimeout = TimeSpan.FromSeconds(180);
 
     private readonly IProcessRunner _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
     private readonly IEnvironmentProbe _environmentProbe = environmentProbe ?? throw new ArgumentNullException(nameof(environmentProbe));
@@ -61,7 +61,7 @@ public sealed class AdvisoryMutationRunner(
 
         var strykerCandidates = hasExplicitTargets
             ? plan.ExplicitTargets
-            : ExpandCandidatesWithChangedLines(plan.ProductionTargets, changedLinesByFile);
+            : StrykerSpanResolver.ExpandCandidatesWithChangedLines(plan.ProductionTargets, changedLinesByFile);
         var strykerScope = StrykerSpanResolver.Resolve(repoRoot, strykerCandidates, includeAllOperators: false);
         var hasStrykerScope = !strykerScope.IsEmpty || strykerScope.ResolutionErrors.Count > 0;
         var hasMutatoScope = hasExplicitTargets
@@ -159,7 +159,7 @@ public sealed class AdvisoryMutationRunner(
 
         var effectiveTimeout = request.Timeout is { TotalMilliseconds: > 0 } customTimeout
             ? customTimeout
-            : DefaultInvocationTimeout;
+            : _defaultInvocationTimeout;
 
         var (buildCheck, testCheck, baselineTrx, canRunMutation) = await RunIsolatedBaselineAsync(
             repoRoot,
@@ -208,7 +208,6 @@ public sealed class AdvisoryMutationRunner(
                     KnownFailures: request.KnownFailures,
                     OutputDirectory: mutatoDir,
                     Timeout: effectiveTimeout,
-                    IsAdvisoryFullMode: false,
                     ChangedLinesByFile: changedLinesByFile,
                     IsFullMode: false,
                     BuildPassed: true),
@@ -298,7 +297,7 @@ public sealed class AdvisoryMutationRunner(
         Directory.CreateDirectory(stageDir);
         try
         {
-            PrepareIsolatedCoreWorkspace(repoRoot, stageDir);
+            IsolatedWorkspaceStager.StageCoreWorkspace(repoRoot, stageDir);
 
             // Build isolated Release tests/Aion.Test without touching repo bin/obj or artifacts/packages.
             var buildArgs = new[]
@@ -500,7 +499,7 @@ public sealed class AdvisoryMutationRunner(
         }
         finally
         {
-            TryDeleteDirectory(stageDir);
+            IsolatedWorkspaceStager.TryDeleteDirectory(stageDir);
         }
     }
 
@@ -554,31 +553,6 @@ public sealed class AdvisoryMutationRunner(
         return "No Core production C# files changed against merge base and no --target supplied.";
     }
 
-    private static IReadOnlyList<string> ExpandCandidatesWithChangedLines(
-        IReadOnlyList<string> productionTargets,
-        IReadOnlyDictionary<string, IReadOnlyList<LineRange>>? changedLinesByFile)
-    {
-        if (changedLinesByFile is null || changedLinesByFile.Count == 0)
-            return productionTargets;
-
-        var expanded = new List<string>();
-        foreach (var path in productionTargets)
-        {
-            var normalized = GitChangeCollector.NormalizeRepoPath(path);
-            if (changedLinesByFile.TryGetValue(normalized, out var ranges) && ranges.Count > 0)
-            {
-                foreach (var range in ranges)
-                    expanded.Add($"{normalized}:{range.Start}-{range.End}");
-            }
-            else
-            {
-                expanded.Add(normalized);
-            }
-        }
-
-        return expanded;
-    }
-
     private static bool IsCoreProductionTarget(string rawTarget)
     {
         if (string.IsNullOrWhiteSpace(rawTarget))
@@ -617,64 +591,6 @@ public sealed class AdvisoryMutationRunner(
             Details: [],
             SelectionReason: selectionReason);
 
-    private static void PrepareIsolatedCoreWorkspace(string repoRoot, string workspaceDir)
-    {
-        string[] rootFiles =
-        [
-            "Directory.Build.props",
-            "Directory.Packages.props",
-            "global.json",
-            "README.md"
-        ];
-
-        foreach (var file in rootFiles)
-        {
-            var src = Path.Combine(repoRoot, file);
-            if (File.Exists(src))
-                File.Copy(src, Path.Combine(workspaceDir, file), overwrite: true);
-        }
-
-        string[] directories =
-        [
-            ".config",
-            Path.Combine("src", "Aion"),
-            Path.Combine("src", "Aion.Assertions"),
-            Path.Combine("tests", "Aion.Test"),
-            Path.Combine("tests", "Shared"),
-            Path.Combine("verification", "vectors")
-        ];
-
-        foreach (var relativeDir in directories)
-        {
-            var srcDir = Path.Combine(repoRoot, relativeDir);
-            if (Directory.Exists(srcDir))
-                CopyDirectorySkippingBuildOutputs(srcDir, Path.Combine(workspaceDir, relativeDir));
-        }
-    }
-
-    private static void CopyDirectorySkippingBuildOutputs(string sourceDir, string destinationDir)
-    {
-        Directory.CreateDirectory(destinationDir);
-
-        foreach (var file in Directory.EnumerateFiles(sourceDir))
-        {
-            var destFile = Path.Combine(destinationDir, Path.GetFileName(file));
-            File.Copy(file, destFile, overwrite: true);
-        }
-
-        foreach (var dir in Directory.EnumerateDirectories(sourceDir))
-        {
-            var name = Path.GetFileName(dir);
-            if (name.Equals("bin", StringComparison.OrdinalIgnoreCase) ||
-                name.Equals("obj", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            CopyDirectorySkippingBuildOutputs(dir, Path.Combine(destinationDir, name));
-        }
-    }
-
     private static string FormatProcessLog(ProcessExecutionResult result) =>
         $"Command: {result.Command.CommandLine}\nExitCode: {result.Command.ExitCode}\nElapsed: {result.Command.Elapsed.TotalSeconds:F3}s\n\n--- STDOUT ---\n{result.StdOut}\n\n--- STDERR ---\n{result.StdErr}\n";
 
@@ -687,18 +603,5 @@ public sealed class AdvisoryMutationRunner(
             .Where(l => l.Length > 0)
             .TakeLast(maxLines)
             .ToArray();
-    }
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch
-        {
-            // Best-effort cleanup of disposable baseline staging directory.
-        }
     }
 }

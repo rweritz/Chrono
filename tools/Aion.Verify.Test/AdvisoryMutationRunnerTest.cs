@@ -396,7 +396,7 @@ public sealed class AdvisoryMutationRunnerTest
         var app = new VerifyApplication(
             new FocusedVerificationRunner(processRunner, envProbe),
             new StandardVerificationRunner(processRunner, envProbe, hostEnv, gitCollector, provider),
-            new FullVerificationRunner(processRunner, envProbe, hostEnv, provider, gitCollector),
+            new FullVerificationRunner(processRunner, envProbe, hostEnv, provider),
             new ConsoleReportFormatter(),
             new JsonReportFormatter(),
             new AdvisoryMutationRunner(processRunner, envProbe, gitCollector, mutatoRunner, strykerRunner),
