@@ -38,15 +38,18 @@ for example in Native Noda Combined Formulas Assertions NodaTimeAssertions Gener
             Assertions|GenerationAndAssertions) packages=(Aion.Assertions) ;;
             NodaTimeAssertions|NodaTimeGenerationAndAssertions) packages=(Aion.NodaTime.Assertions) ;;
         esac
+        uses_nodatime=false
         for package in "${packages[@]}"; do
+            case "$package" in
+                Aion.NodaTime|Aion.NodaTime.*) uses_nodatime=true ;;
+            esac
             echo "<PackageReference Include=\"$package\" Version=\"$version\" />"
         done
         echo '</ItemGroup></Project>'
     } > "$project/$example.csproj"
     dotnet restore "$project"
     assets="$project/obj/project.assets.json"
-    if [[ $example != Noda && $example != Combined && $example != NodaTimeGeneration && $example != NodaTimeAssertions &&
-        $example != NodaTimeGenerationAndAssertions ]] &&
+    if [[ $uses_nodatime == false ]] &&
         grep -Eiq '"(Aion\.)?NodaTime[./]' "$assets"; then
         echo "Unexpected NodaTime dependency in native graph" >&2
         exit 1
