@@ -1,5 +1,7 @@
 - name: Verification
   href: index.md
+- name: Verification command
+  href: verification-command.md
 - name: Arithmetic coverage audit
   href: arithmetic-coverage-audit.md
 - name: Property testing

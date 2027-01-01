@@ -1,0 +1,119 @@
+using System.Xml.Linq;
+using Aion.Verify.Models;
+
+namespace Aion.Verify.Execution;
+
+public sealed record TrxParseResult(
+    TestCounts Counts,
+    IReadOnlyList<string> FailedTests,
+    string? SummaryOutcome);
+
+public static class TrxReportParser
+{
+    private static readonly XNamespace TrxNamespace = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
+
+    public static TrxParseResult ParseFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return ParseXml(File.ReadAllText(path));
+    }
+
+    public static TrxParseResult ParseXml(string xml)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(xml);
+
+        XDocument document;
+        try
+        {
+            document = XDocument.Parse(xml);
+        }
+        catch (Exception ex)
+        {
+            throw new FormatException($"Unable to parse TRX XML: {ex.Message}", ex);
+        }
+
+        var root = document.Root ?? throw new FormatException("TRX document has no root element.");
+        var ns = root.Name.Namespace == XNamespace.None ? XNamespace.None : root.Name.Namespace;
+        if (ns == XNamespace.None && root.Descendants(TrxNamespace + "Counters").Any())
+            ns = TrxNamespace;
+
+        var summary = root.Element(ns + "ResultSummary");
+        var counters = summary?.Element(ns + "Counters")
+            ?? throw new FormatException("TRX document is missing ResultSummary/Counters.");
+
+        var total = ReadInt(counters, "total");
+        var executed = counters.Attribute("executed") is not null ? ReadInt(counters, "executed") : (int?)null;
+        var passed = ReadInt(counters, "passed");
+        var failed = ReadInt(counters, "failed")
+            + ReadInt(counters, "error")
+            + ReadInt(counters, "timeout")
+            + ReadInt(counters, "aborted");
+        var notExecutedAttr = ReadInt(counters, "notExecuted");
+
+        var failedTests = new List<string>();
+        var skippedUnitResults = 0;
+        var resultsElement = root.Element(ns + "Results");
+        if (resultsElement is not null)
+        {
+            foreach (var result in resultsElement.Elements(ns + "UnitTestResult"))
+            {
+                var outcome = result.Attribute("outcome")?.Value;
+                if (IsSkippedOutcome(outcome))
+                {
+                    skippedUnitResults++;
+                    continue;
+                }
+
+                if (!IsFailureOutcome(outcome))
+                    continue;
+
+                var testName = result.Attribute("testName")?.Value ?? "(unnamed test)";
+                var message = result
+                    .Element(ns + "Output")
+                    ?.Element(ns + "ErrorInfo")
+                    ?.Element(ns + "Message")
+                    ?.Value;
+
+                if (!string.IsNullOrWhiteSpace(message))
+                {
+                    var firstLine = message
+                        .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                        .FirstOrDefault()
+                        ?.Trim();
+                    failedTests.Add(string.IsNullOrEmpty(firstLine) ? testName : $"{testName}: {firstLine}");
+                }
+                else
+                {
+                    failedTests.Add(testName);
+                }
+            }
+        }
+
+        // VSTest/xUnit reports skipped facts with total > executed while leaving counters/@notExecuted as 0.
+        var unexecutedCount = executed.HasValue ? Math.Max(0, total - executed.Value) : 0;
+        var skipped = Math.Max(notExecutedAttr, Math.Max(unexecutedCount, skippedUnitResults));
+
+        return new TrxParseResult(
+            new TestCounts(Discovered: total, Passed: passed, Failed: failed, Skipped: skipped),
+            failedTests,
+            summary?.Attribute("outcome")?.Value);
+    }
+
+    private static int ReadInt(XElement element, string attributeName)
+    {
+        var value = element.Attribute(attributeName)?.Value;
+        return int.TryParse(value, out var parsed) ? parsed : 0;
+    }
+
+    private static bool IsSkippedOutcome(string? outcome) =>
+        outcome is not null && (
+            outcome.Equals("NotExecuted", StringComparison.OrdinalIgnoreCase) ||
+            outcome.Equals("Skipped", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsFailureOutcome(string? outcome) =>
+        outcome is not null && (
+            outcome.Equals("Failed", StringComparison.OrdinalIgnoreCase) ||
+            outcome.Equals("Error", StringComparison.OrdinalIgnoreCase) ||
+            outcome.Equals("Timeout", StringComparison.OrdinalIgnoreCase) ||
+            outcome.Equals("Aborted", StringComparison.OrdinalIgnoreCase));
+}

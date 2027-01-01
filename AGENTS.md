@@ -17,9 +17,15 @@ dotnet test tests/Aion.Test/Aion.Test.csproj
 # Test (single test by name)
 dotnet test tests/Aion.Test/Aion.Test.csproj --filter "FullyQualifiedName~<TestMethodName>"
 
+# Focused verification (fresh Release build + filtered VSTest + structured report)
+dotnet build tools/Aion.Verify/Aion.Verify.csproj -c Release
+dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll focused --project tests/Aion.Test/Aion.Test.csproj --filter "FullyQualifiedName~<TestMethodName>"
+
 # Benchmarks (must run Release)
 dotnet run --project benchmarks/Aion.Benchmark/Aion.Benchmark.csproj -c Release
 ```
+
+For setup, outcomes, timings and troubleshooting of `Aion.Verify`, see [the verification command guide](docs/engineering/verification-command.md).
 
 ## Documentation
 
