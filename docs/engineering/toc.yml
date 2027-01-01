@@ -1,5 +1,7 @@
 - name: Verification
   href: index.md
+- name: Property testing
+  href: property-testing.md
 - name: Benchmarks
   href: ../users/benchmarks.md
 - name: Timestamp benchmarks
