@@ -8,7 +8,8 @@ public enum ReportOutputFormat
 
 public sealed record ReportOutputOptions(
     ReportOutputFormat Format = ReportOutputFormat.Console,
-    string? JsonPath = null);
+    string? JsonPath = null,
+    string? SummaryPath = null);
 
 public sealed record FocusedCommandOptions(
     string ProjectPath,
@@ -34,35 +35,41 @@ public sealed record FullCommandOptions(
     string? MutationOutputDirectory = null,
     int? MutationTimeoutSeconds = null);
 
+public sealed record MutationCommandOptions(
+    string? BaseRef,
+    IReadOnlyList<string> Targets,
+    string? RepositoryRoot,
+    IReadOnlyList<string> KnownFailures,
+    string? MutationOutputDirectory = null,
+    int? MutationTimeoutSeconds = null);
+
 public sealed record CliParseResult(
     bool IsHelp,
     FocusedCommandOptions? Focused,
     StandardCommandOptions? Standard,
     FullCommandOptions? Full,
     ReportOutputOptions Output,
-    string? Error)
+    string? Error,
+    MutationCommandOptions? Mutation = null)
 {
-    public static CliParseResult Help() => new(true, null, null, null, new ReportOutputOptions(), null);
-    public static CliParseResult Fail(string error) => new(false, null, null, null, new ReportOutputOptions(), error);
+    public static CliParseResult Help() => new(true, null, null, null, new ReportOutputOptions(), null, null);
+    public static CliParseResult Fail(string error) => new(false, null, null, null, new ReportOutputOptions(), error, null);
     public static CliParseResult ForFocused(FocusedCommandOptions options, ReportOutputOptions output) =>
-        new(false, options, null, null, output, null);
+        new(false, options, null, null, output, null, null);
     public static CliParseResult ForStandard(StandardCommandOptions options, ReportOutputOptions output) =>
-        new(false, null, options, null, output, null);
+        new(false, null, options, null, output, null, null);
     public static CliParseResult ForFull(FullCommandOptions options, ReportOutputOptions output) =>
-        new(false, null, null, options, output, null);
+        new(false, null, null, options, output, null, null);
+    public static CliParseResult ForMutation(MutationCommandOptions options, ReportOutputOptions output) =>
+        new(false, null, null, null, output, null, options);
 }
 
 public static class CliOptions
 {
-    private static readonly HashSet<string> PlannedModes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "mutation"
-    };
-
     public static CliParseResult Parse(string[] args)
     {
         if (args.Length == 0)
-            return CliParseResult.Fail("Missing mode. Available modes: focused, standard, full. Run with --help for usage.");
+            return CliParseResult.Fail("Missing mode. Available modes: focused, standard, full, mutation. Run with --help for usage.");
 
         if (args.Any(IsHelpFlag))
             return CliParseResult.Help();
@@ -77,10 +84,10 @@ public static class CliOptions
         if (mode.Equals("full", StringComparison.OrdinalIgnoreCase))
             return ParseFull(args.AsSpan(1));
 
-        if (PlannedModes.Contains(mode))
-            return CliParseResult.Fail($"Mode '{mode}' is not implemented yet. Available modes: focused, standard, full.");
+        if (mode.Equals("mutation", StringComparison.OrdinalIgnoreCase))
+            return ParseMutation(args.AsSpan(1));
 
-        return CliParseResult.Fail($"Unknown mode '{mode}'. Available modes: focused, standard, full.");
+        return CliParseResult.Fail($"Unknown mode '{mode}'. Available modes: focused, standard, full, mutation.");
     }
 
     public static string UsageText => """
@@ -90,18 +97,18 @@ public static class CliOptions
           dotnet run --project tools/Aion.Verify -- focused --project <path> --filter <expr> [options]
           dotnet run --project tools/Aion.Verify -- standard [options]
           dotnet run --project tools/Aion.Verify -- full [options]
+          dotnet run --project tools/Aion.Verify -- mutation [options]
 
         Available modes:
           focused    Run a fresh incremental Release build and filtered VSTest run for one test project.
           standard   Diff-aware verification for changed files, dependent packages, parity, and scoped checks.
           full       Reproduce the complete CI verification locally, independent of the git diff.
-
-        Planned modes (not yet implemented):
-          mutation   Scoped mutation testing cross-checks.
+          mutation   Advisory scoped mutation testing (Mutato 0.9.15 + Stryker.NET 5.2.0) against an isolated clean Release baseline.
 
         Common output options (all modes):
           --format <console|json>   Optional. Primary stdout report format (default: console).
           --json <path|->           Optional. Write matching JSON report to <path>, or '-' to write JSON to stdout.
+          --summary <path>          Optional. Write a readable Markdown summary (suitable for $GITHUB_STEP_SUMMARY) to <path>.
           --repo <path>             Optional. Repository root path (defaults to discovering Aion.slnx or .git upward).
           -h, --help                Show this help text.
 
@@ -118,15 +125,22 @@ public static class CliOptions
           --no-restore                  Optional. Explicitly pass --no-restore during build unless packaging/props require restore.
           --verify-doc-packages         Optional. Pass --verify-packages to scripts/docs.py when docs are selected.
           --known-failure <name>        Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
-          --mutation-output <dir>       Optional. Directory for retained Mutato logs, JSON, and HTML reports.
-          --mutation-timeout <seconds>  Optional. Per-invocation Mutato timeout in seconds (default: 180).
+          --mutation-output <dir>       Optional. Directory for retained mutation logs, JSON, and HTML reports.
+          --mutation-timeout <seconds>  Optional. Per-invocation mutation tool timeout in seconds (default: 180).
 
         Full options:
           --target <path[:start-end]>   Optional, repeatable. Explicit Core production target(s) for advisory Mutato check.
           --verify-doc-packages         Optional. Pass --verify-packages to scripts/docs.py (queries NuGet for tagged versions).
           --known-failure <name>        Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
-          --mutation-output <dir>       Optional. Directory for retained advisory Mutato logs, JSON, and HTML reports.
-          --mutation-timeout <seconds>  Optional. Per-invocation Mutato timeout in seconds (default: 180).
+          --mutation-output <dir>       Optional. Directory for retained advisory mutation logs, JSON, and HTML reports.
+          --mutation-timeout <seconds>  Optional. Per-invocation mutation tool timeout in seconds (default: 180).
+
+        Mutation options:
+          --base <ref>                  Optional. Base Git ref for merge-base verification (default: auto-detect origin/main, then main).
+          --target <path[:spec]>        Optional, repeatable. Explicit Core production target (path, path:start-end, or path:OperatorName).
+          --known-failure <name>        Optional, repeatable. Distinguish matching pre-existing test failure names without treating them as passes.
+          --mutation-output <dir>       Optional. Unified artifact directory for baseline TRX/logs and Mutato/Stryker logs, JSON, and HTML reports.
+          --mutation-timeout <seconds>  Optional. Per-invocation mutation tool timeout in seconds (default: 180).
         """;
 
     private static CliParseResult ParseStandard(ReadOnlySpan<string> args)
@@ -142,11 +156,12 @@ public static class CliOptions
         var outputFormat = ReportOutputFormat.Console;
         var explicitFormat = false;
         string? jsonPath = null;
+        string? summaryPath = null;
 
         for (var i = 0; i < args.Length; i++)
         {
             var token = args[i];
-            if (TryReadOutputOption(token, args, ref i, ref outputFormat, ref explicitFormat, ref jsonPath, out var outputError))
+            if (TryReadOutputOption(token, args, ref i, ref outputFormat, ref explicitFormat, ref jsonPath, ref summaryPath, out var outputError))
             {
                 if (outputError is not null)
                     return CliParseResult.Fail(outputError);
@@ -232,7 +247,7 @@ public static class CliOptions
                 KnownFailures: knownFailures,
                 MutationOutputDirectory: mutationOutputDir,
                 MutationTimeoutSeconds: mutationTimeoutSeconds),
-            new ReportOutputOptions(outputFormat, jsonPath));
+            new ReportOutputOptions(outputFormat, jsonPath, summaryPath));
     }
 
     private static CliParseResult ParseFull(ReadOnlySpan<string> args)
@@ -246,11 +261,12 @@ public static class CliOptions
         var outputFormat = ReportOutputFormat.Console;
         var explicitFormat = false;
         string? jsonPath = null;
+        string? summaryPath = null;
 
         for (var i = 0; i < args.Length; i++)
         {
             var token = args[i];
-            if (TryReadOutputOption(token, args, ref i, ref outputFormat, ref explicitFormat, ref jsonPath, out var outputError))
+            if (TryReadOutputOption(token, args, ref i, ref outputFormat, ref explicitFormat, ref jsonPath, ref summaryPath, out var outputError))
             {
                 if (outputError is not null)
                     return CliParseResult.Fail(outputError);
@@ -312,7 +328,92 @@ public static class CliOptions
                 Targets: targets,
                 MutationOutputDirectory: mutationOutputDir,
                 MutationTimeoutSeconds: mutationTimeoutSeconds),
-            new ReportOutputOptions(outputFormat, jsonPath));
+            new ReportOutputOptions(outputFormat, jsonPath, summaryPath));
+    }
+
+    private static CliParseResult ParseMutation(ReadOnlySpan<string> args)
+    {
+        string? baseRef = null;
+        var targets = new List<string>();
+        string? repoRoot = null;
+        var knownFailures = new List<string>();
+        string? mutationOutputDir = null;
+        int? mutationTimeoutSeconds = null;
+        var outputFormat = ReportOutputFormat.Console;
+        var explicitFormat = false;
+        string? jsonPath = null;
+        string? summaryPath = null;
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            var token = args[i];
+            if (TryReadOutputOption(token, args, ref i, ref outputFormat, ref explicitFormat, ref jsonPath, ref summaryPath, out var outputError))
+            {
+                if (outputError is not null)
+                    return CliParseResult.Fail(outputError);
+                continue;
+            }
+
+            if (TryReadMutationOption(token, args, ref i, ref mutationOutputDir, ref mutationTimeoutSeconds, out var mutationError))
+            {
+                if (mutationError is not null)
+                    return CliParseResult.Fail(mutationError);
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--base", out var baseValue, out var baseError))
+            {
+                if (baseError is not null)
+                    return CliParseResult.Fail(baseError);
+                if (string.IsNullOrWhiteSpace(baseValue))
+                    return CliParseResult.Fail("Option '--base' requires a non-empty Git ref.");
+                baseRef = baseValue.Trim();
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--target", out var targetValue, out var targetError))
+            {
+                if (targetError is not null)
+                    return CliParseResult.Fail(targetError);
+                if (string.IsNullOrWhiteSpace(targetValue))
+                    return CliParseResult.Fail("Option '--target' requires a non-empty production path.");
+                targets.Add(targetValue.Trim());
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--repo", out var repoValue, out var repoError))
+            {
+                if (repoError is not null)
+                    return CliParseResult.Fail(repoError);
+                repoRoot = repoValue;
+                continue;
+            }
+
+            if (TryReadOptionValue(token, args, ref i, "--known-failure", out var knownValue, out var knownError))
+            {
+                if (knownError is not null)
+                    return CliParseResult.Fail(knownError);
+                if (string.IsNullOrWhiteSpace(knownValue))
+                    return CliParseResult.Fail("Option '--known-failure' requires a non-empty test name or pattern.");
+                knownFailures.Add(knownValue.Trim());
+                continue;
+            }
+
+            return CliParseResult.Fail($"Unknown option '{token}' for mode 'mutation'. Run with --help for usage.");
+        }
+
+        if (!explicitFormat && string.Equals(jsonPath, "-", StringComparison.Ordinal))
+            outputFormat = ReportOutputFormat.Json;
+
+        return CliParseResult.ForMutation(
+            new MutationCommandOptions(
+                BaseRef: baseRef,
+                Targets: targets,
+                RepositoryRoot: string.IsNullOrWhiteSpace(repoRoot) ? null : repoRoot.Trim(),
+                KnownFailures: knownFailures,
+                MutationOutputDirectory: mutationOutputDir,
+                MutationTimeoutSeconds: mutationTimeoutSeconds),
+            new ReportOutputOptions(outputFormat, jsonPath, summaryPath));
     }
 
     private static CliParseResult ParseFocused(ReadOnlySpan<string> args)
@@ -324,11 +425,12 @@ public static class CliOptions
         var outputFormat = ReportOutputFormat.Console;
         var explicitFormat = false;
         string? jsonPath = null;
+        string? summaryPath = null;
 
         for (var i = 0; i < args.Length; i++)
         {
             var token = args[i];
-            if (TryReadOutputOption(token, args, ref i, ref outputFormat, ref explicitFormat, ref jsonPath, out var outputError))
+            if (TryReadOutputOption(token, args, ref i, ref outputFormat, ref explicitFormat, ref jsonPath, ref summaryPath, out var outputError))
             {
                 if (outputError is not null)
                     return CliParseResult.Fail(outputError);
@@ -389,7 +491,7 @@ public static class CliOptions
                 Filter: filter.Trim(),
                 RepositoryRoot: string.IsNullOrWhiteSpace(repoRoot) ? null : repoRoot.Trim(),
                 Restore: restore),
-            new ReportOutputOptions(outputFormat, jsonPath));
+            new ReportOutputOptions(outputFormat, jsonPath, summaryPath));
     }
 
     private static bool TryReadMutationOption(
@@ -449,6 +551,7 @@ public static class CliOptions
         ref ReportOutputFormat format,
         ref bool explicitFormat,
         ref string? jsonPath,
+        ref string? summaryPath,
         out string? error)
     {
         if (TryReadOptionValue(token, args, ref index, "--json", out var jsonValue, out var jsonError))
@@ -466,6 +569,25 @@ public static class CliOptions
             }
 
             jsonPath = jsonValue.Trim();
+            error = null;
+            return true;
+        }
+
+        if (TryReadOptionValue(token, args, ref index, "--summary", out var summaryValue, out var summaryError))
+        {
+            if (summaryError is not null)
+            {
+                error = summaryError;
+                return true;
+            }
+
+            if (string.IsNullOrWhiteSpace(summaryValue))
+            {
+                error = "Option '--summary' requires a non-empty file path.";
+                return true;
+            }
+
+            summaryPath = summaryValue.Trim();
             error = null;
             return true;
         }

@@ -8,7 +8,9 @@ public sealed record StrykerArithmeticRequest(
     string RepositoryRoot,
     IReadOnlyList<string> CandidatePaths,
     bool IncludeAllOperators,
-    string SelectionReason);
+    string SelectionReason,
+    string? OutputDirectory = null,
+    TimeSpan? Timeout = null);
 
 /// <summary>
 /// Isolated Stryker.NET 5.2.0 generic arithmetic cross-check runner.
@@ -128,14 +130,21 @@ public sealed class StrykerArithmeticCheckRunner(
             return probeResult with { Elapsed = stopwatch.Elapsed, SelectionReason = request.SelectionReason };
         }
 
-        // 3. Provision disposable workspace and retained artifact directory under artifacts/stryker/<runId>.
+        // 3. Provision disposable workspace and retained artifact directory.
         var runId = $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
-        var artifactRoot = Path.Combine(repoRoot, "artifacts", "stryker", runId);
-        var workspaceDir = Path.Combine(artifactRoot, "workspace");
+        var artifactRoot = string.IsNullOrWhiteSpace(request.OutputDirectory)
+            ? Path.Combine(repoRoot, "artifacts", "stryker", runId)
+            : Path.IsPathRooted(request.OutputDirectory)
+                ? Path.GetFullPath(request.OutputDirectory)
+                : Path.GetFullPath(Path.Combine(repoRoot, request.OutputDirectory));
+        var workspaceDir = Path.Combine(repoRoot, "artifacts", "verify-mutation-stage", $"stryker-{runId}");
         var outputDir = Path.Combine(artifactRoot, "output");
         var logsDir = Path.Combine(artifactRoot, "logs");
         var trxDir = Path.Combine(logsDir, "trx");
         var consoleLogPath = Path.Combine(logsDir, "stryker-console.log");
+        var effectiveTimeout = request.Timeout is { TotalMilliseconds: > 0 } customTimeout
+            ? customTimeout
+            : _invocationTimeout;
 
         Directory.CreateDirectory(workspaceDir);
         Directory.CreateDirectory(outputDir);
@@ -163,7 +172,7 @@ public sealed class StrykerArithmeticCheckRunner(
             var strykerArgs = BuildStrykerArguments(scope.Sites, outputDir, _maxConcurrency);
             ProcessExecutionResult strykerExec;
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(_invocationTimeout);
+            timeoutCts.CancelAfter(effectiveTimeout);
 
             try
             {
@@ -174,7 +183,7 @@ public sealed class StrykerArithmeticCheckRunner(
                 stopwatch.Stop();
                 await File.WriteAllTextAsync(
                     consoleLogPath,
-                    $"Stryker.NET timed out after {_invocationTimeout.TotalSeconds:0.#}s.\n",
+                    $"Stryker.NET timed out after {effectiveTimeout.TotalSeconds:0.#}s.\n",
                     CancellationToken.None);
 
                 var timeoutArtifacts = new MutationArtifactPaths(
@@ -191,10 +200,10 @@ public sealed class StrykerArithmeticCheckRunner(
                     Elapsed: stopwatch.Elapsed,
                     Command: new CommandRecord("dotnet", strykerArgs, isolatedTestDir, -1, stopwatch.Elapsed),
                     Counts: null,
-                    Summary: $"Stryker.NET generic arithmetic cross-check timed out after {_invocationTimeout.TotalSeconds:0.#}s.",
+                    Summary: $"Stryker.NET generic arithmetic cross-check timed out after {effectiveTimeout.TotalSeconds:0.#}s.",
                     Details:
                     [
-                        $"Timeout ceiling: {_invocationTimeout.TotalSeconds:0.#}s, concurrency: {_maxConcurrency}.",
+                        $"Timeout ceiling: {effectiveTimeout.TotalSeconds:0.#}s, concurrency: {_maxConcurrency}.",
                         $"Artifacts retained under {artifactRoot}."
                     ],
                     SelectionReason: request.SelectionReason,

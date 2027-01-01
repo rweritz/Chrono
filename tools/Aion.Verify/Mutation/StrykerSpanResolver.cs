@@ -68,6 +68,7 @@ public static partial class StrykerSpanResolver
         var triggers = new List<string>();
         var resolvedWrappers = new List<string>();
         var requestedOperators = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var numericOpsLineRanges = new List<LineRange>();
         var includeAllFromTrigger = includeAllOperators;
 
         foreach (var rawPath in candidatePaths)
@@ -75,7 +76,7 @@ public static partial class StrykerSpanResolver
             if (string.IsNullOrWhiteSpace(rawPath))
                 continue;
 
-            var (normalizedPath, operatorFilter) = SplitPathAndOperatorFilter(rawPath);
+            var (normalizedPath, operatorFilter, lineRange) = SplitPathAndFilter(rawPath);
             if (normalizedPath.Length == 0)
                 continue;
 
@@ -95,20 +96,36 @@ public static partial class StrykerSpanResolver
 
             if (IsDirectArithmeticPath(normalizedPath))
             {
+                if (lineRange is LineRange slotRange &&
+                    normalizedPath.Equals("src/Aion/Internal/Storage/SlotWindow.cs", StringComparison.OrdinalIgnoreCase) &&
+                    !OverlapsSlotWindowArithmeticRange(repositoryRoot, slotRange))
+                {
+                    continue;
+                }
+
                 AddUnique(triggers, normalizedPath);
                 if (operatorFilter is not null)
+                {
                     requestedOperators.Add(operatorFilter);
+                }
+                else if (lineRange is LineRange opsRange &&
+                         normalizedPath.Equals(NumericSpanOperationsRepoRelativePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    numericOpsLineRanges.Add(opsRange);
+                }
                 else
+                {
                     includeAllFromTrigger = true;
+                }
             }
         }
 
-        if (!includeAllFromTrigger && requestedOperators.Count == 0)
+        if (!includeAllFromTrigger && requestedOperators.Count == 0 && numericOpsLineRanges.Count == 0)
         {
             return new StrykerArithmeticScope([], [], [], []);
         }
 
-        var operatorNames = includeAllFromTrigger
+        var operatorNames = includeAllFromTrigger || numericOpsLineRanges.Count > 0
             ? CanonicalOperatorNames
             : CanonicalOperatorNames.Where(op => MatchesRequestedOperator(op, requestedOperators)).ToArray();
 
@@ -145,9 +162,21 @@ public static partial class StrykerSpanResolver
         foreach (var operatorName in operatorNames)
         {
             if (TryResolveOperatorSpan(sourceText, operatorName, out var site, out var error))
+            {
+                if (!includeAllFromTrigger && numericOpsLineRanges.Count > 0)
+                {
+                    var matchedExplicit = requestedOperators.Count > 0 && MatchesRequestedOperator(operatorName, requestedOperators);
+                    var overlapsRange = numericOpsLineRanges.Any(r => site!.StartLine <= r.End && site.EndLine >= r.Start);
+                    if (!matchedExplicit && !overlapsRange)
+                        continue;
+                }
+
                 sites.Add(site!);
+            }
             else
+            {
                 errors.Add(error!);
+            }
         }
 
         return new StrykerArithmeticScope(sites, triggers, resolvedWrappers, errors);
@@ -158,7 +187,7 @@ public static partial class StrykerSpanResolver
         if (string.IsNullOrWhiteSpace(path))
             return false;
 
-        var (normalized, _) = SplitPathAndOperatorFilter(path);
+        var (normalized, _, _) = SplitPathAndFilter(path);
         return WrapperDescriptions.ContainsKey(normalized) || IsDirectArithmeticPath(normalized);
     }
 
@@ -178,11 +207,12 @@ public static partial class StrykerSpanResolver
         return DirectArithmeticFileNames.Contains(fileName);
     }
 
-    private static (string Path, string? OperatorFilter) SplitPathAndOperatorFilter(string rawPath)
+    private static (string Path, string? OperatorFilter, LineRange? Range) SplitPathAndFilter(string rawPath)
     {
         var trimmed = rawPath.Trim();
         string pathPart = trimmed;
         string? operatorPart = null;
+        LineRange? lineRange = null;
 
         // Avoid splitting a Windows drive prefix (e.g., C:\...) by searching after index 2.
         var searchStart = trimmed.Length >= 2 && trimmed[1] == ':' ? 2 : 0;
@@ -192,11 +222,53 @@ public static partial class StrykerSpanResolver
             pathPart = trimmed[..colonIndex];
             var suffix = trimmed[(colonIndex + 1)..].Trim();
             if (suffix.Length > 0)
-                operatorPart = suffix;
+            {
+                var lineMatch = NumericLineRangeRegex().Match(suffix);
+                if (lineMatch.Success)
+                {
+                    var start = int.Parse(lineMatch.Groups["start"].Value, System.Globalization.CultureInfo.InvariantCulture);
+                    var end = lineMatch.Groups["end"].Success
+                        ? int.Parse(lineMatch.Groups["end"].Value, System.Globalization.CultureInfo.InvariantCulture)
+                        : start;
+                    if (end < start)
+                        (start, end) = (end, start);
+                    lineRange = new LineRange(start, end);
+                }
+                else
+                {
+                    operatorPart = suffix;
+                }
+            }
         }
 
         var normalized = GitChangeCollector.NormalizeRepoPath(pathPart).TrimEnd('/');
-        return (normalized, operatorPart);
+        return (normalized, operatorPart, lineRange);
+    }
+
+    private static bool OverlapsSlotWindowArithmeticRange(string repositoryRoot, LineRange requestedRange)
+    {
+        var fullPath = Path.Combine(Path.GetFullPath(repositoryRoot), "src", "Aion", "Internal", "Storage", "SlotWindow.cs");
+        if (!File.Exists(fullPath))
+            return true;
+
+        var lines = File.ReadAllLines(fullPath);
+        int? startLine = null;
+        int? endLine = null;
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var trimmed = lines[i].Trim();
+            if (startLine is null && trimmed.Contains("SlotWindow<T> Combine<TOp>(", StringComparison.Ordinal))
+                startLine = i + 1;
+            else if (startLine is not null && trimmed.Contains("SlotWindow<T> Transform<TOp>(", StringComparison.Ordinal))
+                endLine = Math.Min(lines.Length, i + 40);
+        }
+
+        if (startLine is not int start)
+            return true;
+
+        var arithmeticEnd = endLine ?? Math.Min(lines.Length, start + 120);
+        return requestedRange.Start <= arithmeticEnd && requestedRange.End >= start;
     }
 
     private static bool MatchesRequestedOperator(string canonicalName, HashSet<string> requested)
@@ -314,6 +386,9 @@ public static partial class StrykerSpanResolver
         if (!list.Contains(value, StringComparer.OrdinalIgnoreCase))
             list.Add(value);
     }
+
+    [GeneratedRegex(@"^(?<start>\d+)(?:-(?<end>\d+))?$", RegexOptions.CultureInvariant)]
+    private static partial Regex NumericLineRangeRegex();
 
     [GeneratedRegex(@"public\s+T\s+Apply\s*\(\s*T\s+[^)]+\)\s*=>\s*[^;]+;", RegexOptions.CultureInvariant)]
     private static partial Regex ScalarApplyRegex();

@@ -128,6 +128,49 @@ public class StrykerSpanResolverTest
     }
 
     [Fact]
+    public void Resolve_WithNumericSpanOperationsLineRange_ShouldSelectOnlyOverlappingOperatorsWithoutErrors()
+    {
+        using var temp = TempSpanRepo.CreateWithNumericSpanOperations(SampleNumericSpanOperationsLf);
+
+        var scope = StrykerSpanResolver.Resolve(
+            temp.Root,
+            ["src/Aion/Internal/Operations/NumericSpanOperations.cs:5-6"]);
+
+        scope.ResolutionErrors.Should().BeEmpty();
+        scope.IsEmpty.Should().BeFalse();
+        scope.Sites.Should().ContainSingle();
+        scope.Sites[0].OperatorName.Should().Be("AddOperator<T>");
+    }
+
+    [Fact]
+    public void Resolve_WithNonArithmeticSlotWindowLineRange_ShouldReturnEmptyScopeWithoutErrors()
+    {
+        var repoRoot = FindRepoRoot();
+
+        var scope = StrykerSpanResolver.Resolve(
+            repoRoot,
+            ["src/Aion/Internal/Storage/SlotWindow.cs:115-129"]);
+
+        scope.ResolutionErrors.Should().BeEmpty();
+        scope.IsEmpty.Should().BeTrue();
+        scope.Sites.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Resolve_WithArithmeticSlotWindowLineRange_ShouldResolveCanonicalOperatorsWithoutErrors()
+    {
+        var repoRoot = FindRepoRoot();
+
+        var scope = StrykerSpanResolver.Resolve(
+            repoRoot,
+            ["src/Aion/Internal/Storage/SlotWindow.cs:240-340"]);
+
+        scope.ResolutionErrors.Should().BeEmpty();
+        scope.IsEmpty.Should().BeFalse();
+        scope.Sites.Should().HaveCount(4);
+    }
+
+    [Fact]
     public void Resolve_AgainstActualRepositorySource_ShouldProduceValidSpansWithoutHardcodedOffsets()
     {
         var repoRoot = FindRepoRoot();

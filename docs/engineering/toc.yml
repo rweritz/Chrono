@@ -6,6 +6,8 @@
   href: mutato-verification.md
 - name: Stryker.NET arithmetic cross-check
   href: stryker-arithmetic-verification.md
+- name: Advisory mutation CI
+  href: advisory-mutation-ci.md
 - name: Arithmetic coverage audit
   href: arithmetic-coverage-audit.md
 - name: Property testing
