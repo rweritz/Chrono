@@ -12,10 +12,12 @@ public sealed record FullVerificationRequest(
 public sealed class FullVerificationRunner(
     IProcessRunner processRunner,
     IEnvironmentProbe environmentProbe,
-    IHostEnvironment hostEnvironment)
+    IHostEnvironment hostEnvironment,
+    IMutationCheckProvider? mutationCheckProvider = null)
 {
     private readonly VerificationCheckExecutor _executor = new(processRunner, hostEnvironment);
     private readonly IEnvironmentProbe _environmentProbe = environmentProbe ?? throw new ArgumentNullException(nameof(environmentProbe));
+    private readonly IMutationCheckProvider? _mutationCheckProvider = mutationCheckProvider;
 
     public async Task<VerificationReport> RunAsync(
         FullVerificationRequest request,
@@ -95,6 +97,23 @@ public sealed class FullVerificationRunner(
             docsToolRestored: docsToolCheck.Outcome == CheckOutcome.Pass,
             verifyDocPackages: request.VerifyDocPackages,
             cancellationToken));
+
+        // 8. Advisory generic arithmetic cross-check (#177 Stryker.NET 5.2.0)
+        if (_mutationCheckProvider is not null)
+        {
+            var mutationChecks = await _mutationCheckProvider.RunAsync(
+                new MutationCheckRequest(
+                    RepositoryRoot: repoRoot,
+                    ChangedProductionFiles: [],
+                    ExplicitTargets: [],
+                    CoreChanged: true,
+                    GenericArithmeticChanged: true,
+                    TestOnlyChanges: false,
+                    IsFullMode: true,
+                    BuildPassed: buildPassed),
+                cancellationToken);
+            checks.AddRange(mutationChecks);
+        }
 
         totalStopwatch.Stop();
         var (overall, exitCode) = ComputeOverallOutcome(checks);

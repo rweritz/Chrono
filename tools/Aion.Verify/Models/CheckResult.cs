@@ -10,4 +10,5 @@ public sealed record CheckResult(
     string? Summary,
     IReadOnlyList<string> Details,
     IReadOnlyList<string>? KnownFailures = null,
-    string? SelectionReason = null);
+    string? SelectionReason = null,
+    MutationCheckData? Mutation = null);

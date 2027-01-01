@@ -211,7 +211,9 @@ public sealed class StandardVerificationRunner(
                 ExplicitTargets: plan.ExplicitTargets,
                 CoreChanged: plan.CoreChanged,
                 GenericArithmeticChanged: plan.GenericArithmeticChanged,
-                TestOnlyChanges: plan.TestOnlyChanges),
+                TestOnlyChanges: plan.TestOnlyChanges,
+                IsFullMode: false,
+                BuildPassed: !plan.RunSolutionBuild || buildPassed),
             cancellationToken);
         checks.AddRange(mutationChecks);
 

@@ -8,7 +8,9 @@ public sealed record MutationCheckRequest(
     IReadOnlyList<string> ExplicitTargets,
     bool CoreChanged,
     bool GenericArithmeticChanged,
-    bool TestOnlyChanges);
+    bool TestOnlyChanges,
+    bool IsFullMode = false,
+    bool BuildPassed = true);
 
 /// <summary>
 /// Extension seam for scoped mutation testing checks executed during <c>standard</c> verification.

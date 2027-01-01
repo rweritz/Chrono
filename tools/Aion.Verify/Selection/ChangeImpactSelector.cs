@@ -27,6 +27,9 @@ public static class ChangeImpactSelector
         "TimeSeriesMath.cs",
         "NodaTimeSeriesMath.cs",
         "TimeSeries.cs",
+        "TimeSeries.Metadata.cs",
+        "NodaTimeSeries.cs",
+        "NodaTimeSeries.Metadata.cs",
         "NumericSpanOperations.cs",
         "SortedArrayMath.cs",
         "AdaptiveWindow.Operations.cs",
@@ -442,10 +445,13 @@ public static class ChangeImpactSelector
 
     private static bool IsArithmeticPath(string path)
     {
-        if (path.Contains("/Operations/", StringComparison.OrdinalIgnoreCase))
+        var colonIdx = path.IndexOf(':');
+        var filePath = colonIdx > 0 ? path[..colonIdx] : path;
+
+        if (filePath.Contains("/Operations/", StringComparison.OrdinalIgnoreCase))
             return true;
 
-        var fileName = Path.GetFileName(path);
+        var fileName = Path.GetFileName(filePath);
         return ArithmeticFileHints.Any(hint => fileName.Equals(hint, StringComparison.OrdinalIgnoreCase));
     }
 

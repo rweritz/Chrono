@@ -1,6 +1,7 @@
 using Aion.Verify.Execution;
 using Aion.Verify.Models;
 using Aion.Verify.Modes;
+using Aion.Verify.Mutation;
 using Aion.Verify.Reporting;
 using Aion.Verify.Selection;
 
@@ -25,13 +26,18 @@ public sealed class VerifyApplication(
         var environmentProbe = new EnvironmentProbe(processRunner);
         var hostEnvironment = new SystemHostEnvironment();
         var focusedRunner = new FocusedVerificationRunner(processRunner, environmentProbe);
+        var mutationProvider = new AionMutationCheckProvider(new StrykerArithmeticCheckRunner(processRunner));
         var standardRunner = new StandardVerificationRunner(
             processRunner,
             environmentProbe,
             hostEnvironment,
             new GitChangeCollector(processRunner),
-            new PendingMutationCheckProvider());
-        var fullRunner = new FullVerificationRunner(processRunner, environmentProbe, hostEnvironment);
+            mutationProvider);
+        var fullRunner = new FullVerificationRunner(
+            processRunner,
+            environmentProbe,
+            hostEnvironment,
+            mutationProvider);
         return new VerifyApplication(
             focusedRunner,
             standardRunner,

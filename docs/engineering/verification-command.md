@@ -9,7 +9,7 @@
 | `focused` | **Available** | Fresh incremental Release build and explicitly filtered VSTest run for one test project. Works offline after restore without Python or PostgreSQL. |
 | `standard` | **Available** | Diff-aware verification from a verified Git merge base plus committed, staged, unstaged, and untracked changes. Selects affected suites, dependent packages, ADR 0006 timestamp/assertion parity, docs, Lean, CI, or packaging checks with explicit reasons, and emits matching console and JSON reports. |
 | `full` | **Available** | Reproduce all CI merge checks (configuration, Lean, Release build, packaging, isolated consumers, all solution test suites, PostgreSQL example, docs) independently of the git diff. Reports missing prerequisites and pre-existing failures explicitly without treating partial evidence as a pass. |
-| `mutation` | Planned (follow-up) | Scoped mutation cross-checks (Mutato 0.9.15 in #176 and Stryker.NET 5.2.0 in #177) in isolated builds. |
+| `mutation` | **Partial (`Stryker.NET` available)** | Isolated advisory Stryker.NET 5.2.0 generic arithmetic cross-check (`mutation:stryker`, see [Stryker.NET arithmetic cross-check](stryker-arithmetic-verification.md)); scoped Mutato 0.9.15 (`mutation:mutato`) remains pending in #176. |
 
 Existing CI checks (`.github/workflows/ci.yml`, `.github/workflows/docs.yml`, `scripts/check_ci.py`, `scripts/docs.py`, and `scripts/verify-packages.sh`) remain **unconditional and authoritative** for every PR scenario. Local `Aion.Verify` runs complement CI and clarify what still depends on CI; they never replace or conditionally skip CI jobs.
 
@@ -135,7 +135,7 @@ dotnet tools/Aion.Verify/bin/Release/net10.0/Aion.Verify.dll standard --format j
 | Ambiguous / unmapped repository files | Broadens safely to `configuration`, solution Release build, and all solution test suites (`broadened: true`), recording `unmappedFiles` explicitly. |
 | Empty diff (no changed files and no `--target`) or unverified merge base | Emits `[INCOMPLETE] selection` and exits `1` — never silently passes. |
 
-Scoped mutation checks (`mutation:mutato` and, for generic arithmetic/formula changes, `mutation:stryker`) are wired through `IMutationCheckProvider` and currently reported as `NOT RUN` (pending #176 and #177) in both `checks` and `unresolvedChecks` without failing an otherwise passing `standard` run.
+Scoped mutation checks are wired through `IMutationCheckProvider`. When generic arithmetic operators or their delegating wrappers change (or are targeted with `--target`), `mutation:stryker` runs an isolated advisory Stryker.NET `5.2.0` cross-check with dynamic span resolution, theory-row discovery reconciliation, and compile-error reporting (see [Stryker.NET arithmetic cross-check](stryker-arithmetic-verification.md)); `full` mode also runs `mutation:stryker` across all four generic operators. `mutation:mutato` remains reported as `NOT RUN` (pending #176) without failing an otherwise passing `standard` run.
 
 ### Machine-readable JSON report (`--json` / `--format json`)
 

@@ -89,7 +89,8 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
                         Skipped: c.Counts.Skipped),
                 Summary: c.Summary,
                 Details: c.Details,
-                KnownFailures: c.KnownFailures ?? [])).ToArray(),
+                KnownFailures: c.KnownFailures ?? [],
+                Mutation: c.Mutation)).ToArray(),
             UnresolvedChecks: unresolved.Select(u => new JsonUnresolvedCheck(
                 Name: u.Name,
                 Outcome: u.Outcome.ToDisplayString(),
@@ -162,7 +163,8 @@ public sealed class JsonReportFormatter : IVerificationReportFormatter
         JsonTestCounts? Counts,
         string? Summary,
         IReadOnlyList<string> Details,
-        IReadOnlyList<string> KnownFailures);
+        IReadOnlyList<string> KnownFailures,
+        MutationCheckData? Mutation);
 
     private sealed record JsonCommand(
         string FileName,
