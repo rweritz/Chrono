@@ -39,7 +39,7 @@ All regular profiles use explicit observations. A point assignment writes one va
 
 **Period geometry** - factory grids and unzoned roll-ups use the canonical UTC geometry in `PeriodGeometry`. Weeks start on Monday. `NonStandard` accepts arbitrary instants. Zoned roll-ups through the hour use elapsed UTC time. From half-days onward, `AggregationPlan` resolves local boundaries using the selected provider. Results retain that calendar and store the actual UTC starts.
 
-**Timestamp APIs** - the optional `Aion.NodaTime` package shares the native storage and numeric operations. Implement public changes in both timestamp APIs, including their testing packages. Follow the [parity ADR](docs/adr/0006-timestamp-api-parity.md) and record deliberate exceptions with a reason in [`PublicApiParityTest`](tests/Aion.NodaTime.Testing.Test/PublicApiParityTest.cs). Bounded stepwise series cover every slot in an inclusive range. Run the linked contract tests in both test projects and use `bash scripts/verify-packages.sh` to check isolated NuGet consumers.
+**Timestamp APIs** - the optional `Aion.NodaTime` package shares the native storage and numeric operations. Implement public changes in both timestamp APIs, including their assertion packages. Follow the [parity ADR](docs/adr/0006-timestamp-api-parity.md) and record deliberate exceptions with a reason in [`PublicApiParityTest`](tests/Aion.NodaTime.Assertions.Test/PublicApiParityTest.cs). Bounded stepwise series cover every slot in an inclusive range. Run the linked contract tests in both test projects and use `bash scripts/verify-packages.sh` to check isolated NuGet consumers.
 
 **Generators** - `TimeSeriesGenerator` and `NodaTimeSeriesGenerator` offer the same patterns and options. Pattern values go in the factory call, and one immutable builder handles the schedule, seed, zone and profile. The NodaTime builders delegate to the native ones, so add new patterns to both. Shared algorithms live under `src/Aion/Internal/Generation`.
 
@@ -50,7 +50,7 @@ All regular profiles use explicit observations. A point assignment writes one va
 - **Namespaces**: `Aion` (core), `Aion.Formulas`, `Aion.NodaTime`, `Aion.EntityFrameworkCore.PostgreSQL`
 - **Private fields**: underscore-prefixed (`_keys`, `_values`, `_reference`)
 - **Test classes**: named `[ClassName]Test`; use xUnit `[Fact]` with FluentAssertions
-- **Custom assertions**: `TimeSeriesAssertions<T>` in `Aion.Testing` supports `series.Should()` on `TimeSeries<T>` and `IReadOnlyTimeSeries<T>`
+- **Custom assertions**: `TimeSeriesAssertions<T>` in `Aion.Assertions` supports `series.Should()` on `TimeSeries<T>` and `IReadOnlyTimeSeries<T>`
 - **Nullable + implicit usings** are enabled in all three projects
 - **Benchmark classes** are scenario-focused types with `[Benchmark]`-attributed public methods; `Program.cs` runs all discovered benchmarks by default and honors BenchmarkDotNet CLI filters when arguments are provided.
 

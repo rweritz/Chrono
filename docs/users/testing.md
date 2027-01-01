@@ -1,28 +1,41 @@
 # Testing Aion code
 
-`Aion.Testing` checks existing series using `TimeSeriesAssert` or FluentAssertions-style `series.Should()`. For deterministic fixtures, use the [generators](generation.md) in `Aion` or `Aion.NodaTime`; the testing packages already depend on them.
+`Aion.Assertions` checks existing series using `TimeSeriesAssert` or FluentAssertions-style `series.Should()`. For deterministic fixtures, use the [generators](generation.md) in `Aion` or `Aion.NodaTime`. The assertion packages already depend on them.
 
 ## Install from the preview checkout
 
 Add the reference that matches your timestamp API:
 
 ```bash
-dotnet add reference path/to/Aion/src/Aion.Testing/Aion.Testing.csproj
+dotnet add reference path/to/Aion/src/Aion.Assertions/Aion.Assertions.csproj
 # For NodaTime, use this reference instead:
-dotnet add reference path/to/Aion/src/Aion.NodaTime.Testing/Aion.NodaTime.Testing.csproj
+dotnet add reference path/to/Aion/src/Aion.NodaTime.Assertions/Aion.NodaTime.Assertions.csproj
 ```
+
+## Migrate from the Testing packages
+
+The preview changes both the package IDs and the namespaces. Replace each reference and its corresponding import, then rebuild. Assertion types and calls stay the same.
+
+| Before | After |
+| --- | --- |
+| `<PackageReference Include="Aion.Testing" />` | `<PackageReference Include="Aion.Assertions" />` |
+| `using Aion.Testing;` | `using Aion.Assertions;` |
+| `<PackageReference Include="Aion.NodaTime.Testing" />` | `<PackageReference Include="Aion.NodaTime.Assertions" />` |
+| `using Aion.NodaTime.Testing;` | `using Aion.NodaTime.Assertions;` |
+
+The examples omit versions. Use matching versions of all Aion packages. For NodaTime, the assertion package brings in `Aion.Assertions` for shared types such as `TimeSeriesAssertionException`. If you only generate fixtures, remove the assertion references and use [the core generators](generation.md).
 
 ## Static assertions
 
 `TimeSeriesAssert` accepts `IReadOnlyTimeSeries<T>` with `DateTimeOffset` timestamps. `NodaTimeSeriesAssert`
 accepts `IReadOnlyNodaTimeSeries<T>` with `Instant` timestamps. Neither static API needs a runner,
-assertion scope or generator. A failed expectation throws `Aion.Testing.TimeSeriesAssertionException`
+assertion scope or generator. A failed expectation throws `Aion.Assertions.TimeSeriesAssertionException`
 with invariant diagnostics; an invalid input such as reversed bounds or a nonfinite tolerance throws
 an argument exception.
 
 ```csharp
 using Aion;
-using Aion.Testing;
+using Aion.Assertions;
 
 var start = DateTimeOffset.UnixEpoch;
 var expected = TimeSeries<double>.Create(Granularity.Hour);
@@ -123,7 +136,7 @@ change never counts as absence. Two kinds of check answer different questions:
 
 ```csharp
 using Aion;
-using Aion.Testing;
+using Aion.Assertions;
 
 var dayStart = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
 var meter = TimeSeries<int>.Create(Granularity.Hour);
@@ -162,7 +175,7 @@ fill a missing expected timestamp. A bounded stepwise series keeps its inclusive
 
 ## Fluent assertions
 
-Import `Aion.Testing` for native `Should()` or `Aion.NodaTime.Testing` for NodaTime `Should()`. Both
+Import `Aion.Assertions` for native `Should()` or `Aion.NodaTime.Assertions` for NodaTime `Should()`. Both
 support concrete and read-only series, and both imports can be used alongside `FluentAssertions`.
 Each check delegates to the corresponding static method. `And` continues on the same series.
 Fluent failures retain the static diagnostic text and accumulate in a FluentAssertions
@@ -207,7 +220,7 @@ identifies the exact observation.
 
 ```csharp
 using Aion.NodaTime;
-using Aion.NodaTime.Testing;
+using Aion.NodaTime.Assertions;
 using NodaTime;
 
 var berlin = DateTimeZoneProviders.Tzdb["Europe/Berlin"];

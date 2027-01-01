@@ -1,6 +1,6 @@
 # Generate time-series observations (preview)
 
-Use `TimeSeriesGenerator` in `Aion` for `DateTimeOffset` and `TimeZoneInfo`, or `NodaTimeSeriesGenerator` in `Aion.NodaTime` for `Instant`, `LocalDate` and `DateTimeZone`. Both offer the same patterns and options. The same configuration produces the same observations in either API. Neither requires `Aion.Testing` or FluentAssertions.
+Use `TimeSeriesGenerator` in `Aion` for `DateTimeOffset` and `TimeZoneInfo`, or `NodaTimeSeriesGenerator` in `Aion.NodaTime` for `Instant`, `LocalDate` and `DateTimeZone`. Both offer the same patterns and options. The same configuration produces the same observations in either API. Both work without the assertion packages or FluentAssertions.
 
 ## Install from the preview checkout
 
@@ -69,7 +69,7 @@ var tariff = TimeSeriesGenerator.BoundedStepwise(Granularity.Hour, start, start.
 
 The generators have not shipped on NuGet, so only source consumers need these changes:
 
-- Reference `Aion` or `Aion.NodaTime` instead of `Aion.Generation` or `Aion.NodaTime.Generation`, and remove the `using` lines for those two namespaces. Keep `using Aion.Testing;` only if you also need assertions.
+- Reference `Aion` or `Aion.NodaTime` instead of `Aion.Generation` or `Aion.NodaTime.Generation`, and remove the `using` lines for those two namespaces. Import `Aion.Assertions` or `Aion.NodaTime.Assertions` only if you also need [assertions](testing.md).
 - Replace `AionTimeSeriesGenerator.For<T>()` with `TimeSeriesGenerator.For<T>()`.
 - Replace `StartingAt(timestamp)` with `WithStart(timestamp)` in both builders.
 - Pass pattern values to the factory: `LinearTrend<decimal>(Granularity.Hour).WithInitialValue(10m).WithStep(0.5m)` becomes `LinearTrend(Granularity.Hour, 10m, 0.5m)`. The builders for individual patterns are gone.

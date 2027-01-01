@@ -1,4 +1,4 @@
-using Aion.Testing;
+using Aion.Assertions;
 using FluentAssertions;
 
 namespace Aion.Test;
@@ -6,7 +6,7 @@ namespace Aion.Test;
 public sealed class TimeSeriesFluentAssertionsUsageTest
 {
     [Fact]
-    public void DoubleSeriesShouldResolveToPublicAionTestingFluentAssertions()
+    public void DoubleSeriesShouldResolveToPublicAionFluentAssertions()
     {
         var start = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);
         var series = TimeSeries<double>.Create(Granularity.Hour);

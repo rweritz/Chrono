@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  NUGET_PROJECTS: Aion Aion.NodaTime Aion.Formulas Aion.Testing Aion.NodaTime.Testing Aion.EntityFrameworkCore.PostgreSQL
+  NUGET_PROJECTS: Aion Aion.NodaTime Aion.Formulas Aion.Assertions Aion.NodaTime.Assertions Aion.EntityFrameworkCore.PostgreSQL
 
 jobs:
   release-please:

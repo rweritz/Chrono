@@ -1,16 +1,16 @@
 using System.Globalization;
 using System.Numerics;
-using Aion.Testing;
+using Aion.Assertions;
 using FluentAssertions;
 using FluentAssertions.Execution;
 #if NODATIME
 using Aion.NodaTime;
-using Aion.NodaTime.Testing;
+using Aion.NodaTime.Assertions;
 using NodaTime;
-using SeriesAssert = Aion.NodaTime.Testing.NodaTimeSeriesAssert;
+using SeriesAssert = Aion.NodaTime.Assertions.NodaTimeSeriesAssert;
 using Stamp = NodaTime.Instant;
 #else
-using SeriesAssert = Aion.Testing.TimeSeriesAssert;
+using SeriesAssert = Aion.Assertions.TimeSeriesAssert;
 using Stamp = System.DateTimeOffset;
 #endif
 

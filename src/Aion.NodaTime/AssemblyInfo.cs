@@ -1,3 +1,3 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("Aion.NodaTime.Testing")]
+[assembly: InternalsVisibleTo("Aion.NodaTime.Assertions")]

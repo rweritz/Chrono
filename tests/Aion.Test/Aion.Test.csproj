@@ -28,7 +28,7 @@
     <ItemGroup>
       <None Include="../../verification/vectors/*.json" Link="vectors/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
       <ProjectReference Include="..\..\src\Aion\Aion.csproj" />
-      <ProjectReference Include="..\..\src\Aion.Testing\Aion.Testing.csproj" />
+      <ProjectReference Include="..\..\src\Aion.Assertions\Aion.Assertions.csproj" />
     </ItemGroup>
 
 </Project>
