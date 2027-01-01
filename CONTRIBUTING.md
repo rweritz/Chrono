@@ -12,7 +12,7 @@ Keep the public API of the `Aion` package minimal and domain-agnostic. When prop
 
 Apply the same questions when revisiting existing APIs. If simplifying a published contract would break callers, document the migration and plan the change for a breaking release.
 
-Design timestamp API changes as pairs: `Aion` with `Aion.NodaTime`, and `Aion.Testing` with `Aion.NodaTime.Testing`. Keep the public call shapes equivalent, including named arguments and defaults. Share timestamp-independent types and record deliberate differences with a reason in [`PublicApiParityTest`](tests/Aion.NodaTime.Testing.Test/PublicApiParityTest.cs). See the [timestamp API parity decision](docs/adr/0006-timestamp-api-parity.md).
+Design timestamp API changes as pairs: `Aion` with `Aion.NodaTime`, and `Aion.Assertions` with `Aion.NodaTime.Assertions`. Keep the public call shapes equivalent, including named arguments and defaults. Share timestamp-independent types and record deliberate differences with a reason in [`PublicApiParityTest`](tests/Aion.NodaTime.Assertions.Test/PublicApiParityTest.cs). See the [timestamp API parity decision](docs/adr/0006-timestamp-api-parity.md).
 
 ## Development Setup
 
@@ -125,9 +125,9 @@ See the [publishing guide](docs/publishing.md) for the full integration runs.
 
 Aion uses [release-please](https://github.com/googleapis/release-please) with GitHub's built-in [`GITHUB_TOKEN`](https://docs.github.com/en/actions/concepts/security/github_token). GitHub issues a fresh token for each job.
 
-1. When a change such as a `feat:` or `fix:` reaches `main`, release-please opens or updates a **release PR** with the shared version for Core, NodaTime, Formulas, PostgreSQL storage and the testing packages, and the changes to `CHANGELOG.md`. The companion packages consume Core internals, so they always release in lockstep with Core.
+1. When a change such as a `feat:` or `fix:` reaches `main`, release-please opens or updates a **release PR** with the shared version for Core, NodaTime, Formulas, PostgreSQL storage and the assertion packages, and the changes to `CHANGELOG.md`. The companion packages consume Core internals, so they always release in lockstep with Core.
 2. When GitHub prompts for approval on a bot-created or updated release PR, a maintainer with write access selects **Approve workflows to run**. This starts the checks and leaves the PR open for review.
-3. After the checks pass, review and merge the release PR. The workflow on `main` creates the GitHub release and tag (for example, `Aion-v1.0.0`), then packs and publishes `Aion`, `Aion.NodaTime`, `Aion.Formulas`, `Aion.Testing`, `Aion.NodaTime.Testing` and `Aion.EntityFrameworkCore.PostgreSQL` to [nuget.org](https://www.nuget.org/).
+3. After the checks pass, review and merge the release PR. The workflow on `main` creates the GitHub release and tag (for example, `Aion-v1.0.0`), then packs and publishes `Aion`, `Aion.NodaTime`, `Aion.Formulas`, `Aion.Assertions`, `Aion.NodaTime.Assertions` and `Aion.EntityFrameworkCore.PostgreSQL` to [nuget.org](https://www.nuget.org/).
 
 The [NuGet prerelease proposal](docs/engineering/prereleases.md) describes how to rehearse preview and RC builds locally. Automated prerelease publishing is not enabled.
 
@@ -139,7 +139,7 @@ Keep the following settings in sync when changing the workflow or adding package
 
 - In GitHub, restrict the `nuget` environment to the `main` branch. Set its `NUGET_USER` variable to the NuGet username (`rweritz`).
 - On [NuGet.org](https://www.nuget.org/account/trustedpublishing), configure the GitHub Actions policy for `rweritz/aion`, workflow file `release.yml` and environment `nuget`.
-- Allow **Push new packages and package versions** for exactly the `NUGET_PROJECTS` IDs in the release workflow: `Aion`, `Aion.NodaTime`, `Aion.Formulas`, `Aion.Testing`, `Aion.NodaTime.Testing` and `Aion.EntityFrameworkCore.PostgreSQL`, one ID per line. Leave unlisting and staging disabled.
+- Allow **Push new packages and package versions** for exactly the `NUGET_PROJECTS` IDs in the release workflow: `Aion`, `Aion.NodaTime`, `Aion.Formulas`, `Aion.Assertions`, `Aion.NodaTime.Assertions` and `Aion.EntityFrameworkCore.PostgreSQL`, one ID per line. Leave unlisting and staging disabled.
 
 ### Version Bump Rules
 

@@ -26,12 +26,12 @@
         },
         {
           "type": "xml",
-          "path": "src/Aion.Testing/Aion.Testing.csproj",
+          "path": "src/Aion.Assertions/Aion.Assertions.csproj",
           "xpath": "//Project/PropertyGroup/Version"
         },
         {
           "type": "xml",
-          "path": "src/Aion.NodaTime.Testing/Aion.NodaTime.Testing.csproj",
+          "path": "src/Aion.NodaTime.Assertions/Aion.NodaTime.Assertions.csproj",
           "xpath": "//Project/PropertyGroup/Version"
         },
         {

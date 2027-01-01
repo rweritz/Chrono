@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p artifacts
 work=$(mktemp -d "$PWD/artifacts/package-check.XXXXXXXX")
 version=0.0.0-contract
-for package in Aion Aion.NodaTime Aion.Formulas Aion.Testing Aion.NodaTime.Testing Aion.EntityFrameworkCore.PostgreSQL; do
+for package in Aion Aion.NodaTime Aion.Formulas Aion.Assertions Aion.NodaTime.Assertions Aion.EntityFrameworkCore.PostgreSQL; do
     dotnet pack "src/$package" -c Release --artifacts-path "$work/build" -o "$work/feed" -p:Version="$version"
 done
 
@@ -21,7 +21,7 @@ cat > "$work/NuGet.Config" <<'EOF'
 </configuration>
 EOF
 
-for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation NodaTimeGeneration GenerationAndTesting NodaTimeGenerationAndTesting PostgreSQL; do
+for example in Native Noda Combined Formulas Assertions NodaTimeAssertions Generation NodaTimeGeneration GenerationAndAssertions NodaTimeGenerationAndAssertions PostgreSQL; do
     project="$work/$example"
     mkdir "$project"
     cp "examples/PackageContracts/$example.cs" "$project/Program.cs"
@@ -35,8 +35,8 @@ for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation 
             Combined) packages=(Aion Aion.NodaTime) ;;
             Formulas) packages=(Aion.Formulas) ;;
             PostgreSQL) packages=(Aion.EntityFrameworkCore.PostgreSQL) ;;
-            Testing|GenerationAndTesting) packages=(Aion.Testing) ;;
-            NodaTimeTesting|NodaTimeGenerationAndTesting) packages=(Aion.NodaTime.Testing) ;;
+            Assertions|GenerationAndAssertions) packages=(Aion.Assertions) ;;
+            NodaTimeAssertions|NodaTimeGenerationAndAssertions) packages=(Aion.NodaTime.Assertions) ;;
         esac
         for package in "${packages[@]}"; do
             echo "<PackageReference Include=\"$package\" Version=\"$version\" />"
@@ -45,20 +45,24 @@ for example in Native Noda Combined Formulas Testing NodaTimeTesting Generation 
     } > "$project/$example.csproj"
     dotnet restore "$project"
     assets="$project/obj/project.assets.json"
-    if [[ $example != Noda && $example != Combined && $example != NodaTimeGeneration && $example != NodaTimeTesting &&
-        $example != NodaTimeGenerationAndTesting ]] &&
+    if [[ $example != Noda && $example != Combined && $example != NodaTimeGeneration && $example != NodaTimeAssertions &&
+        $example != NodaTimeGenerationAndAssertions ]] &&
         grep -Eiq '"(Aion\.)?NodaTime[./]' "$assets"; then
         echo "Unexpected NodaTime dependency in native graph" >&2
         exit 1
     fi
-    if [[ $example == Generation || $example == NodaTimeGeneration ]] &&
-        grep -Eiq '"(Aion(\.NodaTime)?\.Testing|FluentAssertions)/' "$assets"; then
-        echo "Unexpected testing dependency in generation graph" >&2
+    if grep -Eiq '"Aion(\.NodaTime)?\.Testing/' "$assets"; then
+        echo "Unexpected legacy assertion dependency in $example graph" >&2
         exit 1
     fi
-    if [[ $example == Testing || $example == NodaTimeTesting ]] &&
+    if [[ $example == Generation || $example == NodaTimeGeneration ]] &&
+        grep -Eiq '"(Aion(\.NodaTime)?\.Assertions|FluentAssertions)/' "$assets"; then
+        echo "Unexpected assertion dependency in generation graph" >&2
+        exit 1
+    fi
+    if [[ $example == Assertions || $example == NodaTimeAssertions ]] &&
         grep -Eiq '"(Microsoft\.NET\.Test\.Sdk|xunit[^"/]*)/' "$assets"; then
-        echo "Unexpected test runner dependency in testing graph" >&2
+        echo "Unexpected test runner dependency in assertion graph" >&2
         exit 1
     fi
     dotnet run --no-restore -c Release --project "$project"

@@ -9,7 +9,7 @@ Welcome to the Aion time series library documentation. Aion provides high-perfor
 3. [Periods & Alignment](periods-and-alignment.md) — the `Granularity` enum, timestamp validation, and slot math
 4. [Arithmetic Operations](arithmetic-operations.md) — binary operations between series, scalar math, missing value policies
 5. [Aggregation](aggregation.md) — roll-up to coarser periods with Sum, Average, Min, Max, Count
-6. [Testing Aion code](testing.md) — static and fluent assertions from `Aion.Testing`
+6. [Testing Aion code](testing.md) — static and fluent assertions from `Aion.Assertions`
 7. [Benchmarks](benchmarks.md) — performance characteristics, results, and guidance
 8. [Choosing a Profile](choosing-a-time-series.md) — benchmark-informed storage selection by workload shape
 9. [Application keys](named.md) — index live views and choose formula aliases

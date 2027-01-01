@@ -73,7 +73,9 @@ def tutorials(root, projects):
     sample.mkdir()
     refs = ""
     imports = "using NodaTime;\n"
-    if not any(project.stem == "Aion.Testing" for project in projects):
+    # The 0.1.0 tutorials use a project omitted from that release's DocFX metadata.
+    if (root / "src/Aion.Testing/Aion.Testing.csproj").is_file() and not any(
+            project.stem == "Aion.Testing" for project in projects):
         refs = '<ProjectReference Include="../src/Aion.Testing/Aion.Testing.csproj" />'
         imports += "using Aion.Testing;\n"
     for project in projects:

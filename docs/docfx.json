@@ -8,8 +8,8 @@
             "Aion/Aion.csproj",
             "Aion.NodaTime/Aion.NodaTime.csproj",
             "Aion.Formulas/Aion.Formulas.csproj",
-            "Aion.Testing/Aion.Testing.csproj",
-            "Aion.NodaTime.Testing/Aion.NodaTime.Testing.csproj",
+            "Aion.Assertions/Aion.Assertions.csproj",
+            "Aion.NodaTime.Assertions/Aion.NodaTime.Assertions.csproj",
             "Aion.EntityFrameworkCore.PostgreSQL/Aion.EntityFrameworkCore.PostgreSQL.csproj"
           ]
         }
