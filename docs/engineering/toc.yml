@@ -2,6 +2,8 @@
   href: index.md
 - name: Arithmetic coverage audit
   href: arithmetic-coverage-audit.md
+- name: Property testing
+  href: property-testing.md
 - name: Benchmarks
   href: ../users/benchmarks.md
 - name: Timestamp benchmarks
